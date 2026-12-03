@@ -300,6 +300,7 @@
       <button class="tab-btn" onclick="switchTab('tab-gpa', this)">3. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
       <button class="tab-btn" onclick="switchTab('tab-conduct', this)">4. Đánh giá & Xếp loại Rèn luyện (Kỳ & Năm học)</button>
       <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">5. Khung Chương trình & Kế hoạch Toàn khóa</button>
+      <button class="tab-btn" onclick="switchTab('tab-rbac', this)" style="color:#0f4c81;">6. Phân quyền & Phân công Giảng viên</button>
     </div>
 
     <div class="tab-body">
@@ -484,6 +485,48 @@
               </tr>
             </thead>
             <tbody id="curriculumTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 6: PHÂN QUYỀN & PHÂN CÔNG GIẢNG VIÊN -->
+      <div id="tab-rbac" class="panel">
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:8px;">
+            <div>
+              <strong>Quản lý Tài khoản Giáo viên & Phân cấp Phân quyền Giảng dạy / Chủ nhiệm</strong>
+              <p style="font-size:12px; color:var(--muted); margin-top:2px;">Thầy/Cô có thể nhập bổ sung danh sách giáo viên và gán lớp/môn dạy bất cứ lúc nào. Dữ liệu tự động đồng bộ về Google Sheets.</p>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-primary btn-sm" onclick="addTeacherAccountRow()">+ Thêm 1 Giáo viên</button>
+              <button class="btn btn-outline btn-sm" onclick="openBulkTeacherModal()">📋 Dán danh sách GV từ Excel</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:6px; font-size:12.5px;">
+            <div>
+              <strong>Chế độ kiểm soát truy cập toàn trường:</strong>
+              <span id="rbacPolicyDesc" style="margin-left:6px; color:#1e3a8a;"></span>
+            </div>
+            <button class="btn btn-warning btn-sm" onclick="toggleStrictRbacMode()" id="btnToggleStrictRbac">Chuyển chế độ phân quyền</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="rbacTable">
+            <thead>
+              <tr>
+                <th style="width:45px;">STT</th>
+                <th style="width:110px;">Mã GV</th>
+                <th style="min-width:170px;">Họ và tên Giáo viên</th>
+                <th style="min-width:150px;">Khoa / Bộ môn</th>
+                <th style="width:115px;">Mật khẩu</th>
+                <th>Lớp Chủ nhiệm (Quyền ĐRL)</th>
+                <th>Lớp & Học phần Giảng dạy (Quyền Điểm HP)</th>
+                <th class="no-print" style="width:155px;">Phân công / Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="rbacTbody"></tbody>
           </table>
         </div>
       </div>
@@ -683,6 +726,112 @@
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('transcriptModal')">Đóng</button>
       <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Phiếu điểm Cá nhân</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ĐĂNG NHẬP / XÁC THỰC PHÂN QUYỀN -->
+<div class="modal-backdrop" id="loginModal">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-header">
+      <h3>🔐 Đăng nhập / Chuyển đổi Tài khoản</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('loginModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="font-size:12.5px; color:#334155; background:#f1f5f9; padding:8px 10px; border-radius:6px;">
+        <strong>Quy chế phân cấp 3 vai trò:</strong><br>
+        • <strong>Phòng Đào tạo (Admin):</strong> Toàn quyền quản trị, lập phân công & mở khóa.<br>
+        • <strong>Giảng viên / GVCN:</strong> Chỉ nhập điểm học phần hoặc điểm rèn luyện theo đúng phân công.<br>
+        • <strong>Chế độ Khách (Xem):</strong> Chỉ tra cứu, in ấn và xuất Excel (không sửa dữ liệu).
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Chọn vai trò đăng nhập:</label>
+        <select id="loginRoleSelect" style="width:100%; margin-top:4px;" onchange="onLoginRoleChange()">
+          <option value="TEACHER">Giảng viên Bộ môn / Giáo viên Chủ nhiệm</option>
+          <option value="ADMIN">Phòng Đào tạo (Quản trị Toàn trường)</option>
+          <option value="GUEST">Khách / Cán bộ tra cứu (Chỉ xem)</option>
+        </select>
+      </div>
+      <div id="loginTeacherFields" style="display:flex; flex-direction:column; gap:8px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Chọn hoặc nhập Mã / Họ tên Giảng viên:</label>
+          <input type="text" id="loginTeacherQuery" list="teacherSuggestList" placeholder="Nhập Mã GV hoặc Họ tên..." style="width:100%; margin-top:4px;" />
+          <datalist id="teacherSuggestList"></datalist>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Mật khẩu cá nhân (Do Phòng Đào tạo cấp):</label>
+          <input type="password" id="loginTeacherPass" placeholder="Nhập mật khẩu cá nhân..." style="width:100%; margin-top:4px;" />
+        </div>
+      </div>
+      <div id="loginAdminFields" style="display:none; flex-direction:column; gap:8px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Họ tên Cán bộ Phòng Đào tạo:</label>
+          <input type="text" id="loginAdminName" value="Thầy Vũ Văn Dương" style="width:100%; margin-top:4px;" />
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Mật khẩu Phòng Đào tạo (Mặc định: CDHY@2026):</label>
+          <input type="password" id="loginAdminPass" placeholder="Nhập mật khẩu Phòng Đào tạo..." style="width:100%; margin-top:4px;" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('loginModal')">Đóng</button>
+      <button class="btn btn-primary" onclick="submitLogin()">Xác nhận Đăng nhập</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL THÊM / SỬA PHÂN CÔNG GIẢNG DẠY & CHỦ NHIỆM -->
+<div class="modal-backdrop" id="assignModal">
+  <div class="modal" style="max-width:650px;">
+    <div class="modal-header">
+      <h3 id="assignModalTitle">Phân công Giảng dạy & Chủ nhiệm Lớp</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('assignModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+      <div id="assignTeacherHeader" style="background:#eff6ff; padding:8px 12px; border-radius:6px; font-size:13px;"></div>
+      
+      <div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
+        <label style="font-size:12.5px; font-weight:700; color:#0f4c81;">1. Phân công Giáo viên Chủ nhiệm / Cố vấn học tập (Quyền nhập Điểm Rèn luyện & Hồ sơ SV):</label>
+        <div style="display:flex; gap:8px; margin-top:6px;">
+          <select id="assignHomeroomClassSel" style="flex:1;"></select>
+          <button class="btn btn-primary btn-sm" onclick="addHomeroomAssignment()">+ Gán lớp chủ nhiệm</button>
+        </div>
+        <div id="assignedHomeroomList" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;"></div>
+      </div>
+
+      <div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
+        <label style="font-size:12.5px; font-weight:700; color:#0f4c81;">2. Phân công Giảng dạy Học phần / Mô-đun (Quyền nhập Điểm Học phần):</label>
+        <div style="display:grid; grid-template-columns:1fr 1.4fr auto; gap:8px; margin-top:6px;">
+          <select id="assignTeachClassSel" onchange="onAssignTeachClassChange()"></select>
+          <select id="assignTeachSubjectSel"></select>
+          <button class="btn btn-success btn-sm" onclick="addTeachingAssignment()">+ Gán môn dạy</button>
+        </div>
+        <div id="assignedTeachingList" style="margin-top:8px; display:flex; flex-direction:column; gap:4px; max-height:180px; overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeModal('assignModal')">Hoàn tất Phân công</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÁN DANH SÁCH GIÁO VIÊN TỪ EXCEL -->
+<div class="modal-backdrop" id="bulkTeacherModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nhập nhanh Danh sách Giáo viên từ Excel</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('bulkTeacherModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:#334155; margin-bottom:8px;">
+        Copy các cột từ Excel theo thứ tự: <strong>Mã GV [Tab] Họ và tên [Tab] Khoa / Bộ môn [Tab] Mật khẩu đăng nhập</strong> rồi dán vào ô bên dưới (Nếu để trống mật khẩu, hệ thống tự đặt mặc định là <code>123456</code>):
+      </p>
+      <textarea id="bulkTeacherPasteArea" rows="9" style="width:100%; font-family:monospace;" placeholder="GV001&#9;Nguyễn Văn Bình&#9;Khoa Điện - Điện tử&#9;123456&#10;GV002&#9;Trần Thị Lan&#9;Khoa Công nghệ thông tin&#9;123456"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkTeacherModal')">Đóng</button>
+      <button class="btn btn-success" onclick="processBulkTeacherPaste()">Nạp Danh sách Giáo viên</button>
     </div>
   </div>
 </div>
@@ -1059,9 +1208,12 @@ let appState = {
   logoDataUrl: null,
   activeClassId: "CĐ ĐCN-K66B",
   isLocked: false,
+  strictRbac: false,
   adminPass: "CDHY@2026",
+  teachers: [],
   classes: {}
 };
+let currentSession = JSON.parse(localStorage.getItem("CDHY_AUTH_SESSION") || "null");
 let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
 let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbyZT5203_1MeUJQrrc3wbpBzGv9c-o7gwt9c-2YiNTpK5h1RRlJztlnpI4NMwGlDaw/exec";
@@ -1076,13 +1228,175 @@ function setSyncStatus(text, color = "#e0f2fe") {
 }
 
 function ensureTeacherName() {
-  if (!currentTeacher) {
-    const name = prompt("Thầy/Cô vui lòng nhập Họ và tên (để hệ thống ghi nhận nhật ký nhập điểm):", "Thầy Vũ Văn Dương");
-    currentTeacher = (name && name.trim()) ? name.trim() : "Cán bộ Đào tạo";
-    localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
+  if (!appState.teachers) appState.teachers = [];
+  if (appState.strictRbac === undefined) appState.strictRbac = false;
+
+  if (!currentSession) {
+    if (!appState.strictRbac) {
+      const name = currentTeacher || prompt("Thầy/Cô vui lòng nhập Họ và tên (để hệ thống ghi nhận nhật ký nhập điểm):", "Thầy Vũ Văn Dương");
+      const finalName = (name && name.trim()) ? name.trim() : "Giảng viên / Cán bộ";
+      currentTeacher = finalName;
+      localStorage.setItem("CDHY_TEACHER_NAME", finalName);
+      currentSession = { role: "OPEN", id: "", name: finalName };
+    } else {
+      currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+    }
   }
+  syncSessionToTeacherName();
+  updateSessionUI();
+}
+
+function syncSessionToTeacherName() {
+  if (!currentSession) return;
+  if (currentSession.role === "ADMIN") {
+    currentTeacher = currentSession.name + " [Phòng ĐT]";
+  } else if (currentSession.role === "TEACHER") {
+    const fresh = (appState.teachers || []).find(t => t.id === currentSession.id);
+    if (fresh) {
+      currentSession.name = fresh.name;
+      currentTeacher = `${fresh.name} (${fresh.id})`;
+    } else {
+      currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+      currentTeacher = "Khách (Chỉ xem)";
+    }
+  } else if (currentSession.role === "GUEST") {
+    currentTeacher = "Khách (Chỉ xem)";
+  } else {
+    currentTeacher = currentSession.name || "Cán bộ Đào tạo";
+  }
+  localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
+}
+
+function updateSessionUI() {
   const btn = document.getElementById("btnTeacherName");
-  if (btn) btn.textContent = "👤 " + currentTeacher;
+  if (!btn) return;
+  if (!currentSession || currentSession.role === "OPEN") {
+    btn.textContent = "👤 " + (currentTeacher || "Chưa khai báo") + " (Đổi TK)";
+    btn.style.background = "rgba(255,255,255,0.16)";
+  } else if (currentSession.role === "ADMIN") {
+    btn.textContent = "👑 " + currentSession.name + " (Phòng ĐT)";
+    btn.style.background = "#15803d";
+  } else if (currentSession.role === "TEACHER") {
+    btn.textContent = "👨‍🏫 " + currentSession.name + " (" + currentSession.id + ")";
+    btn.style.background = "#0369a1";
+  } else {
+    btn.textContent = "👁️ Chế độ Xem (Nhấn Đăng nhập)";
+    btn.style.background = "#b45309";
+  }
+}
+
+function changeTeacherName() {
+  const datalist = document.getElementById("teacherSuggestList");
+  if (datalist) {
+    datalist.innerHTML = (appState.teachers || []).map(t => `<option value="${t.id}">${t.name} - ${t.dept || ''}</option>`).join("");
+  }
+  const roleSel = document.getElementById("loginRoleSelect");
+  if (currentSession && currentSession.role === "ADMIN") roleSel.value = "ADMIN";
+  else roleSel.value = "TEACHER";
+  onLoginRoleChange();
+  document.getElementById("loginModal").classList.add("show");
+}
+
+function onLoginRoleChange() {
+  const role = document.getElementById("loginRoleSelect").value;
+  document.getElementById("loginTeacherFields").style.display = role === "TEACHER" ? "flex" : "none";
+  document.getElementById("loginAdminFields").style.display = role === "ADMIN" ? "flex" : "none";
+}
+
+function submitLogin() {
+  const role = document.getElementById("loginRoleSelect").value;
+  if (role === "ADMIN") {
+    const adminName = document.getElementById("loginAdminName").value.trim() || "Phòng Đào tạo";
+    const pass = document.getElementById("loginAdminPass").value;
+    if (pass !== (appState.adminPass || "CDHY@2026")) {
+      return alert("❌ Sai mật khẩu Phòng Đào tạo!");
+    }
+    currentSession = { role: "ADMIN", id: "ADMIN", name: adminName };
+  } else if (role === "TEACHER") {
+    const q = document.getElementById("loginTeacherQuery").value.trim();
+    const pass = document.getElementById("loginTeacherPass").value;
+    if (!q) return alert("Vui lòng nhập Mã GV hoặc Họ tên!");
+    const teachers = appState.teachers || [];
+    if (teachers.length === 0 && !appState.strictRbac) {
+      currentSession = { role: "OPEN", id: "", name: q };
+    } else {
+      const found = teachers.find(t => t.id.toLowerCase() === q.toLowerCase() || t.name.toLowerCase() === q.toLowerCase());
+      if (!found) {
+        return alert("❌ Không tìm thấy giáo viên này trong Danh sách phân quyền! Vui lòng liên hệ Phòng Đào tạo để được cấp tài khoản.");
+      }
+      if ((found.pass || "123456") !== pass) {
+        return alert("❌ Sai mật khẩu cá nhân của giảng viên!");
+      }
+      currentSession = { role: "TEACHER", id: found.id, name: found.name };
+    }
+  } else {
+    currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+  }
+
+  localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+  syncSessionToTeacherName();
+  updateSessionUI();
+  closeModal("loginModal");
+  refreshAllTablesForPermission();
+  alert(`✅ Đã chuyển sang tài khoản: ${currentTeacher}`);
+}
+
+function getPermissionForClassSubject(clsId, subCode) {
+  if (appState.isLocked) return { allowed: false, reason: "🔒 Phòng Đào tạo đã KHÓA SỔ ĐIỂM toàn trường!" };
+  if (currentSession && currentSession.role === "ADMIN") return { allowed: true, reason: "" };
+  if (!appState.strictRbac) {
+    if (currentSession && currentSession.role === "GUEST") return { allowed: false, reason: "👁️ Bạn đang ở chế độ Chỉ xem. Nhấn nút tài khoản trên thanh tiêu đề để đăng nhập." };
+    return { allowed: true, reason: "" };
+  }
+  if (!currentSession || currentSession.role !== "TEACHER") {
+    return { allowed: false, reason: "🔐 Hệ thống đang bật Phân quyền chặt chẽ. Vui lòng nhấn nút tài khoản trên cùng để Đăng nhập bằng Mã GV & Mật khẩu!" };
+  }
+  const t = (appState.teachers || []).find(x => x.id === currentSession.id);
+  if (!t) return { allowed: false, reason: "❌ Tài khoản giáo viên không tồn tại." };
+  const ok = (t.teaching || []).some(item => item.classId === clsId && item.subjectCode === subCode);
+  if (!ok) {
+    return { allowed: false, reason: `⛔ Giảng viên ${t.name} (${t.id}) KHÔNG được phân công giảng dạy học phần ${subCode} của lớp ${clsId} (Chỉ xem).` };
+  }
+  return { allowed: true, reason: "" };
+}
+
+function getPermissionForConduct(clsId) {
+  if (appState.isLocked) return { allowed: false, reason: "🔒 Phòng Đào tạo đã KHÓA SỔ!" };
+  if (currentSession && currentSession.role === "ADMIN") return { allowed: true, reason: "" };
+  if (!appState.strictRbac) {
+    if (currentSession && currentSession.role === "GUEST") return { allowed: false, reason: "👁️ Bạn đang ở chế độ Chỉ xem." };
+    return { allowed: true, reason: "" };
+  }
+  if (!currentSession || currentSession.role !== "TEACHER") {
+    return { allowed: false, reason: "🔐 Vui lòng Đăng nhập bằng tài khoản Giáo viên chủ nhiệm / Cố vấn học tập để nhập điểm rèn luyện!" };
+  }
+  const t = (appState.teachers || []).find(x => x.id === currentSession.id);
+  if (!t) return { allowed: false, reason: "❌ Tài khoản giáo viên không tồn tại." };
+  const ok = (t.homeroom || []).includes(clsId);
+  if (!ok) {
+    return { allowed: false, reason: `⛔ Chỉ Giáo viên Chủ nhiệm / Cố vấn học tập được phân công lớp ${clsId} mới có quyền nhập Điểm Rèn luyện (Bạn chỉ được xem).` };
+  }
+  return { allowed: true, reason: "" };
+}
+
+function getPermissionForStudentManage(clsId) {
+  if (currentSession && currentSession.role === "ADMIN") return { allowed: true, reason: "" };
+  if (!appState.strictRbac) {
+    if (currentSession && currentSession.role === "GUEST") return { allowed: false, reason: "👁️ Bạn đang ở chế độ Chỉ xem." };
+    return { allowed: true, reason: "" };
+  }
+  if (currentSession && currentSession.role === "TEACHER") {
+    const t = (appState.teachers || []).find(x => x.id === currentSession.id);
+    if (t && (t.homeroom || []).includes(clsId)) return { allowed: true, reason: "" };
+  }
+  return { allowed: false, reason: `⛔ Chỉ Phòng Đào tạo hoặc Giáo viên Chủ nhiệm lớp ${clsId} mới có quyền chỉnh sửa danh sách sinh viên!` };
+}
+
+function refreshAllTablesForPermission() {
+  renderStudentTable();
+  renderScoreTable();
+  renderConductTable();
+  renderRbacTable();
 }
 
 function configureApiUrl() {
@@ -1099,6 +1413,7 @@ function configureApiUrl() {
 }
 
 function verifyAdminPass(actionLabel) {
+  if (currentSession && currentSession.role === "ADMIN") return true;
   const pass = prompt(`Nhập mật khẩu Phòng Đào tạo để ${actionLabel} (Mặc định: CDHY@2026):`);
   if (pass === null) return false;
   if (pass !== (appState.adminPass || "CDHY@2026")) {
@@ -1354,6 +1669,7 @@ function selectClass(clsId) {
   renderCurriculumTable();
   renderConductTable();
   renderGpaTable();
+  renderRbacTable();
 }
 
 function getActiveClass() {
@@ -1450,9 +1766,11 @@ function getSelectedSubject() {
 }
 
 function addCol(type) {
-  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ ĐIỂM. Không thể thêm cột điểm!"); return; }
+  const cls = getActiveClass();
   const sub = getSelectedSubject();
-  if (!sub) return;
+  if (!cls || !sub) return;
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed) { alert(perm.reason); return; }
   if (type === "tx") sub.txCols = (sub.txCols || 1) + 1;
   if (type === "dk") sub.dkCols = (sub.dkCols || 1) + 1;
   saveCurrentSubjectCloud();
@@ -1473,7 +1791,9 @@ function renderScoreTable() {
     return;
   }
 
-  const lockBanner = appState.isLocked ? ' | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">🔒 SỔ ĐIỂM ĐÃ KHÓA (CHỈ XEM)</span>' : '';
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  const canEditScore = perm.allowed;
+  const lockBanner = !canEditScore ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">${perm.reason}</span>` : '';
   metaBar.innerHTML = `<strong>Mã HP:</strong> ${sub.code} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA'}${lockBanner}`;
 
   const txCount = sub.txCols || 1;
@@ -1515,17 +1835,17 @@ function renderScoreTable() {
 
     for (let i = 0; i < txCount; i++) {
       const val = g.tx[i] !== undefined ? g.tx[i] : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','tx',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','tx',${i},this.value)" /></td>`;
     }
     for (let i = 0; i < dkCount; i++) {
       const val = g.dk[i] !== undefined ? g.dk[i] : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
     }
 
     rows += `
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
-      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi1 ?? ""}" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
-      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi2 ?? ""}" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi1 ?? ""}" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi2 ?? ""}" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4.toFixed(1) : "-"}</strong></td>
@@ -1546,10 +1866,11 @@ function renderStatusBadge(res, isCondition) {
 }
 
 function updateGrade(stId, field, index, rawVal) {
-  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ ĐIỂM!"); renderScoreTable(); return; }
   const cls = getActiveClass();
   const sub = getSelectedSubject();
-  if (!sub) return;
+  if (!cls || !sub) return;
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed) { alert(perm.reason); renderScoreTable(); return; }
   if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
   if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "" };
 
@@ -1709,6 +2030,8 @@ function renderStudentTable() {
 
 function addStudentRow() {
   const cls = getActiveClass();
+  const sPerm = getPermissionForStudentManage(cls.id);
+  if (!sPerm.allowed) return alert(sPerm.reason);
   const nextNum = String(cls.students.length + 1).padStart(3, "0");
   const cleanPrefix = cls.code.replace(/[^A-Za-z0-9]/g, "");
   cls.students.push({
@@ -1727,6 +2050,8 @@ function addStudentRow() {
 
 function editStudent(oldId, field, newVal) {
   const cls = getActiveClass();
+  const sPerm = getPermissionForStudentManage(cls.id);
+  if (!sPerm.allowed) { alert(sPerm.reason); renderStudentTable(); return; }
   const st = cls.students.find(s => s.id === oldId);
   if (!st) return;
   if (field === "id" && newVal !== oldId) {
@@ -1757,9 +2082,11 @@ function deleteStudent(stId) {
 
 function openBulkImportModal() { document.getElementById("bulkModal").classList.add("show"); }
 function processBulkPaste() {
+  const cls = getActiveClass();
+  const sPerm = getPermissionForStudentManage(cls.id);
+  if (!sPerm.allowed) return alert(sPerm.reason);
   const raw = document.getElementById("bulkPasteArea").value.trim();
   if (!raw) return;
-  const cls = getActiveClass();
   const lines = raw.split(/\r?\n/);
   let added = 0;
   lines.forEach((line, i) => {
@@ -2115,8 +2442,10 @@ function renderConductTable() {
     return;
   }
 
+  const cPerm = getPermissionForConduct(cls.id);
+  const canEditConduct = cPerm.allowed;
   let cntXS = 0, cntTot = 0, cntKha = 0, cntTB = 0, cntYeuKem = 0;
-  let rows = "";
+  let rows = !canEditConduct ? `<tr><td colspan="${totalCols}" style="background:#fef2f2;color:#b91c1c;font-weight:bold;">${cPerm.reason}</td></tr>` : "";
 
   cls.students.forEach((st, idx) => {
     const cData = computeStudentConduct(cls, st.id);
@@ -2138,12 +2467,12 @@ function renderConductTable() {
       const d1 = cData.semesters[s1] || { score: null, rank: "" };
       const yObj = cData.years[y] || { score: null, rank: "" };
 
-      rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d1.score !== null ? d1.score : ""}" onchange="updateConductScore('${st.id}', ${s1}, this.value)" /></td>
+      rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${!canEditConduct ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d1.score !== null ? d1.score : ""}" onchange="updateConductScore('${st.id}', ${s1}, this.value)" /></td>
         <td style="${getConductBadgeColor(d1.rank)}">${d1.rank || "-"}</td>`;
 
       if (hasS2) {
         const d2 = cData.semesters[s2] || { score: null, rank: "" };
-        rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d2.score !== null ? d2.score : ""}" onchange="updateConductScore('${st.id}', ${s2}, this.value)" /></td>
+        rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${!canEditConduct ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d2.score !== null ? d2.score : ""}" onchange="updateConductScore('${st.id}', ${s2}, this.value)" /></td>
           <td style="${getConductBadgeColor(d2.rank)}">${d2.rank || "-"}</td>`;
       }
 
@@ -2168,9 +2497,10 @@ function renderConductTable() {
 }
 
 function updateConductScore(stId, sem, rawVal) {
-  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ! Không thể chỉnh sửa điểm rèn luyện."); renderConductTable(); return; }
   const cls = getActiveClass();
   if (!cls) return;
+  const cPerm = getPermissionForConduct(cls.id);
+  if (!cPerm.allowed) { alert(cPerm.reason); renderConductTable(); return; }
   if (!cls.conduct) cls.conduct = {};
   if (!cls.conduct[stId]) cls.conduct[stId] = {};
 
@@ -2186,9 +2516,11 @@ function updateConductScore(stId, sem, rawVal) {
 }
 
 function bulkFillConductScore() {
-  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ!"); return; }
   const cls = getActiveClass();
-  if (!cls || cls.students.length === 0) return alert("Lớp chưa có sinh viên!");
+  if (!cls) return;
+  const cPerm = getPermissionForConduct(cls.id);
+  if (!cPerm.allowed) { alert(cPerm.reason); return; }
+  if (cls.students.length === 0) return alert("Lớp chưa có sinh viên!");
   const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
   const semStr = prompt(`Nhập số thứ tự Học kỳ muốn điền nhanh điểm rèn luyện (từ 1 đến ${numSem}):`, "1");
   if (semStr === null) return;
@@ -2226,6 +2558,241 @@ function exportConductExcel() {
   let cols = 3 + (mode === "ALL" ? (numSem * 2 + Math.ceil(numSem / 2) * 2 + 2) : 6);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Trình độ: <strong>${cls.system}</strong> | Phạm vi: <strong>${viewTxt}</strong>`;
   downloadOfficialExcel("BẢNG TỔNG HỢP ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN SINH VIÊN", subInfo, cleanTbl, `XepLoaiRenLuyen_${cls.code}.xls`, cols, true);
+}
+
+// ==================== TAB 6: QUẢN LÝ TÀI KHOẢN & PHÂN CẤP PHÂN QUYỀN GIÁO VIÊN ====================
+function renderRbacTable() {
+  const tbody = document.getElementById("rbacTbody");
+  const desc = document.getElementById("rbacPolicyDesc");
+  const btnToggle = document.getElementById("btnToggleStrictRbac");
+  if (!tbody) return;
+
+  if (!appState.teachers) appState.teachers = [];
+  const isAdmin = currentSession && currentSession.role === "ADMIN";
+
+  if (desc && btnToggle) {
+    if (appState.strictRbac) {
+      desc.innerHTML = `<span style="color:#15803d;font-weight:bold;">🔒 ĐANG BẬT PHÂN QUYỀN CHẶT CHẼ</span> (Giảng viên phải đăng nhập bằng Mã GV & Mật khẩu, chỉ nhập điểm đúng lớp/môn được phân công).`;
+      btnToggle.textContent = "Tắt phân quyền chặt (Mở tự do)";
+    } else {
+      desc.innerHTML = `<span style="color:#b45309;font-weight:bold;">🔓 ĐANG MỞ TỰ DO (CHƯA KHÓA THEO TÀI KHOẢN)</span> (Thầy/Cô có thể nhập dần danh sách GV bên dưới, khi sẵn sàng thì bấm nút bên phải để bật phân quyền chặt).`;
+      btnToggle.textContent = "🔒 Bật chế độ Phân quyền chặt";
+    }
+  }
+
+  if (appState.teachers.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8">Chưa có giáo viên nào trong danh sách phân quyền. Phòng Đào tạo nhấn <strong>"+ Thêm 1 Giáo viên"</strong> hoặc <strong>"Dán danh sách GV từ Excel"</strong> bất cứ lúc nào để cấp tài khoản và phân công.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = appState.teachers.map((t, idx) => {
+    const hrBadges = (t.homeroom || []).length > 0
+      ? t.homeroom.map(c => `<span class="tag" style="display:inline-block;margin:1px;">${c}</span>`).join(" ")
+      : `<span style="color:#94a3b8;font-size:11.5px;">Chưa gán</span>`;
+
+    const teachBadges = (t.teaching || []).length > 0
+      ? t.teaching.map(x => `<div style="font-size:11.5px;text-align:left;padding:1px 0;">• <strong>${x.classId}</strong>: ${x.subjectCode} - ${x.subjectName || ''}</div>`).join("")
+      : `<span style="color:#94a3b8;font-size:11.5px;">Chưa gán môn dạy</span>`;
+
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><input type="text" value="${t.id}" ${!isAdmin ? "disabled" : ""} style="width:95px;font-weight:bold;" onchange="editTeacherAccount('${t.id}','id',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${t.name}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','name',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${t.dept || ''}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','dept',this.value)" /></td>
+      <td><input type="text" value="${isAdmin ? (t.pass || '123456') : '••••••'}" ${!isAdmin ? "disabled" : ""} style="width:95px;text-align:center;" onchange="editTeacherAccount('${t.id}','pass',this.value)" /></td>
+      <td>${hrBadges}</td>
+      <td>${teachBadges}</td>
+      <td class="no-print">
+        <button class="btn btn-primary btn-sm" onclick="openAssignModal('${t.id}')">📋 Phân công</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTeacherAccount('${t.id}')">Xóa</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function toggleStrictRbacMode() {
+  if (!verifyAdminPass("thay đổi chế độ phân quyền toàn trường")) return;
+  if (!appState.strictRbac && (!appState.teachers || appState.teachers.length === 0)) {
+    return alert("⚠️ Thầy vui lòng thêm ít nhất 1 tài khoản Giáo viên vào danh sách bên dưới trước khi bật chế độ Phân quyền chặt!");
+  }
+  appState.strictRbac = !appState.strictRbac;
+  if (appState.strictRbac && (!currentSession || currentSession.role === "OPEN")) {
+    currentSession = { role: "ADMIN", id: "ADMIN", name: currentTeacher || "Phòng Đào tạo" };
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+    syncSessionToTeacherName();
+    updateSessionUI();
+  }
+  saveState(appState.strictRbac ? "BẬT CHẾ ĐỘ PHÂN QUYỀN CHẶT THEO TÀI KHOẢN GV" : "TẮT CHẾ ĐỘ PHÂN QUYỀN CHẶT");
+  refreshAllTablesForPermission();
+}
+
+function addTeacherAccountRow() {
+  if (!verifyAdminPass("thêm tài khoản giáo viên mới")) return;
+  if (!appState.teachers) appState.teachers = [];
+  const nextNum = String(appState.teachers.length + 1).padStart(3, "0");
+  appState.teachers.push({
+    id: `GV${nextNum}`,
+    name: `Giảng viên ${nextNum}`,
+    dept: "Khoa Điện - Điện tử",
+    pass: "123456",
+    homeroom: [],
+    teaching: []
+  });
+  saveState(`Thêm tài khoản giáo viên GV${nextNum}`);
+  renderRbacTable();
+}
+
+function editTeacherAccount(oldId, field, newVal) {
+  if (!verifyAdminPass("chỉnh sửa thông tin giáo viên")) { renderRbacTable(); return; }
+  const t = (appState.teachers || []).find(x => x.id === oldId);
+  if (!t) return;
+  if (field === "id") {
+    const clean = newVal.trim();
+    if (!clean) { renderRbacTable(); return; }
+    if (clean !== oldId && appState.teachers.some(x => x.id === clean)) {
+      alert("Mã giáo viên đã tồn tại!");
+      renderRbacTable();
+      return;
+    }
+    t.id = clean;
+  } else {
+    t[field] = newVal.trim();
+  }
+  saveState(`Cập nhật tài khoản GV ${t.id} (${t.name})`);
+  renderRbacTable();
+}
+
+function deleteTeacherAccount(tId) {
+  if (!verifyAdminPass(`xóa tài khoản giáo viên ${tId}`)) return;
+  if (!confirm(`Xác nhận xóa tài khoản và toàn bộ phân công của giáo viên ${tId}?`)) return;
+  appState.teachers = (appState.teachers || []).filter(x => x.id !== tId);
+  saveState(`Xóa tài khoản giáo viên ${tId}`);
+  renderRbacTable();
+}
+
+function openBulkTeacherModal() {
+  if (!verifyAdminPass("nhập danh sách giáo viên từ Excel")) return;
+  document.getElementById("bulkTeacherModal").classList.add("show");
+}
+
+function processBulkTeacherPaste() {
+  const raw = document.getElementById("bulkTeacherPasteArea").value.trim();
+  if (!raw) return;
+  if (!appState.teachers) appState.teachers = [];
+  const lines = raw.split(/?
+/);
+  let added = 0;
+  lines.forEach((line, i) => {
+    const parts = line.split("	");
+    if (parts.length >= 2) {
+      const id = parts[0].trim() || `GV${String(appState.teachers.length + i + 1).padStart(3, "0")}`;
+      const name = parts[1].trim();
+      const dept = (parts[2] || "").trim();
+      const pass = (parts[3] || "123456").trim() || "123456";
+      if (name && !appState.teachers.some(x => x.id === id)) {
+        appState.teachers.push({ id, name, dept, pass, homeroom: [], teaching: [] });
+        added++;
+      }
+    }
+  });
+  saveState(`Nạp nhanh ${added} tài khoản giáo viên từ Excel`);
+  closeModal("bulkTeacherModal");
+  document.getElementById("bulkTeacherPasteArea").value = "";
+  renderRbacTable();
+  alert(`✅ Đã nạp thành công ${added} giáo viên vào danh sách phân quyền!`);
+}
+
+let assigningTeacherId = null;
+function openAssignModal(tId) {
+  if (!verifyAdminPass(`phân công giảng dạy cho giáo viên ${tId}`)) return;
+  assigningTeacherId = tId;
+  const allCls = Object.values(appState.classes);
+  const optionsHtml = allCls.map(c => `<option value="${c.id}">${c.code} (${c.major})</option>`).join("");
+  document.getElementById("assignHomeroomClassSel").innerHTML = optionsHtml;
+  document.getElementById("assignTeachClassSel").innerHTML = optionsHtml;
+  onAssignTeachClassChange();
+  renderAssignModalBody();
+  document.getElementById("assignModal").classList.add("show");
+}
+
+function onAssignTeachClassChange() {
+  const clsId = document.getElementById("assignTeachClassSel").value;
+  const cls = appState.classes[clsId];
+  const subSel = document.getElementById("assignTeachSubjectSel");
+  if (!cls || !subSel) return;
+  subSel.innerHTML = cls.subjects.map(s => `<option value="${s.code}">HK${s.semester} - ${s.code}: ${s.name} (${s.tc} TC)</option>`).join("");
+}
+
+function renderAssignModalBody() {
+  const t = (appState.teachers || []).find(x => x.id === assigningTeacherId);
+  if (!t) return;
+  document.getElementById("assignTeacherHeader").innerHTML = `Giảng viên: <strong>${t.name}</strong> (Mã: <strong>${t.id}</strong>) &nbsp;|&nbsp; Khoa/BM: <strong>${t.dept || '---'}</strong>`;
+
+  const hrDiv = document.getElementById("assignedHomeroomList");
+  if (!t.homeroom || t.homeroom.length === 0) {
+    hrDiv.innerHTML = `<span style="font-size:12px;color:#64748b;">Chưa gán lớp chủ nhiệm nào.</span>`;
+  } else {
+    hrDiv.innerHTML = t.homeroom.map(cId => `<span class="tag" style="display:inline-flex;align-items:center;gap:6px;">
+      🎓 ${cId} <button type="button" style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-weight:bold;" onclick="removeHomeroomAssignment('${cId.replace(/'/g, "\'")}')">✕</button>
+    </span>`).join("");
+  }
+
+  const teachDiv = document.getElementById("assignedTeachingList");
+  if (!t.teaching || t.teaching.length === 0) {
+    teachDiv.innerHTML = `<span style="font-size:12px;color:#64748b;">Chưa gán môn giảng dạy nào.</span>`;
+  } else {
+    teachDiv.innerHTML = t.teaching.map((item, idx) => `<div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:4px 8px;border:1px solid #e2e8f0;border-radius:4px;font-size:12.5px;">
+      <span>📘 <strong>${item.classId}</strong> &rarr; <strong>${item.subjectCode}</strong> - ${item.subjectName}</span>
+      <button type="button" class="btn btn-danger btn-sm" style="padding:1px 6px;" onclick="removeTeachingAssignment(${idx})">Gỡ</button>
+    </div>`).join("");
+  }
+}
+
+function addHomeroomAssignment() {
+  const t = (appState.teachers || []).find(x => x.id === assigningTeacherId);
+  const clsId = document.getElementById("assignHomeroomClassSel").value;
+  if (!t || !clsId) return;
+  if (!t.homeroom) t.homeroom = [];
+  if (!t.homeroom.includes(clsId)) {
+    t.homeroom.push(clsId);
+    saveState(`Phân công ${t.name} (${t.id}) chủ nhiệm lớp ${clsId}`);
+    renderAssignModalBody();
+    renderRbacTable();
+  }
+}
+
+function removeHomeroomAssignment(clsId) {
+  const t = (appState.teachers || []).find(x => x.id === assigningTeacherId);
+  if (!t) return;
+  t.homeroom = (t.homeroom || []).filter(c => c !== clsId);
+  saveState(`Gỡ phân công chủ nhiệm lớp ${clsId} của ${t.name}`);
+  renderAssignModalBody();
+  renderRbacTable();
+}
+
+function addTeachingAssignment() {
+  const t = (appState.teachers || []).find(x => x.id === assigningTeacherId);
+  const clsId = document.getElementById("assignTeachClassSel").value;
+  const subCode = document.getElementById("assignTeachSubjectSel").value;
+  if (!t || !clsId || !subCode) return;
+  const cls = appState.classes[clsId];
+  const sub = cls ? cls.subjects.find(s => s.code === subCode) : null;
+  if (!t.teaching) t.teaching = [];
+  if (!t.teaching.some(x => x.classId === clsId && x.subjectCode === subCode)) {
+    t.teaching.push({ classId: clsId, subjectCode: subCode, subjectName: sub ? sub.name : "" });
+    saveState(`Phân công ${t.name} (${t.id}) dạy ${subCode} lớp ${clsId}`);
+    renderAssignModalBody();
+    renderRbacTable();
+  }
+}
+
+function removeTeachingAssignment(idx) {
+  const t = (appState.teachers || []).find(x => x.id === assigningTeacherId);
+  if (!t || !t.teaching) return;
+  const removed = t.teaching.splice(idx, 1)[0];
+  saveState(`Gỡ phân công dạy ${removed ? removed.subjectCode : ''} của ${t.name}`);
+  renderAssignModalBody();
+  renderRbacTable();
 }
 
 // ==================== IN ẤN & PHIẾU ĐIỂM CÁ NHÂN CHUẨN THỂ THỨC HÀNH CHÍNH ====================
