@@ -298,7 +298,8 @@
       <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
       <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
       <button class="tab-btn" onclick="switchTab('tab-gpa', this)">3. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
-      <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">4. Khung Chương trình & Kế hoạch Toàn khóa</button>
+      <button class="tab-btn" onclick="switchTab('tab-conduct', this)">4. Đánh giá & Xếp loại Rèn luyện (Kỳ & Năm học)</button>
+      <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">5. Khung Chương trình & Kế hoạch Toàn khóa</button>
     </div>
 
     <div class="tab-body">
@@ -376,6 +377,7 @@
                 <th>ĐTB Tích lũy (Hệ 4 - GPA)</th>
                 <th>Xếp loại Học lực</th>
                 <th>Môn Điều kiện (GDTC, QP-AN)</th>
+                <th>ĐRL / Xếp loại RL</th>
                 <th>Trạng thái Xét Tốt nghiệp</th>
                 <th class="no-print">Phiếu điểm</th>
               </tr>
@@ -417,7 +419,40 @@
         </div>
       </div>
 
-      <!-- TAB 4: KHUNG CHƯƠNG TRÌNH & KẾ HOẠCH TOÀN KHÓA -->
+      <!-- TAB 4: ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN (TỪNG KỲ, NĂM HỌC & TOÀN KHÓA) -->
+      <div id="tab-conduct" class="panel">
+        <div class="stats-grid no-print" id="conductStats"></div>
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:6px;">
+            <div class="toolbar-group">
+              <label><strong>Chế độ hiển thị:</strong></label>
+              <select id="selConductView" onchange="renderConductTable()">
+                <option value="ALL">Bảng tổng hợp Đầy đủ (Tất cả Học kỳ, Năm học & Toàn khóa)</option>
+                <option value="YEAR1">Năm học thứ 1 (HK1, HK2 & Tổng kết Năm 1)</option>
+                <option value="YEAR2">Năm học thứ 2 (HK3, HK4 & Tổng kết Năm 2)</option>
+                <option value="YEAR3">Năm học thứ 3 (HK5, HK6 & Tổng kết Năm 3)</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-outline btn-sm" onclick="bulkFillConductScore()" title="Điền nhanh điểm rèn luyện mặc định cho các ô chưa nhập">⚡ Nhập nhanh điểm cả lớp</button>
+              <button class="btn btn-success btn-sm" onclick="exportConductExcel()">📥 Xuất Bảng Xếp loại Rèn luyện (Excel)</button>
+            </div>
+          </div>
+          <div style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;">
+            <strong>Quy định xếp loại rèn luyện (Thang 100 điểm - Thông tư 17/2017/TT-BLĐTBXH):</strong>
+            Xuất sắc: <strong>90–100</strong> | Tốt: <strong>80–89</strong> | Khá: <strong>65–79</strong> | Trung bình: <strong>50–64</strong> | Yếu: <strong>35–49</strong> | Kém: <strong>&lt; 35</strong>.
+            <em>(Điểm Năm học = TBC các học kỳ trong năm; Điểm Toàn khóa = TBC tất cả các học kỳ).</em>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="conductTable">
+            <thead id="conductThead"></thead>
+            <tbody id="conductTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 5: KHUNG CHƯƠNG TRÌNH & KẾ HOẠCH TOÀN KHÓA -->
       <div id="tab-curriculum" class="panel">
         <div class="card no-print">
           <div class="toolbar" style="margin-bottom:0;">
@@ -1317,6 +1352,7 @@ function selectClass(clsId) {
   populateSemesters();
   renderStudentTable();
   renderCurriculumTable();
+  renderConductTable();
   renderGpaTable();
 }
 
@@ -1576,10 +1612,19 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
     else rank = "Yếu / Cảnh báo";
   }
 
+  const cSummary = computeStudentConduct(cls, stId);
+  let conductText = "-";
+  if (scopeSem === "ALL") {
+    conductText = cSummary.overallScore !== null ? `<strong>${cSummary.overallScore.toFixed(1)}</strong> (${cSummary.overallRank})` : "-";
+  } else {
+    const sObj = cSummary.semesters[Number(scopeSem)];
+    conductText = (sObj && sObj.score !== null) ? `<strong>${sObj.score}</strong> (${sObj.rank})` : "-";
+  }
+
   const requiredGradTc = cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0);
   const eligibleGrad = (tcPassed >= requiredGradTc) && (condPassed >= condTotal) && (gpa4 >= 2.00) && (requiredGradTc > 0);
 
-  return { tcReg, tcPassed, tcFailed, gpa10, gpa4, rank, condPassed, condTotal, eligibleGrad, requiredGradTc };
+  return { tcReg, tcPassed, tcFailed, gpa10, gpa4, rank, condPassed, condTotal, eligibleGrad, requiredGradTc, conductText };
 }
 
 function renderGpaTable() {
@@ -1590,7 +1635,7 @@ function renderGpaTable() {
   const statsDiv = document.getElementById("gpaStats");
 
   if (cls.students.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="13">Chưa có dữ liệu sinh viên trong lớp.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="14">Chưa có dữ liệu sinh viên trong lớp.</td></tr>`;
     statsDiv.innerHTML = "";
     return;
   }
@@ -1616,6 +1661,7 @@ function renderGpaTable() {
       <td><strong style="color:#0f4c81;">${stat.gpa4.toFixed(2)}</strong></td>
       <td><strong>${stat.rank}</strong></td>
       <td>${stat.condPassed}/${stat.condTotal} đạt</td>
+      <td>${stat.conductText}</td>
       <td>${stat.eligibleGrad
         ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>'
         : '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Đang tích lũy</span>'}</td>
@@ -1946,6 +1992,242 @@ function deleteClass(clsId) {
   alert(`✅ Đã xóa lớp "${deletedName}" khỏi hệ thống.`);
 }
 
+// ==================== ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN (TỪNG KỲ, NĂM HỌC & TOÀN KHÓA) ====================
+function classifyConductScore(score) {
+  if (score === null || score === undefined || score === "" || isNaN(score)) return "";
+  const s = Number(score);
+  if (s >= 90) return "Xuất sắc";
+  if (s >= 80) return "Tốt";
+  if (s >= 65) return "Khá";
+  if (s >= 50) return "Trung bình";
+  if (s >= 35) return "Yếu";
+  return "Kém";
+}
+
+function getConductBadgeColor(rank) {
+  if (rank === "Xuất sắc") return "color:#15803d;font-weight:700;";
+  if (rank === "Tốt") return "color:#0369a1;font-weight:700;";
+  if (rank === "Khá") return "color:#b45309;font-weight:700;";
+  if (rank === "Trung bình") return "color:#475569;font-weight:600;";
+  if (rank === "Yếu" || rank === "Kém") return "color:#dc2626;font-weight:700;background:#fee2e2;";
+  return "color:#94a3b8;";
+}
+
+function computeStudentConduct(cls, stId) {
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const stConduct = (cls.conduct && cls.conduct[stId]) || {};
+  const semesters = {};
+  let allScores = [];
+
+  for (let sem = 1; sem <= numSem; sem++) {
+    const raw = stConduct[sem];
+    const score = (raw !== undefined && raw !== "" && raw !== null && !isNaN(raw)) ? Number(raw) : null;
+    semesters[sem] = {
+      score,
+      rank: score !== null ? classifyConductScore(score) : ""
+    };
+    if (score !== null) allScores.push(score);
+  }
+
+  const numYears = Math.ceil(numSem / 2);
+  const years = {};
+  for (let y = 1; y <= numYears; y++) {
+    const s1 = semesters[y * 2 - 1];
+    const s2 = semesters[y * 2];
+    const vals = [];
+    if (s1 && s1.score !== null) vals.push(s1.score);
+    if (s2 && s2.score !== null) vals.push(s2.score);
+    const avg = vals.length > 0 ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+    years[y] = {
+      score: avg,
+      rank: avg !== null ? classifyConductScore(avg) : ""
+    };
+  }
+
+  const overallScore = allScores.length > 0
+    ? Math.round((allScores.reduce((a, b) => a + b, 0) / allScores.length) * 10) / 10
+    : null;
+  const overallRank = overallScore !== null ? classifyConductScore(overallScore) : "";
+
+  return { semesters, years, overallScore, overallRank, numSem, numYears };
+}
+
+function renderConductTable() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const thead = document.getElementById("conductThead");
+  const tbody = document.getElementById("conductTbody");
+  const statsDiv = document.getElementById("conductStats");
+  const viewSel = document.getElementById("selConductView");
+  if (!thead || !tbody || !viewSel) return;
+
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const numYears = Math.ceil(numSem / 2);
+
+  // Ẩn tùy chọn Năm học thứ 3 nếu là lớp Trung cấp (2 năm - 4 kỳ)
+  const optY3 = viewSel.querySelector('option[value="YEAR3"]');
+  if (optY3) optY3.style.display = numYears >= 3 ? "" : "none";
+  if (viewSel.value === "YEAR3" && numYears < 3) viewSel.value = "ALL";
+
+  const mode = viewSel.value;
+  let yearsToShow = [];
+  if (mode === "YEAR1") yearsToShow = [1];
+  else if (mode === "YEAR2") yearsToShow = [2];
+  else if (mode === "YEAR3") yearsToShow = [3];
+  else {
+    for (let y = 1; y <= numYears; y++) yearsToShow.push(y);
+  }
+
+  // Xây dựng tiêu đề 2 tầng chuẩn biểu mẫu rèn luyện
+  let h1 = `<tr>
+    <th rowspan="2" style="width:40px;">STT</th>
+    <th rowspan="2" style="width:110px;">Mã SV</th>
+    <th rowspan="2" style="min-width:165px;">Họ và tên</th>`;
+
+  let h2 = `<tr>`;
+  yearsToShow.forEach(y => {
+    const startY = (cls.startYear || 2026) + (y - 1);
+    const s1 = y * 2 - 1;
+    const s2 = y * 2;
+    const hasS2 = s2 <= numSem;
+    const colSpan = hasS2 ? 6 : 4;
+    h1 += `<th colspan="${colSpan}">Năm học thứ ${y} (${startY}–${startY + 1})</th>`;
+    h2 += `<th>Điểm HK${s1}</th><th>Xếp loại HK${s1}</th>`;
+    if (hasS2) {
+      h2 += `<th>Điểm HK${s2}</th><th>Xếp loại HK${s2}</th>`;
+    }
+    h2 += `<th>ĐTB Năm ${y}</th><th>Xếp loại Năm ${y}</th>`;
+  });
+
+  if (mode === "ALL") {
+    h1 += `<th colspan="2">Tổng kết Toàn khóa</th>`;
+    h2 += `<th>ĐTB Toàn khóa</th><th>Xếp loại Toàn khóa</th>`;
+  }
+  h1 += `</tr>`;
+  h2 += `</tr>`;
+  thead.innerHTML = h1 + h2;
+
+  const totalCols = 3 + yearsToShow.reduce((acc, y) => acc + ((y * 2 <= numSem) ? 6 : 4), 0) + (mode === "ALL" ? 2 : 0);
+
+  if (cls.students.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${totalCols}">Lớp chưa có sinh viên. Vui lòng nhập danh sách ở Tab <strong>"1. Danh sách Sinh viên"</strong>.</td></tr>`;
+    statsDiv.innerHTML = "";
+    return;
+  }
+
+  let cntXS = 0, cntTot = 0, cntKha = 0, cntTB = 0, cntYeuKem = 0;
+  let rows = "";
+
+  cls.students.forEach((st, idx) => {
+    const cData = computeStudentConduct(cls, st.id);
+    if (cData.overallRank === "Xuất sắc") cntXS++;
+    else if (cData.overallRank === "Tốt") cntTot++;
+    else if (cData.overallRank === "Khá") cntKha++;
+    else if (cData.overallRank === "Trung bình") cntTB++;
+    else if (cData.overallRank === "Yếu" || cData.overallRank === "Kém") cntYeuKem++;
+
+    rows += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${st.id}</strong></td>
+      <td class="text-left">${st.name}</td>`;
+
+    yearsToShow.forEach(y => {
+      const s1 = y * 2 - 1;
+      const s2 = y * 2;
+      const hasS2 = s2 <= numSem;
+      const d1 = cData.semesters[s1] || { score: null, rank: "" };
+      const yObj = cData.years[y] || { score: null, rank: "" };
+
+      rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d1.score !== null ? d1.score : ""}" onchange="updateConductScore('${st.id}', ${s1}, this.value)" /></td>
+        <td style="${getConductBadgeColor(d1.rank)}">${d1.rank || "-"}</td>`;
+
+      if (hasS2) {
+        const d2 = cData.semesters[s2] || { score: null, rank: "" };
+        rows += `<td><input type="number" step="1" min="0" max="100" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${d2.score !== null ? d2.score : ""}" onchange="updateConductScore('${st.id}', ${s2}, this.value)" /></td>
+          <td style="${getConductBadgeColor(d2.rank)}">${d2.rank || "-"}</td>`;
+      }
+
+      rows += `<td style="background:#f8fafc;"><strong>${yObj.score !== null ? yObj.score.toFixed(1) : "-"}</strong></td>
+        <td style="background:#f8fafc; ${getConductBadgeColor(yObj.rank)}">${yObj.rank || "-"}</td>`;
+    });
+
+    if (mode === "ALL") {
+      rows += `<td style="background:#eff6ff;"><strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) : "-"}</strong></td>
+        <td style="background:#eff6ff; ${getConductBadgeColor(cData.overallRank)}">${cData.overallRank || "-"}</td>`;
+    }
+    rows += `</tr>`;
+  });
+
+  tbody.innerHTML = rows;
+  statsDiv.innerHTML = `
+    <div class="stat-card" style="border-left-color:#15803d;"><h4>Xuất sắc (90–100)</h4><div class="val">${cntXS} SV</div></div>
+    <div class="stat-card" style="border-left-color:#0369a1;"><h4>Loại Tốt (80–89)</h4><div class="val">${cntTot} SV</div></div>
+    <div class="stat-card" style="border-left-color:#d97706;"><h4>Loại Khá (65–79)</h4><div class="val">${cntKha} SV</div></div>
+    <div class="stat-card" style="border-left-color:#64748b;"><h4>Trung bình / Yếu - Kém</h4><div class="val">${cntTB} TB / ${cntYeuKem} Y-K</div></div>
+  `;
+}
+
+function updateConductScore(stId, sem, rawVal) {
+  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ! Không thể chỉnh sửa điểm rèn luyện."); renderConductTable(); return; }
+  const cls = getActiveClass();
+  if (!cls) return;
+  if (!cls.conduct) cls.conduct = {};
+  if (!cls.conduct[stId]) cls.conduct[stId] = {};
+
+  if (rawVal === "") {
+    delete cls.conduct[stId][sem];
+  } else {
+    const val = Math.max(0, Math.min(100, Math.round(parseFloat(rawVal))));
+    cls.conduct[stId][sem] = val;
+  }
+  saveState(`Cập nhật điểm rèn luyện HK${sem} - SV ${stId} (${cls.code})`);
+  renderConductTable();
+  renderGpaTable();
+}
+
+function bulkFillConductScore() {
+  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ!"); return; }
+  const cls = getActiveClass();
+  if (!cls || cls.students.length === 0) return alert("Lớp chưa có sinh viên!");
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const semStr = prompt(`Nhập số thứ tự Học kỳ muốn điền nhanh điểm rèn luyện (từ 1 đến ${numSem}):`, "1");
+  if (semStr === null) return;
+  const sem = parseInt(semStr);
+  if (isNaN(sem) || sem < 1 || sem > numSem) return alert("Học kỳ không hợp lệ!");
+
+  const scoreStr = prompt(`Nhập điểm rèn luyện mặc định cho các sinh viên chưa có điểm ở Học kỳ ${sem} (0–100):`, "80");
+  if (scoreStr === null) return;
+  const score = Math.max(0, Math.min(100, Math.round(parseFloat(scoreStr))));
+  if (isNaN(score)) return alert("Điểm không hợp lệ!");
+
+  if (!cls.conduct) cls.conduct = {};
+  let updated = 0;
+  cls.students.forEach(st => {
+    if (!cls.conduct[st.id]) cls.conduct[st.id] = {};
+    if (cls.conduct[st.id][sem] === undefined || cls.conduct[st.id][sem] === "") {
+      cls.conduct[st.id][sem] = score;
+      updated++;
+    }
+  });
+  saveState(`Nhập nhanh điểm rèn luyện HK${sem} (${score} điểm) cho ${updated} SV lớp ${cls.code}`);
+  renderConductTable();
+  renderGpaTable();
+  alert(`✅ Đã điền ${score} điểm rèn luyện Học kỳ ${sem} cho ${updated} sinh viên!`);
+}
+
+function exportConductExcel() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const viewTxt = document.getElementById("selConductView").selectedOptions[0].textContent;
+  const tblEl = document.getElementById("conductTable");
+  const cleanTbl = cloneCleanTableForExport(tblEl);
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const mode = document.getElementById("selConductView").value;
+  let cols = 3 + (mode === "ALL" ? (numSem * 2 + Math.ceil(numSem / 2) * 2 + 2) : 6);
+  const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Trình độ: <strong>${cls.system}</strong> | Phạm vi: <strong>${viewTxt}</strong>`;
+  downloadOfficialExcel("BẢNG TỔNG HỢP ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN SINH VIÊN", subInfo, cleanTbl, `XepLoaiRenLuyen_${cls.code}.xls`, cols, true);
+}
+
 // ==================== IN ẤN & PHIẾU ĐIỂM CÁ NHÂN CHUẨN THỂ THỨC HÀNH CHÍNH ====================
 function getFormattedTodayVN() {
   const d = new Date();
@@ -1984,6 +2266,13 @@ function printCurrentView() {
     titleBlock.innerHTML = `
       <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH SINH VIÊN LỚP ${cls.code}</div>
       <div style="font-size:11.5pt; margin-top:4px;"><strong>Ngành/Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} &nbsp;|&nbsp; <strong>Sĩ số:</strong> ${cls.students.length} sinh viên</div>
+    `;
+  } else if (activePanel && activePanel.id === "tab-conduct") {
+    const viewTxt = document.getElementById("selConductView").selectedOptions[0].textContent;
+    titleBlock.innerHTML = `
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG TỔNG HỢP ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN SINH VIÊN</div>
+      <div style="font-size:11.5pt; margin-top:4px;"><strong>Phạm vi:</strong> ${viewTxt} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy</div>
+      <div style="font-size:11.5pt; margin-top:2px;"><strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành/Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})</div>
     `;
   } else {
     titleBlock.innerHTML = `
@@ -2077,11 +2366,33 @@ function openTranscript(stId) {
 
   html += `</tbody></table>
 
+    ${(() => {
+      const cData = computeStudentConduct(cls, stId);
+      let semCells = "";
+      for (let s = 1; s <= cData.numSem; s++) {
+        const obj = cData.semesters[s];
+        semCells += `<td>HK${s}: <strong>${obj.score !== null ? obj.score + " (" + obj.rank + ")" : "-"}</strong></td>`;
+      }
+      let yrCells = "";
+      for (let y = 1; y <= cData.numYears; y++) {
+        const yObj = cData.years[y];
+        yrCells += `<td>Năm ${y}: <strong>${yObj.score !== null ? yObj.score.toFixed(1) + " (" + yObj.rank + ")" : "-"}</strong></td>`;
+      }
+      return `<div style="margin-top:8px; font-size:10.5pt;">
+        <div style="font-weight:bold; margin-bottom:4px;">KẾT QUẢ ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN:</div>
+        <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+          <tr>${semCells}</tr>
+          <tr>${yrCells}<td colspan="${Math.max(1, cData.numSem - cData.numYears)}">Toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " - Xếp loại: " + cData.overallRank : "-"}</strong></td></tr>
+        </table>
+      </div>`;
+    })()}
+
     <div style="margin-top:10px; border:1px solid #000; padding:8px 10px; font-size:11pt; line-height:1.5;">
       <div><strong>TỔNG HỢP KẾT QUẢ TOÀN KHÓA:</strong></div>
       <div>- Tổng số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${stat.requiredGradTc} tín chỉ</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Môn điều kiện (GDTC, GDQP-AN): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong></div>
       <div>- Điểm trung bình chung tích lũy (Hệ 10): <strong>${stat.gpa10.toFixed(2)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Điểm trung bình chung tích lũy (Hệ 4 - GPA): <strong>${stat.gpa4.toFixed(2)}</strong></div>
-      <div>- Xếp loại học lực toàn khóa: <strong>${stat.rank}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Xét điều kiện tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP' : 'CHƯA ĐỦ ĐIỀU KIỆN'}</strong></div>
+      <div>- Xếp loại học lực toàn khóa: <strong>${stat.rank}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Xếp loại rèn luyện toàn khóa: <strong>${computeStudentConduct(cls, stId).overallRank || "Chưa xếp loại"}</strong></div>
+      <div>- Xét điều kiện tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP' : 'CHƯA ĐỦ ĐIỀU KIỆN'}</strong></div>
     </div>
 
     <table style="width:100%; border:none !important; margin-top:14px; page-break-inside:avoid;">
@@ -2279,7 +2590,7 @@ function exportGpaExcel() {
   const tblEl = document.querySelector("#tab-gpa table");
   const cleanTbl = cloneCleanTableForExport(tblEl);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Trình độ: <strong>${cls.system}</strong> | Phạm vi: <strong>${scopeTxt}</strong>`;
-  downloadOfficialExcel("BẢNG TỔNG HỢP KẾT QUẢ HỌC TẬP TÍCH LŨY & XÉT TỐT NGHIỆP", subInfo, cleanTbl, `TongHopTichLuy_${cls.code}.xls`, 12, true);
+  downloadOfficialExcel("BẢNG TỔNG HỢP KẾT QUẢ HỌC TẬP TÍCH LŨY & XÉT TỐT NGHIỆP", subInfo, cleanTbl, `TongHopTichLuy_${cls.code}.xls`, 13, true);
 }
 
 function exportCurriculumExcel() {
