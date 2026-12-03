@@ -99,6 +99,13 @@
     font-size: 10.5px; padding: 1px 6px; border-radius: 10px; background: #e2e8f0; color: #334155;
   }
   .class-item.active .class-badge { background: rgba(255,255,255,0.25); color: #fff; }
+  .cls-tree-actions { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+  .cls-icon-btn {
+    border: none; background: transparent; cursor: pointer; font-size: 11px; padding: 2px 4px;
+    border-radius: 4px; opacity: 0.72; transition: 0.12s; color: inherit;
+  }
+  .cls-icon-btn:hover { opacity: 1; background: rgba(0,0,0,0.12); }
+  .class-item.active .cls-icon-btn:hover { background: rgba(255,255,255,0.25); }
 
   /* CONTENT AREA */
   .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -281,6 +288,8 @@
         </div>
       </div>
       <div class="toolbar-group no-print">
+        <button class="btn btn-outline btn-sm" onclick="openEditClassModal()" title="Sửa tên lớp, ngành nghề, khóa học">✏️ Sửa lớp</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteClass()" title="Xóa lớp này khỏi hệ thống">🗑️ Xóa lớp</button>
         <button class="btn btn-outline" onclick="window.print()">🖨️ In Biểu mẫu / Bảng điểm</button>
       </div>
     </div>
@@ -538,6 +547,45 @@
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('addClassModal')">Hủy</button>
       <button class="btn btn-primary" onclick="createNewClass()">Tạo lớp</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SỬA THÔNG TIN LỚP -->
+<div class="modal-backdrop" id="editClassModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <h3>Chỉnh sửa Thông tin Lớp đào tạo</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('editClassModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label style="font-size:12px; font-weight:600;">Hệ đào tạo:</label>
+        <select id="editClsSystem" style="width:100%; margin-top:4px;">
+          <option value="Cao đẳng">Cao đẳng (3 năm - 6 học kỳ)</option>
+          <option value="Trung cấp">Trung cấp (2 năm - 4 học kỳ)</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Khóa học (VD: K66B, K67):</label>
+        <input type="text" id="editClsCohort" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Năm bắt đầu đào tạo:</label>
+        <input type="number" id="editClsStartYear" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Mã Lớp (VD: CĐ ĐCN-K66B):</label>
+        <input type="text" id="editClsCode" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Tên Ngành / Nghề đào tạo:</label>
+        <input type="text" id="editClsMajor" style="width:100%; margin-top:4px;" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('editClassModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveEditClass()">Lưu thay đổi</button>
     </div>
   </div>
 </div>
@@ -982,6 +1030,7 @@ let appState = {
 let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
 let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbyZT5203_1MeUJQrrc3wbpBzGv9c-o7gwt9c-2YiNTpK5h1RRlJztlnpI4NMwGlDaw/exec";
+
 function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
 }
@@ -1245,9 +1294,14 @@ function renderTree() {
     clsList.forEach(c => {
       const totalTc = c.subjects.reduce((acc, s) => acc + Number(s.tc), 0);
       const isActive = c.id === appState.activeClassId ? "active" : "";
-      html += `<div class="class-item ${isActive}" onclick="selectClass('${c.id}')">
-        <span>🎓 ${c.code}</span>
-        <span class="class-badge">${totalTc} TC</span>
+      const safeId = c.id.replace(/'/g, "\'");
+      html += `<div class="class-item ${isActive}" onclick="selectClass('${safeId}')">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🎓 ${c.code}</span>
+        <span class="cls-tree-actions" onclick="event.stopPropagation()">
+          <span class="class-badge">${totalTc} TC</span>
+          <button class="cls-icon-btn" title="Sửa thông tin lớp ${c.code}" onclick="openEditClassModal('${safeId}')">✏️</button>
+          <button class="cls-icon-btn" title="Xóa lớp ${c.code}" onclick="deleteClass('${safeId}')">🗑️</button>
+        </span>
       </div>`;
     });
     html += `</div></div>`;
@@ -1818,6 +1872,78 @@ function createNewClass() {
   saveState(`Tạo lớp mới ${code} (${major})`);
   closeModal("addClassModal");
   selectClass(code);
+}
+
+let editingClassId = null;
+function openEditClassModal(clsId) {
+  const targetId = clsId || appState.activeClassId;
+  const cls = appState.classes[targetId];
+  if (!cls) return;
+  if (!verifyAdminPass(`sửa thông tin lớp ${cls.code}`)) return;
+  editingClassId = targetId;
+  document.getElementById("editClsSystem").value = cls.system;
+  document.getElementById("editClsCohort").value = cls.cohort;
+  document.getElementById("editClsStartYear").value = cls.startYear || 2026;
+  document.getElementById("editClsCode").value = cls.code;
+  document.getElementById("editClsMajor").value = cls.major;
+  document.getElementById("editClassModal").classList.add("show");
+}
+
+function saveEditClass() {
+  const cls = appState.classes[editingClassId];
+  if (!cls) return;
+  const oldCode = cls.code;
+  const newSystem = document.getElementById("editClsSystem").value;
+  const newCohort = document.getElementById("editClsCohort").value.trim() || cls.cohort;
+  const newStartYear = parseInt(document.getElementById("editClsStartYear").value) || cls.startYear || 2026;
+  const newCode = document.getElementById("editClsCode").value.trim();
+  const newMajor = document.getElementById("editClsMajor").value.trim() || cls.major;
+  if (!newCode) return alert("Vui lòng nhập Mã lớp!");
+
+  if (newCode !== editingClassId && appState.classes[newCode]) {
+    return alert(`Mã lớp "${newCode}" đã tồn tại trên hệ thống! Vui lòng đặt tên khác.`);
+  }
+
+  cls.system = newSystem;
+  cls.numSemesters = newSystem === "Cao đẳng" ? 6 : 4;
+  cls.cohort = newCohort;
+  cls.startYear = newStartYear;
+  cls.code = newCode;
+  cls.id = newCode;
+  cls.major = newMajor;
+
+  if (newCode !== editingClassId) {
+    appState.classes[newCode] = cls;
+    delete appState.classes[editingClassId];
+    if (appState.activeClassId === editingClassId) {
+      appState.activeClassId = newCode;
+      localStorage.setItem("CDHY_ACTIVE_CLASS", newCode);
+    }
+  }
+
+  saveState(`Sửa thông tin lớp ${oldCode} -> ${newCode} (${newMajor})`);
+  closeModal("editClassModal");
+  selectClass(appState.activeClassId);
+}
+
+function deleteClass(clsId) {
+  const targetId = clsId || appState.activeClassId;
+  const cls = appState.classes[targetId];
+  if (!cls) return;
+  const allIds = Object.keys(appState.classes);
+  if (allIds.length <= 1) {
+    return alert("⚠️ Hệ thống phải giữ lại tối thiểu 1 lớp đào tạo!");
+  }
+  if (!verifyAdminPass(`xóa lớp ${cls.code}`)) return;
+  if (!confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn XÓA VĨNH VIỄN lớp "${cls.code}" (${cls.major}) cùng toàn bộ ${cls.students.length} sinh viên và điểm số của lớp này không?`)) return;
+
+  const deletedName = cls.code;
+  delete appState.classes[targetId];
+  const remainingIds = Object.keys(appState.classes);
+  const nextActive = (appState.activeClassId === targetId) ? remainingIds[0] : appState.activeClassId;
+  saveState(`Xóa lớp đào tạo ${deletedName}`);
+  selectClass(nextActive);
+  alert(`✅ Đã xóa lớp "${deletedName}" khỏi hệ thống.`);
 }
 
 // ==================== PHIẾU ĐIỂM CÁ NHÂN ====================
