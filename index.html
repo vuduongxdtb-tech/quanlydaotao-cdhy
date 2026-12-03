@@ -1867,11 +1867,28 @@ function populateSemesters() {
   const sel = document.getElementById("selSemester");
   const scopeSel = document.getElementById("selGpaScope");
   let html = "";
-  let scopeHtml = `<option value="ALL">Toàn khóa (Tích lũy đến hiện tại)</option>`;
+  let scopeHtml = `<optgroup label="1. Tổng hợp Toàn khóa">
+    <option value="ALL">Toàn khóa (Tích lũy đến hiện tại)</option>
+  </optgroup>`;
+
+  const numYears = Math.ceil((cls.numSemesters || 6) / 2);
+  scopeHtml += `<optgroup label="2. Tổng hợp theo Năm học">`;
+  for (let y = 1; y <= numYears; y++) {
+    const startY = (cls.startYear || 2026) + (y - 1);
+    const s1 = y * 2 - 1;
+    const s2 = y * 2;
+    const semLabel = s2 <= cls.numSemesters ? `HK${s1} & HK${s2}` : `HK${s1}`;
+    scopeHtml += `<option value="YEAR_${y}">Năm học thứ ${y} (${startY}–${startY + 1} | ${semLabel})</option>`;
+  }
+  scopeHtml += `</optgroup>`;
+
+  scopeHtml += `<optgroup label="3. Tính riêng từng Học kỳ">`;
   for (let i = 1; i <= cls.numSemesters; i++) {
     html += `<option value="${i}">Học kỳ ${i}</option>`;
-    scopeHtml += `<option value="${i}">Tính riêng Học kỳ ${i}</option>`;
+    scopeHtml += `<option value="SEM_${i}">Học kỳ ${i}</option>`;
   }
+  scopeHtml += `</optgroup>`;
+
   sel.innerHTML = html;
   scopeSel.innerHTML = scopeHtml;
   onSemesterChange();
@@ -2089,7 +2106,8 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) return alert(perm.reason);
 
-  const lines = clip.replace(//g, "").split("
+  const lines = clip.replace(/
+/g, "").split("
 ").filter(l => l.trim() !== "");
   const slots = getScoreSlotDescriptors(sub);
   if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
@@ -2160,7 +2178,8 @@ function processBulkScorePaste() {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) return alert(perm.reason);
 
-  const raw = document.getElementById("bulkScorePasteArea").value.replace(//g, "").trim();
+  const raw = document.getElementById("bulkScorePasteArea").value.replace(/
+/g, "").trim();
   if (!raw) return alert("Vui lòng dán dữ liệu điểm vào ô!");
   const lines = raw.split("
 ").filter(l => l.trim() !== "");
@@ -2198,7 +2217,8 @@ function processBulkConductPaste() {
   const cPerm = getPermissionForConduct(cls.id);
   if (!cPerm.allowed) return alert(cPerm.reason);
 
-  const raw = document.getElementById("bulkConductPasteArea").value.replace(//g, "").trim();
+  const raw = document.getElementById("bulkConductPasteArea").value.replace(/
+/g, "").trim();
   if (!raw) return alert("Vui lòng dán dữ liệu điểm rèn luyện!");
   const lines = raw.split("
 ").filter(l => l.trim() !== "");
@@ -2246,13 +2266,28 @@ function processBulkConductPaste() {
 }
 
 // ==================== TAB 2: TỔNG HỢP TÍCH LŨY TÍN CHỈ ====================
+function isSubjectInScope(subSem, scopeVal) {
+  if (scopeVal === "ALL") return true;
+  const s = Number(subSem);
+  if (String(scopeVal).startsWith("YEAR_")) {
+    const y = parseInt(String(scopeVal).replace("YEAR_", ""), 10);
+    return s === (y * 2 - 1) || s === (y * 2);
+  }
+  if (String(scopeVal).startsWith("SEM_")) {
+    const targetSem = parseInt(String(scopeVal).replace("SEM_", ""), 10);
+    return s === targetSem;
+  }
+  return s === Number(scopeVal);
+}
+
 function computeStudentGpa(cls, stId, scopeSem = "ALL") {
   let tcReg = 0, tcPassed = 0, tcFailed = 0;
   let sum10 = 0, sum4 = 0, tcForGpa = 0;
   let condTotal = 0, condPassed = 0;
+  let scopeTotalTc = 0;
 
   cls.subjects.forEach(sub => {
-    if (scopeSem !== "ALL" && Number(sub.semester) !== Number(scopeSem)) return;
+    if (!isSubjectInScope(sub.semester, scopeSem)) return;
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
     const res = calcSubjectResult(g);
 
@@ -2262,8 +2297,10 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
       return;
     }
 
+    const tc = Number(sub.tc);
+    scopeTotalTc += tc;
+
     if (res && res.final10 !== null) {
-      const tc = Number(sub.tc);
       tcReg += tc;
       if (res.passed) {
         tcPassed += tc;
@@ -2297,12 +2334,19 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
   let conductText = "-";
   if (scopeSem === "ALL") {
     conductText = cSummary.overallScore !== null ? `<strong>${cSummary.overallScore.toFixed(1)}</strong> (${cSummary.overallRank})` : "-";
+  } else if (String(scopeSem).startsWith("YEAR_")) {
+    const y = parseInt(String(scopeSem).replace("YEAR_", ""), 10);
+    const yObj = cSummary.years[y];
+    conductText = (yObj && yObj.score !== null) ? `<strong>${yObj.score.toFixed(1)}</strong> (${yObj.rank})` : "-";
   } else {
-    const sObj = cSummary.semesters[Number(scopeSem)];
+    const targetSem = String(scopeSem).startsWith("SEM_") ? parseInt(String(scopeSem).replace("SEM_", ""), 10) : Number(scopeSem);
+    const sObj = cSummary.semesters[targetSem];
     conductText = (sObj && sObj.score !== null) ? `<strong>${sObj.score}</strong> (${sObj.rank})` : "-";
   }
 
-  const requiredGradTc = cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0);
+  const requiredGradTc = scopeSem === "ALL"
+    ? cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0)
+    : scopeTotalTc;
   const eligibleGrad = (tcPassed >= requiredGradTc) && (condPassed >= condTotal) && (gpa4 >= 2.00) && (requiredGradTc > 0);
 
   return { tcReg, tcPassed, tcFailed, gpa10, gpa4, rank, condPassed, condTotal, eligibleGrad, requiredGradTc, conductText };
@@ -2343,9 +2387,17 @@ function renderGpaTable() {
       <td><strong>${stat.rank}</strong></td>
       <td>${stat.condPassed}/${stat.condTotal} đạt</td>
       <td>${stat.conductText}</td>
-      <td>${stat.eligibleGrad
-        ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>'
-        : '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Đang tích lũy</span>'}</td>
+      <td>${(() => {
+        if (scope === "ALL") {
+          return stat.eligibleGrad
+            ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>'
+            : '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Đang tích lũy</span>';
+        }
+        if (stat.tcReg === 0) return '<span style="color:#94a3b8;">Chưa có điểm</span>';
+        return (stat.tcFailed === 0 && stat.gpa4 >= 2.0)
+          ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đạt (Không nợ TC)</span>'
+          : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:10px;font-weight:600;">Còn nợ / Cảnh báo</span>';
+      })()}</td>
       <td class="no-print"><button class="btn btn-outline btn-sm" onclick="openTranscript('${st.id}')">📄 Xem phiếu</button></td>
     </tr>`;
   });
@@ -2353,7 +2405,7 @@ function renderGpaTable() {
   tbody.innerHTML = html;
   statsDiv.innerHTML = `
     <div class="stat-card"><h4>Tổng số Sinh viên</h4><div class="val">${cls.students.length} SV</div></div>
-    <div class="stat-card" style="border-left-color:#16a34a;"><h4>Đủ ĐK Tốt nghiệp</h4><div class="val">${eligibleCount} SV</div></div>
+    <div class="stat-card" style="border-left-color:#16a34a;"><h4>${scope === 'ALL' ? 'Đủ ĐK Tốt nghiệp' : 'Đạt 100% Tín chỉ'}</h4><div class="val">${eligibleCount} SV</div></div>
     <div class="stat-card" style="border-left-color:#dc2626;"><h4>Nợ tín chỉ / Cảnh báo</h4><div class="val">${warningCount} SV</div></div>
     <div class="stat-card" style="border-left-color:#d97706;"><h4>GPA Trung bình Lớp (Hệ 4)</h4><div class="val">${gradedSt > 0 ? (avgGpa4 / gradedSt).toFixed(2) : "0.00"}</div></div>
   `;
@@ -3400,6 +3452,55 @@ function openTranscript(stId) {
   });
 
   html += `</tbody></table>
+
+    ${(() => {
+      const cData = computeStudentConduct(cls, stId);
+      let termRows = "";
+      for (let s = 1; s <= cData.numSem; s++) {
+        const sStat = computeStudentGpa(cls, stId, "SEM_" + s);
+        const cSem = cData.semesters[s];
+        termRows += `<tr>
+          <td><strong>Học kỳ ${s}</strong></td>
+          <td>${sStat.tcPassed} / ${sStat.requiredGradTc}</td>
+          <td>${sStat.tcFailed}</td>
+          <td><strong>${sStat.tcReg > 0 ? sStat.gpa10.toFixed(2) : "-"}</strong></td>
+          <td><strong>${sStat.tcReg > 0 ? sStat.gpa4.toFixed(2) : "-"}</strong></td>
+          <td>${sStat.rank}</td>
+          <td>${cSem && cSem.score !== null ? cSem.score + " (" + cSem.rank + ")" : "-"}</td>
+        </tr>`;
+      }
+      for (let y = 1; y <= cData.numYears; y++) {
+        const yStat = computeStudentGpa(cls, stId, "YEAR_" + y);
+        const cYr = cData.years[y];
+        const startY = (cls.startYear || 2026) + (y - 1);
+        termRows += `<tr style="background:#f8fafc;">
+          <td><strong>Năm học thứ ${y} (${startY}–${startY + 1})</strong></td>
+          <td><strong>${yStat.tcPassed} / ${yStat.requiredGradTc}</strong></td>
+          <td>${yStat.tcFailed}</td>
+          <td><strong>${yStat.tcReg > 0 ? yStat.gpa10.toFixed(2) : "-"}</strong></td>
+          <td><strong>${yStat.tcReg > 0 ? yStat.gpa4.toFixed(2) : "-"}</strong></td>
+          <td><strong>${yStat.rank}</strong></td>
+          <td><strong>${cYr && cYr.score !== null ? cYr.score.toFixed(1) + " (" + cYr.rank + ")" : "-"}</strong></td>
+        </tr>`;
+      }
+      return `<div style="margin-top:8px; font-size:10.5pt;">
+        <div style="font-weight:bold; margin-bottom:4px;">TỔNG HỢP KẾT QUẢ HỌC TẬP & RÈN LUYỆN THEO TỪNG HỌC KỲ, NĂM HỌC:</div>
+        <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+          <thead>
+            <tr>
+              <th>Giai đoạn đào tạo</th>
+              <th>TC Đạt / Tổng TC</th>
+              <th>TC Nợ</th>
+              <th>ĐTB (Hệ 10)</th>
+              <th>ĐTB (Hệ 4)</th>
+              <th>Xếp loại Học lực</th>
+              <th>Điểm & Xếp loại RL</th>
+            </tr>
+          </thead>
+          <tbody>${termRows}</tbody>
+        </table>
+      </div>`;
+    })()}
 
     ${(() => {
       const cData = computeStudentConduct(cls, stId);
