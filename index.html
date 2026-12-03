@@ -248,6 +248,7 @@
     <button class="btn btn-light" onclick="changeTeacherName()" id="btnTeacherName" title="Nhấn để đổi tên cán bộ / giảng viên ghi nhật ký">👤 GV: Chưa khai báo</button>
     <button class="btn btn-light" onclick="toggleGradeLock()" id="btnLockStatus" title="Phòng Đào tạo khóa/mở quyền nhập điểm">🔓 Đang mở nhập điểm</button>
     <button class="btn btn-light" onclick="reloadFromCloud()" title="Tải lại dữ liệu mới nhất từ Google Sheets">🔄 Đồng bộ</button>
+    <button class="btn btn-light" onclick="configureApiUrl()" title="Cập nhật đường link API Google Sheets">🔗 Link API</button>
     <button class="btn btn-warning" onclick="openCloneModal()">+ Khởi tạo Khóa mới (K67, K68...)</button>
     <button class="btn btn-light" onclick="exportAllJSON()">💾 Sao lưu</button>
     <button class="btn btn-light" onclick="document.getElementById('restoreInput').click()">📂 Nạp file</button>
@@ -980,7 +981,7 @@ let appState = {
 };
 let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
-const CLOUD_API_URL = "https://vuduongxdtb-tech.github.io/quanlydaotao-cdhy/";
+let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbwwT68KGWvwe238H80xoSUwFP1c6ZBcdXJI3zZM81fdXeVji45BgPn17gJ6vBS8KQs/exec";
 
 function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
@@ -999,6 +1000,29 @@ function ensureTeacherName() {
   }
   const btn = document.getElementById("btnTeacherName");
   if (btn) btn.textContent = "👤 " + currentTeacher;
+}
+
+function configureApiUrl() {
+  if (!verifyAdminPass("cấu hình đường link API đồng bộ Google Sheets")) return;
+  const url = prompt("Dán đường link Web App API (/exec) từ Google Apps Script vào đây:", CLOUD_API_URL);
+  if (url && url.trim().startsWith("https://script.google.com/")) {
+    CLOUD_API_URL = url.trim();
+    localStorage.setItem("CDHY_CLOUD_API_URL", CLOUD_API_URL);
+    alert("✅ Đã lưu đường link API mới! Hệ thống sẽ tự động kết nối và đồng bộ dữ liệu.");
+    loadState();
+  } else if (url !== null) {
+    alert("❌ Đường link không hợp lệ! Link phải bắt đầu bằng https://script.google.com/...");
+  }
+}
+
+function verifyAdminPass(actionLabel) {
+  const pass = prompt(`Nhập mật khẩu Phòng Đào tạo để ${actionLabel} (Mặc định: CDHY@2026):`);
+  if (pass === null) return false;
+  if (pass !== (appState.adminPass || "CDHY@2026")) {
+    alert("❌ Sai mật khẩu Phòng Đào tạo! Thao tác bị từ chối.");
+    return false;
+  }
+  return true;
 }
 
 function updateLockUI() {
@@ -1621,7 +1645,8 @@ function editStudent(oldId, field, newVal) {
 }
 
 function deleteStudent(stId) {
-  if (!confirm("Xóa sinh viên này khỏi lớp?")) return;
+  if (!verifyAdminPass("xóa sinh viên khỏi lớp")) return;
+  if (!confirm("Xác nhận xóa vĩnh viễn sinh viên này và toàn bộ điểm liên quan khỏi lớp?")) return;
   const cls = getActiveClass();
   cls.students = cls.students.filter(s => s.id !== stId);
   saveState("Xóa SV " + stId + " khỏi lớp " + cls.code);
@@ -1682,7 +1707,10 @@ function renderCurriculumTable() {
   </tr>`).join("");
 }
 
-function openAddSubjectModal() { document.getElementById("addSubModal").classList.add("show"); }
+function openAddSubjectModal() {
+  if (!verifyAdminPass("thêm học phần mới vào khung chương trình")) return;
+  document.getElementById("addSubModal").classList.add("show");
+}
 function saveNewSubject() {
   const cls = getActiveClass();
   const code = document.getElementById("subCode").value.trim();
@@ -1706,7 +1734,8 @@ function saveNewSubject() {
 }
 
 function deleteSubject(code) {
-  if (!confirm(`Xóa học phần ${code} khỏi chương trình của lớp?`)) return;
+  if (!verifyAdminPass(`xóa học phần ${code} khỏi khung chương trình`)) return;
+  if (!confirm(`Xác nhận xóa học phần ${code} khỏi chương trình của lớp?`)) return;
   const cls = getActiveClass();
   cls.subjects = cls.subjects.filter(s => s.code !== code);
   saveState(`Xóa học phần ${code} khỏi lớp ${cls.code}`);
@@ -1718,7 +1747,10 @@ function deleteSubject(code) {
 }
 
 // ==================== NHÂN BẢN KHÓA MỚI (K67, K68...) ====================
-function openCloneModal() { document.getElementById("cloneModal").classList.add("show"); }
+function openCloneModal() {
+  if (!verifyAdminPass("khởi tạo khóa đào tạo mới")) return;
+  document.getElementById("cloneModal").classList.add("show");
+}
 function executeCloneCohort() {
   const cohortName = document.getElementById("newCohortName").value.trim();
   const startYear = parseInt(document.getElementById("newCohortYear").value) || 2027;
@@ -1758,6 +1790,7 @@ function executeCloneCohort() {
 
 // ==================== THÊM LỚP LẺ ====================
 function openAddClassModal() {
+  if (!verifyAdminPass("tạo lớp đào tạo mới")) return;
   const sel = document.getElementById("newClsTemplate");
   sel.innerHTML = Object.values(appState.classes).map(c => `<option value="${c.id}">${c.code} (${c.major})</option>`).join("");
   document.getElementById("addClassModal").classList.add("show");
@@ -1914,6 +1947,7 @@ function exportAllJSON() {
 function importAllJSON(e) {
   const file = e.target.files[0];
   if (!file) return;
+  if (!verifyAdminPass("nạp tệp khôi phục ghi đè dữ liệu toàn trường")) { e.target.value = ""; return; }
   const reader = new FileReader();
   reader.onload = function(evt) {
     try {
