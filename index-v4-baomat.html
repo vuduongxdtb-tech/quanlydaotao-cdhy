@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hệ thống Quản lý Đào tạo & Điểm Tín chỉ - Trường Cao đẳng Hưng Yên</title>
+<style>
+  :root {
+    --primary: #0f4c81;
+    --primary-dark: #093256;
+    --primary-light: #e8f1fa;
+    --accent: #d97706;
+    --success: #15803d;
+    --danger: #b91c1c;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #0b3b66 0%, #155e9c 100%);
+    color: #fff;
+    padding: 8px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    z-index: 20;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    width: 52px; height: 52px; background: #fff; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    padding: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); cursor: pointer; position: relative; overflow: hidden;
+    flex-shrink: 0;
+  }
+  .logo-box:hover::after {
+    content: "Đổi ảnh"; position: absolute; inset: 0; background: rgba(0,0,0,0.65);
+    color: #fff; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold;
+  }
+  .brand-text h1 { font-size: 17px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+  .brand-text p { font-size: 12px; color: #dbeafe; margin-top: 2px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* BUTTONS */
+  .btn {
+    border: none; border-radius: 6px; padding: 7px 12px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-success:hover { background: #15803d; }
+  .btn-warning { background: #f59e0b; color: #fff; }
+  .btn-warning:hover { background: #d97706; }
+  .btn-danger { background: #dc2626; color: #fff; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .btn-light:hover { background: rgba(255,255,255,0.28); }
+  .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--primary-light); }
+  .btn-sm { padding: 4px 8px; font-size: 11.5px; }
+
+  /* MAIN LAYOUT */
+  .workspace { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR TREE (EDUMAN STYLE) */
+  .sidebar {
+    width: 300px; background: #fff; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .sidebar-header span { font-weight: 700; font-size: 13px; color: var(--primary-dark); }
+  .tree-container { flex: 1; overflow-y: auto; padding: 8px; font-size: 13px; }
+  .tree-node { margin-bottom: 4px; }
+  .tree-label {
+    padding: 6px 8px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    font-weight: 600; color: #334155; user-select: none;
+  }
+  .tree-label:hover { background: #f1f5f9; }
+  .tree-children { padding-left: 16px; border-left: 1px dashed #cbd5e1; margin-left: 10px; margin-top: 2px; }
+  .class-item {
+    padding: 6px 10px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    font-size: 12.5px; color: #1e293b; margin: 2px 0; transition: 0.12s;
+  }
+  .class-item:hover { background: var(--primary-light); }
+  .class-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+  .class-badge {
+    font-size: 10.5px; padding: 1px 6px; border-radius: 10px; background: #e2e8f0; color: #334155;
+  }
+  .class-item.active .class-badge { background: rgba(255,255,255,0.25); color: #fff; }
+
+  /* CONTENT AREA */
+  .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .class-banner {
+    background: #fff; padding: 10px 18px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .class-title h2 { font-size: 16px; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; }
+  .class-meta { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .tag { background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 11.5px; }
+
+  /* TABS */
+  .tabs {
+    display: flex; background: #e2e8f0; padding: 6px 18px 0; gap: 6px; border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    padding: 8px 16px; border: none; background: transparent; border-radius: 6px 6px 0 0;
+    font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap;
+  }
+  .tab-btn.active { background: #fff; color: var(--primary); box-shadow: 0 -2px 5px rgba(0,0,0,0.05); }
+
+  .tab-body { flex: 1; overflow-y: auto; padding: 16px 18px; background: #f8fafc; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* CARDS & TOOLBAR */
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, input[type="text"], input[type="number"], input[type="date"], textarea {
+    padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12.5px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--primary); }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; }
+  th { background: #f1f5f9; color: #0f172a; font-weight: 700; white-space: nowrap; }
+  td.text-left { text-align: left; }
+  tr:nth-child(even) { background: #fafbfc; }
+  tr:hover { background: #f0f7ff; }
+
+  /* SCORE INPUTS */
+  .score-input {
+    width: 52px; text-align: center; padding: 4px; border: 1px solid #94a3b8; border-radius: 4px;
+    font-weight: 600; font-size: 12.5px;
+  }
+  .score-input:focus { background: #fef9c3; border-color: #ca8a04; }
+  .grade-A { color: #15803d; font-weight: 700; }
+  .grade-B { color: #0369a1; font-weight: 700; }
+  .grade-C { color: #b45309; font-weight: 700; }
+  .grade-D { color: #c2410c; font-weight: 700; }
+  .grade-F { color: #dc2626; font-weight: 700; background: #fee2e2; }
+  .underline-retake { text-decoration: underline; text-decoration-style: double; }
+
+  /* STATS GRID */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .stat-card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; border-left: 4px solid var(--primary); }
+  .stat-card h4 { font-size: 11.5px; color: var(--muted); text-transform: uppercase; }
+  .stat-card .val { font-size: 20px; font-weight: 700; color: var(--primary-dark); margin-top: 4px; }
+
+  /* MODAL */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 10px; max-width: 780px; width: 100%; max-height: 90vh;
+    display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+  .modal-header { padding: 12px 18px; background: var(--primary); color: #fff; display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; }
+  .modal-footer { padding: 10px 18px; background: #f8fafc; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* PRINT STYLES */
+  @media print {
+    body { height: auto; overflow: visible; background: #fff; }
+    header, .sidebar, .tabs, .no-print, .class-banner { display: none !important; }
+    .workspace, .main-content, .tab-body { display: block; overflow: visible; padding: 0; }
+    .panel { display: none !important; }
+    .panel.active { display: block !important; }
+    .print-header { display: flex !important; }
+    table { font-size: 11px; }
+    th, td { border: 1px solid #000 !important; padding: 4px; }
+  }
+  .print-header {
+    display: none; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;
+    border-bottom: 2px solid #000; padding-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo-box" id="logoContainer" title="Nhấp để thay đổi ảnh Logo Trường Cao đẳng Hưng Yên" onclick="document.getElementById('logoUpload').click()">
+      <!-- SVG Logo chuẩn Trường Cao đẳng Hưng Yên -->
+      <svg id="defaultLogoSvg" viewBox="0 0 200 200" width="46" height="46" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="100" cy="100" r="94" fill="#ffffff" stroke="#0066b3" stroke-width="5"/>
+        <path id="textArc" d="M 24,104 A 76,76 0 1,1 176,104" fill="none"/>
+        <text fill="#0066b3" font-size="14.2" font-weight="800" letter-spacing="1.1">
+          <textPath href="#textArc" startOffset="50%" text-anchor="middle">TRƯỜNG CAO ĐẲNG HƯNG YÊN</textPath>
+        </text>
+        <!-- Bánh răng kỹ thuật bên trái -->
+        <path d="M 66,64 A 42,42 0 0,0 66,138 L 74,130 A 31,31 0 0,1 74,72 Z" fill="#f37021"/>
+        <g fill="#f37021">
+          <rect x="44" y="68" width="10" height="7" transform="rotate(-35 44 68)"/>
+          <rect x="36" y="83" width="10" height="7" transform="rotate(-15 36 83)"/>
+          <rect x="34" y="99" width="10" height="7"/>
+          <rect x="37" y="115" width="10" height="7" transform="rotate(15 37 115)"/>
+          <rect x="45" y="129" width="10" height="7" transform="rotate(35 45 129)"/>
+        </g>
+        <!-- Ngôi sao đỏ & Tháp xanh -->
+        <polygon points="100,32 104,44 117,44 106,51 110,63 100,55 90,63 94,51 83,44 96,44" fill="#ed1c24"/>
+        <path d="M 88,64 Q 88,105 68,125 L 98,125 L 98,74 Z" fill="#0066b3"/>
+        <path d="M 112,64 Q 112,105 132,125 L 102,125 L 102,74 Z" fill="#0066b3"/>
+        <!-- Cành lúa xanh bên phải -->
+        <path d="M 134,134 Q 152,100 144,64" fill="none" stroke="#15803d" stroke-width="3"/>
+        <ellipse cx="144" cy="68" rx="4" ry="8" fill="#15803d" transform="rotate(20 144 68)"/>
+        <ellipse cx="137" cy="80" rx="4" ry="8" fill="#15803d" transform="rotate(-25 137 80)"/>
+        <ellipse cx="149" cy="84" rx="4" ry="8" fill="#15803d" transform="rotate(30 149 84)"/>
+        <ellipse cx="136" cy="96" rx="4" ry="8" fill="#15803d" transform="rotate(-25 136 96)"/>
+        <ellipse cx="148" cy="100" rx="4" ry="8" fill="#15803d" transform="rotate(30 148 100)"/>
+        <ellipse cx="134" cy="112" rx="4" ry="8" fill="#15803d" transform="rotate(-25 134 112)"/>
+        <ellipse cx="145" cy="116" rx="4" ry="8" fill="#15803d" transform="rotate(30 145 116)"/>
+        <!-- Văn Miếu Xích Đằng -->
+        <path d="M 74,136 L 74,116 L 86,116 L 86,105 L 114,105 L 114,116 L 126,116 L 126,136 Z" fill="#ffffff" stroke="#f37021" stroke-width="2.2"/>
+        <path d="M 82,105 Q 100,98 118,105" fill="none" stroke="#f37021" stroke-width="2.5"/>
+        <path d="M 93,136 L 93,124 A 7,7 0 0,1 107,124 L 107,136" fill="none" stroke="#0066b3" stroke-width="2.2"/>
+        <!-- Trang sách mở -->
+        <path d="M 46,138 Q 75,134 100,145 Q 125,134 154,138 L 150,152 Q 125,146 100,158 Q 75,146 50,152 Z" fill="#0066b3"/>
+        <path d="M 52,134 Q 76,130 100,141 Q 124,130 148,134" fill="none" stroke="#00aeef" stroke-width="3"/>
+        <text x="100" y="173" fill="#0066b3" font-size="11.5" font-weight="800" text-anchor="middle">HUNG YEN COLLEGE</text>
+      </svg>
+    </div>
+    <input type="file" id="logoUpload" accept="image/*" style="display:none" onchange="handleLogoUpload(event)" />
+    <div class="brand-text">
+      <h1>Trường Cao đẳng Hưng Yên</h1>
+      <p>Hệ thống Quản lý Đào tạo & Điểm Tích lũy Tín chỉ (Phòng Đào tạo)</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span id="syncStatus" style="font-size:12px; background:rgba(255,255,255,0.2); padding:5px 10px; border-radius:20px;">☁️ Đang kết nối...</span>
+    <button class="btn btn-light" onclick="changeTeacherName()" id="btnTeacherName" title="Nhấn để đổi tên cán bộ / giảng viên ghi nhật ký">👤 GV: Chưa khai báo</button>
+    <button class="btn btn-light" onclick="toggleGradeLock()" id="btnLockStatus" title="Phòng Đào tạo khóa/mở quyền nhập điểm">🔓 Đang mở nhập điểm</button>
+    <button class="btn btn-light" onclick="reloadFromCloud()" title="Tải lại dữ liệu mới nhất từ Google Sheets">🔄 Đồng bộ</button>
+    <button class="btn btn-warning" onclick="openCloneModal()">+ Khởi tạo Khóa mới (K67, K68...)</button>
+    <button class="btn btn-light" onclick="exportAllJSON()">💾 Sao lưu</button>
+    <button class="btn btn-light" onclick="document.getElementById('restoreInput').click()">📂 Nạp file</button>
+    <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="importAllJSON(event)" />
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- CÂY TỔ CHỨC 4 TẦNG -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span>CÂY ĐÀO TẠO TOÀN TRƯỜNG</span>
+      <button class="btn btn-outline btn-sm" onclick="openAddClassModal()">+ Lớp</button>
+    </div>
+    <div class="tree-container" id="orgTree"></div>
+  </aside>
+
+  <!-- KHU VỰC LÀM VIỆC CHÍNH -->
+  <main class="main-content">
+    <div class="class-banner">
+      <div class="class-title">
+        <h2>
+          <span id="lblClassName">CĐ ĐCN-K66B</span>
+          <span class="tag" id="lblSystem">Cao đẳng Chính quy (3 năm - 6 kỳ)</span>
+        </h2>
+        <div class="class-meta">
+          <span>Ngành/Nghề: <strong id="lblMajor">Điện công nghiệp</strong></span>
+          <span>Định mức tốt nghiệp: <strong id="lblRequiredTC">106 TC</strong> (<span id="lblTotalHours">2.865 giờ</span>)</span>
+          <span>Sĩ số: <strong id="lblStudentCount">0</strong> SV</span>
+        </div>
+      </div>
+      <div class="toolbar-group no-print">
+        <button class="btn btn-outline" onclick="window.print()">🖨️ In Biểu mẫu / Bảng điểm</button>
+      </div>
+    </div>
+
+    <div class="tabs no-print">
+      <button class="tab-btn active" onclick="switchTab('tab-scores', this)">1. Nhập & Tính Điểm Học phần</button>
+      <button class="tab-btn" onclick="switchTab('tab-gpa', this)">2. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
+      <button class="tab-btn" onclick="switchTab('tab-students', this)">3. Danh sách Sinh viên (Không giới hạn)</button>
+      <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">4. Khung Chương trình & Kế hoạch Toàn khóa</button>
+    </div>
+
+    <div class="tab-body">
+      <!-- TIÊU ĐỀ KHI IN ẤN -->
+      <div class="print-header" id="printHeader">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div id="printLogoSlot" style="width:55px; height:55px;"></div>
+          <div>
+            <div style="font-size:12px; font-weight:bold;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+            <div style="font-size:13px; font-weight:bold;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+            <div style="font-size:11px;">PHÒNG ĐÀO TẠO</div>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:12px; font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12px; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        </div>
+      </div>
+
+      <!-- TAB 1: NHẬP ĐIỂM HỌC PHẦN -->
+      <div id="tab-scores" class="panel active">
+        <div class="card no-print">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label><strong>Học kỳ:</strong></label>
+              <select id="selSemester" onchange="onSemesterChange()"></select>
+              <label><strong>Học phần / Mô-đun:</strong></label>
+              <select id="selSubject" onchange="renderScoreTable()" style="min-width:260px;"></select>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Cột TX (Hs1)</button>
+              <button class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Cột ĐK (Hs2)</button>
+              <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Bảng điểm Môn (Excel)</button>
+            </div>
+          </div>
+          <div id="subjectMetaBar" style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;"></div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="scoreTable">
+            <thead id="scoreThead"></thead>
+            <tbody id="scoreTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: TỔNG HỢP TÍCH LŨY TÍN CHỈ & XÉT TỐT NGHIỆP -->
+      <div id="tab-gpa" class="panel">
+        <div class="stats-grid no-print" id="gpaStats"></div>
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:0;">
+            <div class="toolbar-group">
+              <label><strong>Phạm vi xét tích lũy:</strong></label>
+              <select id="selGpaScope" onchange="renderGpaTable()">
+                <option value="ALL">Toàn khóa (Tích lũy đến hiện tại)</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-success btn-sm" onclick="exportGpaExcel()">📥 Xuất Bảng Tổng hợp Tích lũy (Excel)</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Mã SV</th>
+                <th>Họ và tên</th>
+                <th>Ngày sinh</th>
+                <th>TC ĐK</th>
+                <th>TC Đạt (Tích lũy)</th>
+                <th>TC Nợ</th>
+                <th>ĐTB Tích lũy (Hệ 10)</th>
+                <th>ĐTB Tích lũy (Hệ 4 - GPA)</th>
+                <th>Xếp loại Học lực</th>
+                <th>Môn Điều kiện (GDTC, QP-AN)</th>
+                <th>Trạng thái Xét Tốt nghiệp</th>
+                <th class="no-print">Phiếu điểm</th>
+              </tr>
+            </thead>
+            <tbody id="gpaTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: QUẢN LÝ SINH VIÊN -->
+      <div id="tab-students" class="panel">
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:8px;">
+            <div class="toolbar-group">
+              <button class="btn btn-primary btn-sm" onclick="addStudentRow()">+ Thêm 1 Sinh viên</button>
+              <button class="btn btn-outline btn-sm" onclick="openBulkImportModal()">📋 Dán danh sách từ Excel (Không giới hạn số lượng)</button>
+            </div>
+            <div class="toolbar-group">
+              <input type="text" id="searchStudent" placeholder="Tìm theo Mã SV hoặc Họ tên..." oninput="renderStudentTable()" />
+            </div>
+          </div>
+          <p style="font-size:12px; color:var(--muted);">Hệ thống hỗ trợ nhập không giới hạn số lượng sinh viên cho mỗi lớp. Dữ liệu tự động đồng bộ trực tuyến về Google Sheets.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:45px;">STT</th>
+                <th style="width:130px;">Mã Sinh viên</th>
+                <th>Họ và tên</th>
+                <th style="width:120px;">Ngày sinh</th>
+                <th style="width:85px;">Giới tính</th>
+                <th>Nơi sinh / Ghi chú</th>
+                <th class="no-print" style="width:70px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="studentTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: KHUNG CHƯƠNG TRÌNH & KẾ HOẠCH TOÀN KHÓA -->
+      <div id="tab-curriculum" class="panel">
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:0;">
+            <div>
+              <strong>Phân bổ Môn học, Mô-đun chi tiết & Tiến độ Đào tạo Toàn khóa</strong>
+              <p style="font-size:12px; color:var(--muted); margin-top:2px;">Dữ liệu chuẩn hóa từ Phụ lục I, II, III, IV - Trường Cao đẳng Hưng Yên (Địa điểm đào tạo Trà Lý).</p>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-primary btn-sm" onclick="openAddSubjectModal()">+ Thêm Học phần / Mô-đun</button>
+              <button class="btn btn-success btn-sm" onclick="exportCurriculumExcel()">📥 Xuất Khung CTĐT (Excel)</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Mã MH/MĐ</th>
+                <th>Tên môn học, mô-đun</th>
+                <th>Học kỳ</th>
+                <th>Số Tín chỉ</th>
+                <th>Tổng giờ</th>
+                <th>Lý thuyết</th>
+                <th>Thực hành</th>
+                <th>Thi/KT</th>
+                <th>Loại học phần</th>
+                <th class="no-print">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="curriculumTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL NHÂN BẢN KHÓA MỚI -->
+<div class="modal-backdrop" id="cloneModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Khởi tạo Kế hoạch Đào tạo & Lớp cho Khóa mới</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('cloneModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; margin-bottom:12px; color:#334155;">
+        Chức năng này nhân bản toàn bộ khung chương trình chuẩn của <strong>Khóa K66B</strong> (5 lớp Cao đẳng và 8 lớp Trung cấp) sang các khóa tuyển sinh tiếp theo và tự động cập nhật niên lịch đào tạo.
+      </p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Tên Khóa mới (VD: K67, K68, K69):</label>
+          <input type="text" id="newCohortName" value="K67" style="width:100%; margin-top:4px;" />
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Năm học bắt đầu (Tuần 1 - Tháng 8):</label>
+          <input type="number" id="newCohortYear" value="2027" style="width:100%; margin-top:4px;" />
+        </div>
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Chọn hệ đào tạo cần nhân bản:</label>
+        <div style="margin-top:6px; display:flex; gap:16px;">
+          <label><input type="checkbox" id="chkCloneCD" checked /> Hệ Cao đẳng (5 lớp - 6 học kỳ)</label>
+          <label><input type="checkbox" id="chkCloneTC" checked /> Hệ Trung cấp (8 lớp - 4 học kỳ)</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('cloneModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="executeCloneCohort()">Khởi tạo Khóa mới</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÁN DANH SÁCH TỪ EXCEL -->
+<div class="modal-backdrop" id="bulkModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nhập nhanh Danh sách Sinh viên từ Excel</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('bulkModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:#334155; margin-bottom:8px;">
+        Copy các cột từ Excel theo thứ tự: <strong>Mã SV [Tab] Họ và tên [Tab] Ngày sinh [Tab] Giới tính [Tab] Nơi sinh</strong> rồi dán vào ô bên dưới (Hỗ trợ hàng trăm sinh viên cùng lúc):
+      </p>
+      <textarea id="bulkPasteArea" rows="10" style="width:100%; font-family:monospace;" placeholder="26CDDCN001&#9;Nguyễn Văn An&#9;15/05/2008&#9;Nam&#9;Hưng Yên&#10;26CDDCN002&#9;Trần Thị Bình&#9;20/08/2008&#9;Nữ&#9;Thái Bình"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkModal')">Đóng</button>
+      <button class="btn btn-success" onclick="processBulkPaste()">Nạp vào Danh sách lớp</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL THÊM LỚP MỚI -->
+<div class="modal-backdrop" id="addClassModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <h3>Thêm Lớp đào tạo mới</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('addClassModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label style="font-size:12px; font-weight:600;">Hệ đào tạo:</label>
+        <select id="newClsSystem" style="width:100%; margin-top:4px;">
+          <option value="Cao đẳng">Cao đẳng (3 năm - 6 học kỳ)</option>
+          <option value="Trung cấp">Trung cấp (2 năm - 4 học kỳ)</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Khóa học (VD: K66B, K67):</label>
+        <input type="text" id="newClsCohort" value="K66B" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Mã Lớp (VD: CĐ CNTT-K66B):</label>
+        <input type="text" id="newClsCode" placeholder="Nhập mã lớp..." style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Tên Ngành / Nghề đào tạo:</label>
+        <input type="text" id="newClsMajor" placeholder="VD: Công nghệ thông tin" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Sao chép khung chương trình từ lớp có sẵn:</label>
+        <select id="newClsTemplate" style="width:100%; margin-top:4px;"></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('addClassModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="createNewClass()">Tạo lớp</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL THÊM MÔN HỌC -->
+<div class="modal-backdrop" id="addSubModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <h3>Thêm Học phần / Mô-đun vào Chương trình Lớp</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('addSubModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div>
+        <label style="font-size:12px; font-weight:600;">Mã MH/MĐ:</label>
+        <input type="text" id="subCode" placeholder="VD: MĐ 32" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Học kỳ giảng dạy:</label>
+        <input type="number" id="subSem" value="1" min="1" max="10" style="width:100%; margin-top:4px;" />
+      </div>
+      <div style="grid-column:span 2;">
+        <label style="font-size:12px; font-weight:600;">Tên Học phần / Mô-đun:</label>
+        <input type="text" id="subName" placeholder="Nhập tên môn học..." style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Số Tín chỉ:</label>
+        <input type="number" id="subTc" value="2" step="0.5" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Tổng số giờ:</label>
+        <input type="number" id="subHours" value="45" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Giờ Lý thuyết:</label>
+        <input type="number" id="subLt" value="15" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Giờ Thực hành:</label>
+        <input type="number" id="subTh" value="28" style="width:100%; margin-top:4px;" />
+      </div>
+      <div style="grid-column:span 2;">
+        <label><input type="checkbox" id="subCond" /> Là môn điều kiện (GDTC, GDQP-AN - không tính vào ĐTB tích lũy)</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('addSubModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="saveNewSubject()">Thêm học phần</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PHIẾU ĐIỂM CÁ NHÂN -->
+<div class="modal-backdrop" id="transcriptModal">
+  <div class="modal" style="max-width:850px;">
+    <div class="modal-header">
+      <h3>Phiếu Báo Điểm Tích Lũy Toàn Khóa Cá Nhân</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('transcriptModal')">✕</button>
+    </div>
+    <div class="modal-body" id="transcriptBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('transcriptModal')">Đóng</button>
+      <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Phiếu điểm Cá nhân</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== DỮ LIỆU GỐC K66B (PHỤ LỤC I, II, III, IV - CĐHY) ====================
+const RAW_K66B_DATA = {
+  "CD": {
+    "CĐ ĐCN-K66B": {
+      major: "Điện công nghiệp",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:5,hours:75,lt:41,th:29,kt:5,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:2,hours:30,lt:18,th:10,kt:2,semester:2,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:2,hours:60,lt:5,th:51,kt:4,semester:2,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:3,hours:75,lt:36,th:35,kt:4,semester:1,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:3,hours:75,lt:15,th:58,kt:2,semester:1,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:4,hours:120,lt:42,th:72,kt:6,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Mạch điện",tc:3,hours:60,lt:26,th:31,kt:3,semester:1,isCondition:false},
+        {code:"MH 09",name:"Vẽ kỹ thuật",tc:1.5,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 10",name:"Vẽ điện",tc:1.5,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MH 11",name:"Vật liệu điện",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 12",name:"Khí cụ điện",tc:2,hours:45,lt:15,th:28,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"Điện tử cơ bản",tc:4,hours:90,lt:30,th:55,kt:5,semester:3,isCondition:false},
+        {code:"MĐ 14",name:"Đo lường điện",tc:2,hours:45,lt:15,th:28,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 15",name:"Thiết bị điện gia dụng",tc:2,hours:60,lt:15,th:42,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 16",name:"Máy điện",tc:5,hours:120,lt:30,th:85,kt:5,semester:4,isCondition:false},
+        {code:"MĐ 17",name:"Truyền động điện",tc:3,hours:60,lt:15,th:42,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 18",name:"Điện tử công suất",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 19",name:"Cung cấp điện",tc:4,hours:90,lt:30,th:56,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 20",name:"Trang bị điện",tc:5,hours:150,lt:30,th:115,kt:5,semester:4,isCondition:false},
+        {code:"MĐ 21",name:"Kỹ thuật xung - số",tc:2,hours:45,lt:15,th:28,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 22",name:"Kỹ thuật lắp đặt điện",tc:4,hours:90,lt:10,th:75,kt:5,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Kỹ thuật cảm biến",tc:2,hours:45,lt:15,th:28,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 24",name:"Chuyên đề ĐK lập trình cỡ nhỏ",tc:4,hours:90,lt:30,th:56,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 25",name:"Điều khiển điện khí nén",tc:4,hours:90,lt:30,th:56,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 26",name:"PLC cơ bản",tc:5,hours:120,lt:30,th:85,kt:5,semester:5,isCondition:false},
+        {code:"MĐ 27",name:"Tiếng Anh chuyên ngành",tc:3,hours:45,lt:42,th:0,kt:3,semester:6,isCondition:false},
+        {code:"MH 28",name:"Marketing",tc:2,hours:30,lt:26,th:3,kt:1,semester:6,isCondition:false},
+        {code:"MĐ 29",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 30",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:3,isCondition:false},
+        {code:"MĐ 31",name:"Thực tập tốt nghiệp",tc:8,hours:360,lt:20,th:280,kt:60,semester:6,isCondition:false}
+      ]
+    },
+    "CĐ ĐTCN-K66B": {
+      major: "Điện tử công nghiệp",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:5,hours:75,lt:41,th:29,kt:5,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:2,hours:30,lt:18,th:10,kt:2,semester:2,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:2,hours:60,lt:5,th:51,kt:4,semester:2,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:3,hours:75,lt:36,th:35,kt:4,semester:1,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:3,hours:75,lt:15,th:58,kt:2,semester:1,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:4,hours:120,lt:42,th:72,kt:6,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn điện",tc:2,hours:30,lt:18,th:10,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Điện kỹ thuật",tc:1,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 09",name:"Linh kiện điện tử",tc:1,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 10",name:"Đo lường điện tử",tc:1,hours:30,lt:13,th:15,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 11",name:"Điện cơ bản",tc:1,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 12",name:"Lắp đặt mạch điện chiếu sáng",tc:3,hours:60,lt:20,th:38,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"Trang bị điện",tc:3,hours:75,lt:19,th:53,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 14",name:"Kỹ thuật mạch điện tử 1",tc:2,hours:45,lt:13,th:30,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 15",name:"Kỹ thuật mạch điện tử 2",tc:1,hours:30,lt:14,th:15,kt:1,semester:3,isCondition:false},
+        {code:"MĐ 16",name:"Máy điện",tc:3,hours:75,lt:27,th:45,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 17",name:"Vẽ mạch điện bằng phần mềm Autocad",tc:3,hours:60,lt:30,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 18",name:"Kỹ thuật cảm biến",tc:1,hours:30,lt:10,th:19,kt:1,semester:4,isCondition:false},
+        {code:"MĐ 19",name:"Kỹ thuật xung - số",tc:2,hours:60,lt:15,th:43,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 20",name:"Điều khiển điện khí nén",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 21",name:"Điện tử công suất",tc:3,hours:60,lt:28,th:30,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 22",name:"Thiết kế chế tạo mạch in, hàn linh kiện",tc:4,hours:90,lt:23,th:64,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Truyền thông công nghiệp",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 24",name:"Vi điều khiển 1",tc:4,hours:90,lt:30,th:57,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 25",name:"Lập trình và lắp ráp mạch điện sử dụng bộ lập trình KNX",tc:2,hours:45,lt:15,th:28,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 26",name:"Lập trình PLC",tc:5,hours:120,lt:43,th:74,kt:3,semester:5,isCondition:false},
+        {code:"MĐ 27",name:"Lắp ráp các mạch điện tử",tc:2,hours:60,lt:15,th:43,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 28",name:"Rô bốt công nghiệp",tc:2,hours:45,lt:15,th:28,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 29",name:"Sửa chữa thiết bị điện, điện tử",tc:3,hours:60,lt:20,th:38,kt:2,semester:5,isCondition:false},
+        {code:"MĐ 30",name:"Vi điều khiển 2",tc:2,hours:45,lt:14,th:29,kt:2,semester:5,isCondition:false},
+        {code:"MH 31",name:"Tiếng Anh chuyên ngành",tc:3,hours:45,lt:42,th:0,kt:3,semester:6,isCondition:false},
+        {code:"MH 32",name:"Marketing",tc:2,hours:30,lt:26,th:3,kt:1,semester:6,isCondition:false},
+        {code:"MĐ 33",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 34",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:3,isCondition:false},
+        {code:"MĐ 35",name:"Thực tập tốt nghiệp",tc:8,hours:360,lt:20,th:280,kt:60,semester:6,isCondition:false}
+      ]
+    },
+    "CĐ MTT-K66B": {
+      major: "May thời trang",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:5,hours:75,lt:41,th:29,kt:5,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:2,hours:30,lt:18,th:10,kt:2,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:2,hours:60,lt:5,th:51,kt:4,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:3,hours:75,lt:36,th:35,kt:4,semester:1,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:3,hours:75,lt:15,th:58,kt:2,semester:1,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:4,hours:120,lt:42,th:72,kt:6,semester:2,isCondition:false},
+        {code:"MH 08",name:"Vật liệu may",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 09",name:"Cơ sở thiết kế trang phục",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MH 10",name:"An toàn lao động",tc:2,hours:30,lt:24,th:4,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 11",name:"Thiết bị may",tc:2,hours:45,lt:15,th:27,kt:3,semester:1,isCondition:false},
+        {code:"MH 12",name:"Mỹ thuật trang phục",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MH 13",name:"Quản lý chất lượng sản phẩm",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 14",name:"Thiết kế trang phục 1",tc:3,hours:75,lt:15,th:48,kt:12,semester:1,isCondition:false},
+        {code:"MĐ 15",name:"Thực hành cơ bản",tc:3,hours:90,lt:20,th:66,kt:4,semester:1,isCondition:false},
+        {code:"MĐ 16",name:"May áo sơ mi nam, nữ",tc:6,hours:150,lt:30,th:110,kt:10,semester:2,isCondition:false},
+        {code:"MĐ 17",name:"May quần âu nam, nữ",tc:5,hours:120,lt:15,th:95,kt:10,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"Thiết kế trang phục 2",tc:2,hours:45,lt:15,th:27,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 19",name:"May áo Jacket",tc:5,hours:120,lt:15,th:95,kt:10,semester:3,isCondition:false},
+        {code:"MĐ 20",name:"Thiết kế trang phục 3",tc:4,hours:90,lt:30,th:46,kt:14,semester:3,isCondition:false},
+        {code:"MĐ 21",name:"May áo Vest nữ",tc:4,hours:105,lt:15,th:80,kt:10,semester:4,isCondition:false},
+        {code:"MĐ 22",name:"Thiết kế mẫu công nghiệp",tc:4,hours:90,lt:30,th:56,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 23",name:"May váy",tc:3,hours:90,lt:30,th:56,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 24",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 25",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:4,isCondition:false},
+        {code:"MĐ 26",name:"Thực tập tốt nghiệp",tc:8,hours:360,lt:20,th:330,kt:10,semester:6,isCondition:false},
+        {code:"MĐ 27",name:"Thiết kế trang phục trên máy tính",tc:5,hours:120,lt:30,th:86,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 28",name:"Thiết kế công nghệ",tc:4,hours:75,lt:45,th:20,kt:10,semester:5,isCondition:false},
+        {code:"MĐ 29",name:"Thiết kế rập",tc:4,hours:90,lt:30,th:55,kt:5,semester:6,isCondition:false},
+        {code:"MĐ 30",name:"Tiếng Anh chuyên ngành",tc:2,hours:45,lt:15,th:26,kt:4,semester:6,isCondition:false}
+      ]
+    },
+    "CĐ CNOT-K66B": {
+      major: "Công nghệ ô tô",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:5,hours:75,lt:41,th:29,kt:5,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:2,hours:30,lt:18,th:10,kt:2,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:2,hours:60,lt:5,th:51,kt:4,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:3,hours:75,lt:36,th:35,kt:4,semester:1,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:3,hours:75,lt:15,th:58,kt:2,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:4,hours:120,lt:42,th:72,kt:6,semester:2,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:2,hours:30,lt:14,th:14,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Điện kỹ thuật",tc:3,hours:45,lt:42,th:0,kt:3,semester:2,isCondition:false},
+        {code:"MH 09",name:"Điện tử cơ bản",tc:3,hours:45,lt:42,th:0,kt:3,semester:2,isCondition:false},
+        {code:"MH 10",name:"Cơ ứng dụng",tc:4,hours:60,lt:56,th:0,kt:4,semester:1,isCondition:false},
+        {code:"MH 11",name:"Vật liệu học",tc:2,hours:45,lt:30,th:12,kt:3,semester:1,isCondition:false},
+        {code:"MH 12",name:"Dung sai lắp ghép và đo lường kỹ thuật",tc:3,hours:45,lt:30,th:12,kt:3,semester:1,isCondition:false},
+        {code:"MH 13",name:"Vẽ kỹ thuật",tc:3,hours:45,lt:30,th:12,kt:3,semester:1,isCondition:false},
+        {code:"MH 14",name:"Công nghệ khí nén - thuỷ lực ứng dụng",tc:3,hours:45,lt:42,th:0,kt:3,semester:1,isCondition:false},
+        {code:"MH 15",name:"Tổ chức quản lý sản xuất",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 16",name:"Thực hành AUTOCAD",tc:2,hours:45,lt:15,th:28,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 17",name:"Thực hành Hàn cơ bản",tc:1,hours:30,lt:6,th:20,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 18",name:"Thực hành nguội",tc:1,hours:30,lt:6,th:20,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 19",name:"Kỹ thuật chung về ô tô và công nghệ sửa chữa",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 20",name:"Bảo dưỡng và sửa chữa cơ cấu trục khuỷu - thanh truyền",tc:4,hours:90,lt:30,th:54,kt:6,semester:3,isCondition:false},
+        {code:"MĐ 21",name:"Bảo dưỡng và sửa chữa hệ thống phân phối khí",tc:2,hours:45,lt:15,th:26,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 22",name:"Bảo dưỡng và sửa chữa hệ thống bôi trơn và làm mát",tc:3,hours:60,lt:30,th:26,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Bảo dưỡng và sửa chữa hệ thống nhiên liệu động cơ xăng",tc:3,hours:60,lt:30,th:26,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 24",name:"Bảo dưỡng và sửa chữa hệ thống nhiên liệu động cơ diesel",tc:3,hours:60,lt:30,th:26,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 25",name:"Bảo dưỡng và sửa chữa trang bị điện ô tô",tc:4,hours:90,lt:30,th:54,kt:6,semester:4,isCondition:false},
+        {code:"MĐ 26",name:"Bảo dưỡng và sửa chữa hệ thống truyền lực",tc:3,hours:90,lt:30,th:54,kt:6,semester:4,isCondition:false},
+        {code:"MĐ 27",name:"Bảo dưỡng và sửa chữa hệ thống di chuyển",tc:2,hours:45,lt:15,th:26,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 28",name:"Bảo dưỡng và sửa chữa hệ thống lái",tc:2,hours:45,lt:15,th:26,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 29",name:"Bảo dưỡng và sửa chữa hệ thống phanh",tc:3,hours:60,lt:20,th:36,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 30",name:"Chẩn đoán trạng thái kỹ thuật ô tô",tc:3,hours:60,lt:30,th:22,kt:8,semester:5,isCondition:false},
+        {code:"MĐ 31",name:"Bảo dưỡng và sửa chữa hệ thống phun xăng điện tử",tc:3,hours:60,lt:30,th:26,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 32",name:"Thực hành mạch điện cơ bản",tc:3,hours:75,lt:15,th:54,kt:6,semester:5,isCondition:false},
+        {code:"MĐ 33",name:"Kỹ thuật lái ô tô",tc:2,hours:45,lt:15,th:26,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 34",name:"Bảo dưỡng và sửa chữa hệ thống điều hòa không khí ô tô",tc:3,hours:60,lt:30,th:26,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 35",name:"Thực tập 1",tc:3,hours:150,lt:10,th:130,kt:10,semester:2,isCondition:false},
+        {code:"MĐ 36",name:"Thực tập 2",tc:7,hours:350,lt:20,th:320,kt:10,semester:3,isCondition:false},
+        {code:"MĐ 37",name:"Thực tập tốt nghiệp",tc:9,hours:400,lt:0,th:400,kt:0,semester:6,isCondition:false}
+      ]
+    },
+    "CĐ KTML-K66B": {
+      major: "Kỹ thuật máy lạnh và điều hòa không khí",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:5,hours:75,lt:41,th:29,kt:5,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:2,hours:30,lt:18,th:10,kt:2,semester:2,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:2,hours:60,lt:5,th:51,kt:4,semester:2,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:3,hours:75,lt:36,th:35,kt:4,semester:1,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:3,hours:75,lt:15,th:58,kt:2,semester:1,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:4,hours:120,lt:42,th:72,kt:6,semester:1,isCondition:false},
+        {code:"MH 07",name:"Vẽ kỹ thuật",tc:2,hours:45,lt:29,th:14,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Cơ kỹ thuật",tc:2,hours:45,lt:35,th:7,kt:3,semester:1,isCondition:false},
+        {code:"MH 09",name:"Điện kỹ thuật",tc:2,hours:45,lt:30,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MH 10",name:"Kỹ thuật điện tử",tc:2,hours:45,lt:22,th:20,kt:3,semester:1,isCondition:false},
+        {code:"MH 11",name:"Cơ sở kỹ thuật nhiệt - lạnh và điều hoà không khí",tc:5,hours:90,lt:52,th:34,kt:4,semester:1,isCondition:false},
+        {code:"MH 12",name:"Vật liệu điện - lạnh",tc:2,hours:30,lt:25,th:3,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"An toàn lao động điện - lạnh",tc:2,hours:45,lt:29,th:14,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 14",name:"Máy điện",tc:3,hours:75,lt:26,th:43,kt:6,semester:3,isCondition:false},
+        {code:"MĐ 15",name:"Trang bị điện",tc:4,hours:90,lt:21,th:66,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 16",name:"Thực tập nguội",tc:1,hours:30,lt:6,th:23,kt:1,semester:3,isCondition:false},
+        {code:"MĐ 17",name:"Thực tập hàn",tc:2,hours:45,lt:10,th:33,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 18",name:"Tiếng Anh chuyên ngành",tc:2,hours:45,lt:21,th:22,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 19",name:"Đo lường Điện - Lạnh",tc:2,hours:45,lt:18,th:25,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 20",name:"Lạnh cơ bản",tc:5,hours:120,lt:40,th:72,kt:8,semester:4,isCondition:false},
+        {code:"MĐ 21",name:"Hệ thống máy lạnh dân dụng và thương nghiệp",tc:5,hours:120,lt:27,th:87,kt:6,semester:4,isCondition:false},
+        {code:"MĐ 22",name:"Hệ thống điều hoà không khí cục bộ",tc:6,hours:150,lt:20,th:121,kt:9,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Điện tử chuyên ngành",tc:3,hours:75,lt:26,th:46,kt:3,semester:5,isCondition:false},
+        {code:"MĐ 24",name:"Hệ thống điều hòa không khí trung tâm",tc:4,hours:90,lt:17,th:69,kt:4,semester:5,isCondition:false},
+        {code:"MĐ 25",name:"Hệ thống máy lạnh công nghiệp",tc:4,hours:90,lt:24,th:60,kt:6,semester:5,isCondition:false},
+        {code:"MĐ 26",name:"Chuyên đề điều hòa không khí ô tô",tc:2,hours:45,lt:25,th:18,kt:2,semester:5,isCondition:false},
+        {code:"MH 27",name:"Marketing",tc:2,hours:30,lt:26,th:3,kt:1,semester:6,isCondition:false},
+        {code:"MĐ 28",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 29",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:3,isCondition:false},
+        {code:"MĐ 30",name:"Thực tập tốt nghiệp",tc:8,hours:360,lt:20,th:280,kt:60,semester:6,isCondition:false}
+      ]
+    }
+  },
+  "TC": {
+    "TC ĐCN1-K66B": {
+      major: "Điện công nghiệp",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Mạch điện",tc:3,hours:60,lt:26,th:31,kt:3,semester:1,isCondition:false},
+        {code:"MH 09",name:"Vẽ kỹ thuật",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 10",name:"Vẽ điện",tc:2,hours:30,lt:23,th:5,kt:2,semester:1,isCondition:false},
+        {code:"MH 11",name:"Vật liệu điện",tc:2,hours:30,lt:25,th:3,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 12",name:"Khí cụ điện",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"Điện tử cơ bản",tc:4,hours:90,lt:30,th:55,kt:5,semester:2,isCondition:false},
+        {code:"MĐ 14",name:"Đo lường điện",tc:3,hours:45,lt:20,th:22,kt:3,semester:2,isCondition:false},
+        {code:"MĐ 15",name:"Thiết bị điện gia dụng",tc:2,hours:45,lt:15,th:27,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 16",name:"Máy điện",tc:4,hours:75,lt:30,th:41,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 17",name:"Truyền động điện",tc:3,hours:45,lt:25,th:17,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"Điện tử công suất",tc:2,hours:45,lt:15,th:28,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 19",name:"Cung cấp điện",tc:3,hours:60,lt:30,th:27,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 20",name:"Trang bị điện",tc:3,hours:60,lt:30,th:27,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 21",name:"Kỹ thuật lắp đặt điện",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 22",name:"PLC cơ bản",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 24",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:4,isCondition:false}
+      ]
+    },
+    "TC ĐCN2-K66B": { major: "Điện công nghiệp (Lớp 2)", cloneFrom: "TC ĐCN1-K66B" },
+    "TC CNOT-K66B": {
+      major: "Công nghệ ô tô",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:2,hours:30,lt:14,th:14,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Điện kỹ thuật",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 09",name:"Điện tử cơ bản",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 10",name:"Vật liệu cơ khí",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 11",name:"Dung sai lắp ghép và đo lường kỹ thuật",tc:2,hours:30,lt:29,th:0,kt:1,semester:1,isCondition:false},
+        {code:"MH 12",name:"Vẽ kỹ thuật",tc:3,hours:45,lt:43,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 13",name:"Thực hành nguội cơ bản",tc:1,hours:30,lt:0,th:20,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 14",name:"Thực hành hàn cơ bản",tc:1,hours:30,lt:6,th:20,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 15",name:"Kỹ thuật chung về ô tô và CN sửa chữa",tc:2,hours:30,lt:10,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 16",name:"BD-SC các bộ phận cố định và chuyển động động cơ",tc:4,hours:90,lt:15,th:72,kt:3,semester:2,isCondition:false},
+        {code:"MĐ 17",name:"Sửa chữa - bảo dưỡng cơ cấu phân phối khí",tc:2,hours:45,lt:15,th:26,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 18",name:"Sửa chữa - BD hệ thống bôi trơn và làm mát",tc:3,hours:60,lt:15,th:41,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 19",name:"Sửa chữa - bảo dưỡng hệ thống nhiên liệu xăng",tc:3,hours:60,lt:15,th:41,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 20",name:"Sửa chữa - bảo dưỡng hệ thống nhiên liệu diesel",tc:3,hours:60,lt:15,th:41,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 21",name:"Sửa chữa - bảo dưỡng trang bị điện ô tô",tc:4,hours:90,lt:25,th:59,kt:6,semester:3,isCondition:false},
+        {code:"MĐ 22",name:"Sửa chữa - bảo dưỡng hệ thống truyền lực",tc:3,hours:90,lt:20,th:64,kt:6,semester:3,isCondition:false},
+        {code:"MĐ 23",name:"Sửa chữa - bảo dưỡng hệ thống di chuyển",tc:2,hours:45,lt:15,th:26,kt:4,semester:2,isCondition:false},
+        {code:"MĐ 24",name:"Sửa chữa - bảo dưỡng hệ thống lái",tc:3,hours:45,lt:15,th:27,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 25",name:"Sửa chữa - bảo dưỡng hệ thống phanh",tc:3,hours:60,lt:20,th:36,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 26",name:"Thực tập 1",tc:3,hours:160,lt:5,th:150,kt:5,semester:2,isCondition:false},
+        {code:"MĐ 27",name:"Thực tập 2",tc:6,hours:320,lt:5,th:310,kt:5,semester:2,isCondition:false}
+      ]
+    },
+    "TC ĐTCN-K66B": {
+      major: "Điện tử công nghiệp",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn điện",tc:2,hours:30,lt:18,th:10,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Điện kỹ thuật",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 09",name:"Linh kiện điện tử",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 10",name:"Đo lường điện tử",tc:2,hours:30,lt:13,th:15,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 11",name:"Điện cơ bản",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 12",name:"Lắp đặt mạch điện chiếu sáng",tc:2,hours:30,lt:10,th:19,kt:1,semester:1,isCondition:false},
+        {code:"MĐ 13",name:"Trang bị điện",tc:2,hours:45,lt:13,th:30,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 14",name:"Kỹ thuật mạch điện tử 1",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 15",name:"Máy điện",tc:2,hours:45,lt:13,th:30,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 16",name:"Kỹ thuật cảm biến",tc:2,hours:30,lt:10,th:19,kt:1,semester:2,isCondition:false},
+        {code:"MĐ 17",name:"Kỹ thuật xung - số",tc:3,hours:60,lt:15,th:43,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"Điều khiển điện khí nén",tc:2,hours:45,lt:15,th:28,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 19",name:"Điện tử công suất",tc:2,hours:30,lt:14,th:15,kt:1,semester:3,isCondition:false},
+        {code:"MĐ 20",name:"Truyền thông công nghiệp",tc:2,hours:45,lt:15,th:28,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 21",name:"Lắp ráp các mạch điện tử",tc:2,hours:45,lt:13,th:30,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 22",name:"Rô bốt công nghiệp",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 23",name:"Vi điều khiển 1",tc:4,hours:90,lt:30,th:57,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 24",name:"Lập trình PLC",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 25",name:"Lập trình mạch điện bộ lập trình KNX",tc:2,hours:45,lt:15,th:28,kt:2,semester:4,isCondition:false},
+        {code:"MĐ 26",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 27",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:4,isCondition:false}
+      ]
+    },
+    "TC KTML-K66B": {
+      major: "Kỹ thuật máy lạnh & ĐHKK",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:2,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"Vẽ kỹ thuật",tc:2,hours:30,lt:20,th:8,kt:2,semester:1,isCondition:false},
+        {code:"MH 08",name:"Điện kỹ thuật",tc:2,hours:45,lt:30,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MH 09",name:"Kỹ thuật điện tử",tc:2,hours:45,lt:22,th:20,kt:3,semester:1,isCondition:false},
+        {code:"MH 10",name:"Cơ sở kỹ thuật nhiệt - lạnh và ĐHKK",tc:4,hours:70,lt:52,th:14,kt:4,semester:1,isCondition:false},
+        {code:"MH 11",name:"Vật liệu điện - lạnh",tc:2,hours:30,lt:25,th:3,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 12",name:"An toàn lao động điện - lạnh",tc:2,hours:30,lt:19,th:9,kt:2,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"Máy điện",tc:3,hours:60,lt:26,th:31,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 14",name:"Trang bị điện",tc:4,hours:90,lt:21,th:66,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 15",name:"Thực tập hàn",tc:1,hours:30,lt:9,th:19,kt:2,semester:3,isCondition:false},
+        {code:"MĐ 16",name:"Đo lường điện - lạnh",tc:1,hours:30,lt:15,th:14,kt:1,semester:3,isCondition:false},
+        {code:"MĐ 17",name:"Lạnh cơ bản",tc:4,hours:90,lt:31,th:55,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"Hệ thống máy lạnh dân dụng và thương nghiệp",tc:4,hours:100,lt:24,th:71,kt:5,semester:3,isCondition:false},
+        {code:"MĐ 19",name:"Hệ thống điều hoà không khí cục bộ",tc:6,hours:150,lt:20,th:121,kt:9,semester:4,isCondition:false},
+        {code:"MĐ 20",name:"Thực tập 1",tc:7,hours:315,lt:20,th:280,kt:15,semester:2,isCondition:false},
+        {code:"MĐ 21",name:"Thực tập 2",tc:7,hours:315,lt:20,th:280,kt:15,semester:4,isCondition:false}
+      ]
+    },
+    "TC CNTT-K66B": {
+      major: "Công nghệ thông tin",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:1,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:1,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:1,hours:15,lt:13,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 08",name:"Kỹ thuật sử dụng bàn phím",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 09",name:"Microsoft Word",tc:3,hours:60,lt:30,th:27,kt:3,semester:1,isCondition:false},
+        {code:"MĐ 10",name:"Microsoft Excel",tc:3,hours:60,lt:30,th:27,kt:3,semester:2,isCondition:false},
+        {code:"MĐ 11",name:"Microsoft PowerPoint",tc:3,hours:60,lt:30,th:27,kt:3,semester:2,isCondition:false},
+        {code:"MĐ 12",name:"Ứng dụng AI",tc:3,hours:60,lt:30,th:27,kt:3,semester:2,isCondition:false},
+        {code:"MĐ 13",name:"Cấu trúc máy tính",tc:3,hours:60,lt:30,th:27,kt:3,semester:1,isCondition:false},
+        {code:"MĐ 14",name:"Cơ sở dữ liệu",tc:3,hours:60,lt:30,th:27,kt:3,semester:2,isCondition:false},
+        {code:"MH 15",name:"Lập trình cơ bản",tc:3,hours:60,lt:30,th:27,kt:3,semester:2,isCondition:false},
+        {code:"MH 16",name:"Thực tập 1",tc:8,hours:315,lt:15,th:295,kt:5,semester:3,isCondition:false},
+        {code:"MH 17",name:"PhotoShop",tc:4,hours:90,lt:35,th:51,kt:4,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"Hệ quản trị cơ sở dữ liệu MS Access",tc:3,hours:60,lt:30,th:27,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 19",name:"Lắp ráp, cài đặt và bảo trì máy tính",tc:4,hours:90,lt:35,th:51,kt:4,semester:4,isCondition:false},
+        {code:"MĐ 20",name:"Mạng máy tính",tc:3,hours:60,lt:30,th:27,kt:3,semester:4,isCondition:false},
+        {code:"MĐ 21",name:"Thực tập 2",tc:8,hours:315,lt:15,th:295,kt:5,semester:4,isCondition:false}
+      ]
+    },
+    "TC MTT1-K66B": {
+      major: "May thời trang (Lớp 1)",
+      subjects: [
+        {code:"MH 01",name:"Giáo dục chính trị",tc:2,hours:30,lt:15,th:13,kt:2,semester:1,isCondition:false},
+        {code:"MH 02",name:"Pháp luật",tc:1,hours:15,lt:9,th:5,kt:1,semester:1,isCondition:false},
+        {code:"MH 03",name:"Giáo dục thể chất",tc:1,hours:30,lt:4,th:24,kt:2,semester:2,isCondition:true},
+        {code:"MH 04",name:"Giáo dục quốc phòng và an ninh",tc:2,hours:45,lt:21,th:21,kt:3,semester:2,isCondition:true},
+        {code:"MH 05",name:"Tin học",tc:2,hours:45,lt:15,th:29,kt:1,semester:2,isCondition:false},
+        {code:"MH 06",name:"Tiếng Anh",tc:3,hours:90,lt:30,th:56,kt:4,semester:1,isCondition:false},
+        {code:"MH 07",name:"An toàn lao động",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 08",name:"Thiết bị may",tc:2,hours:45,lt:15,th:28,kt:2,semester:1,isCondition:false},
+        {code:"MH 09",name:"Vật liệu may",tc:2,hours:30,lt:28,th:0,kt:2,semester:1,isCondition:false},
+        {code:"MH 10",name:"Cơ sở thiết kế trang phục",tc:2,hours:30,lt:25,th:3,kt:2,semester:1,isCondition:false},
+        {code:"MĐ 11",name:"Vẽ kỹ thuật ngành may",tc:2,hours:45,lt:15,th:27,kt:3,semester:1,isCondition:false},
+        {code:"MĐ 12",name:"Thiết kế trang phục 1",tc:3,hours:75,lt:15,th:48,kt:12,semester:1,isCondition:false},
+        {code:"MĐ 13",name:"Thực hành cơ bản",tc:3,hours:90,lt:20,th:66,kt:4,semester:1,isCondition:false},
+        {code:"MĐ 14",name:"May áo sơ mi nam, nữ",tc:6,hours:150,lt:30,th:110,kt:10,semester:2,isCondition:false},
+        {code:"MĐ 15",name:"Thực tập 1",tc:7,hours:315,lt:40,th:260,kt:15,semester:3,isCondition:false},
+        {code:"MH 16",name:"May quần âu nam, nữ",tc:5,hours:120,lt:15,th:95,kt:10,semester:2,isCondition:false},
+        {code:"MĐ 17",name:"Thiết kế trang phục 2",tc:2,hours:45,lt:15,th:27,kt:3,semester:3,isCondition:false},
+        {code:"MĐ 18",name:"May áo jacket nam",tc:5,hours:120,lt:15,th:95,kt:10,semester:4,isCondition:false},
+        {code:"MĐ 19",name:"Thực tập 2",tc:7,hours:315,lt:40,th:260,kt:15,semester:4,isCondition:false}
+      ]
+    },
+    "TC MTT2-K66B": { major: "May thời trang (Lớp 2)", cloneFrom: "TC MTT1-K66B" }
+  }
+};
+
+// ==================== STATE & CLOUD SYNC (GOOGLE SHEETS) ====================
+let appState = {
+  logoDataUrl: null,
+  activeClassId: "CĐ ĐCN-K66B",
+  isLocked: false,
+  adminPass: "CDHY@2026",
+  classes: {}
+};
+let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
+
+const CLOUD_API_URL = "https://vuduongxdtb-tech.github.io/quanlydaotao-cdhy/";
+
+function isCloudMode() {
+  return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
+}
+
+function setSyncStatus(text, color = "#e0f2fe") {
+  const el = document.getElementById("syncStatus");
+  if (el) { el.textContent = text; el.style.color = color; }
+}
+
+function ensureTeacherName() {
+  if (!currentTeacher) {
+    const name = prompt("Thầy/Cô vui lòng nhập Họ và tên (để hệ thống ghi nhận nhật ký nhập điểm):", "Thầy Vũ Văn Dương");
+    currentTeacher = (name && name.trim()) ? name.trim() : "Cán bộ Đào tạo";
+    localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
+  }
+  const btn = document.getElementById("btnTeacherName");
+  if (btn) btn.textContent = "👤 " + currentTeacher;
+}
+
+function verifyAdminPass(actionLabel) {
+  const pass = prompt(`Nhập mật khẩu Phòng Đào tạo để ${actionLabel} (Mặc định: CDHY@2026):`);
+  if (pass === null) return false;
+  if (pass !== (appState.adminPass || "CDHY@2026")) {
+    alert("❌ Sai mật khẩu Phòng Đào tạo! Thao tác bị từ chối.");
+    return false;
+  }
+  return true;
+}
+
+function updateLockUI() {
+  const btn = document.getElementById("btnLockStatus");
+  if (!btn) return;
+  if (appState.isLocked) {
+    btn.textContent = "🔒 Đã khóa sổ điểm";
+    btn.style.background = "#dc2626";
+    btn.style.borderColor = "#fca5a5";
+  } else {
+    btn.textContent = "🔓 Đang mở nhập điểm";
+    btn.style.background = "rgba(255,255,255,0.16)";
+    btn.style.borderColor = "rgba(255,255,255,0.3)";
+  }
+}
+
+async function toggleGradeLock() {
+  const pass = prompt("Nhập mật khẩu Phòng Đào tạo để thay đổi trạng thái Khóa/Mở sổ điểm (Mặc định: CDHY@2026):");
+  if (pass === null) return;
+  if (pass !== (appState.adminPass || "CDHY@2026")) {
+    alert("❌ Sai mật khẩu Phòng Đào tạo!");
+    return;
+  }
+  appState.isLocked = !appState.isLocked;
+  updateLockUI();
+  renderScoreTable();
+  await saveState(appState.isLocked ? "PHÒNG ĐÀO TẠO KHÓA SỔ ĐIỂM" : "PHÒNG ĐÀO TẠO MỞ KHÓA NHẬP ĐIỂM");
+  alert(appState.isLocked ? "🔒 Đã KHÓA SỔ ĐIỂM toàn trường! Giảng viên bên ngoài chỉ có thể xem, không thể chỉnh sửa điểm." : "🔓 Đã MỞ KHÓA! Giảng viên có thể tiếp tục nhập và cập nhật điểm.");
+}
+
+function changeTeacherName() {
+  const name = prompt("Đổi tên Cán bộ / Giảng viên đang thao tác:", currentTeacher);
+  if (name && name.trim()) {
+    currentTeacher = name.trim();
+    localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
+    document.getElementById("btnTeacherName").textContent = "👤 " + currentTeacher;
+  }
+}
+
+function initDefaultData() {
+  const sampleStudents = [
+    { id: "26CDDCN001", name: "Nguyễn Văn An", dob: "15/05/2008", gender: "Nam", note: "Lớp trưởng" },
+    { id: "26CDDCN002", name: "Trần Thị Bình", dob: "22/08/2008", gender: "Nữ", note: "Bí thư chi đoàn" },
+    { id: "26CDDCN003", name: "Lê Hoàng Cường", dob: "10/02/2008", gender: "Nam", note: "" },
+    { id: "26CDDCN004", name: "Phạm Minh Đức", dob: "03/11/2008", gender: "Nam", note: "" },
+    { id: "26CDDCN005", name: "Vũ Thị Lan Hương", dob: "19/07/2008", gender: "Nữ", note: "" }
+  ];
+
+  for (const [sysKey, group] of Object.entries(RAW_K66B_DATA)) {
+    const isCD = sysKey === "CD";
+    for (const [clsCode, info] of Object.entries(group)) {
+      const srcSubjects = info.cloneFrom ? group[info.cloneFrom].subjects : info.subjects;
+      const subjects = JSON.parse(JSON.stringify(srcSubjects)).map(s => ({
+        ...s,
+        txCols: s.tc >= 3 ? 2 : 1,
+        dkCols: s.tc >= 3 ? 2 : 1
+      }));
+      appState.classes[clsCode] = {
+        id: clsCode,
+        code: clsCode,
+        system: isCD ? "Cao đẳng" : "Trung cấp",
+        cohort: "K66B",
+        startYear: 2026,
+        numSemesters: isCD ? 6 : 4,
+        major: info.major,
+        subjects: subjects,
+        students: clsCode === "CĐ ĐCN-K66B" ? JSON.parse(JSON.stringify(sampleStudents)) : [],
+        grades: {}
+      };
+    }
+  }
+}
+
+async function apiGetCloud() {
+  const resp = await fetch(CLOUD_API_URL + "?t=" + Date.now(), { method: "GET", redirect: "follow" });
+  const json = await resp.json();
+  if (!json.ok) throw new Error(json.msg || "Lỗi đọc dữ liệu API");
+  return json.data;
+}
+
+async function apiPostCloud(payload) {
+  const resp = await fetch(CLOUD_API_URL, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload)
+  });
+  const json = await resp.json();
+  if (!json.ok) throw new Error(json.msg || "Lỗi ghi dữ liệu API");
+  return json;
+}
+
+async function loadState() {
+  ensureTeacherName();
+  const savedActiveCls = localStorage.getItem("CDHY_ACTIVE_CLASS");
+  if (isCloudMode()) {
+    setSyncStatus("⏳ Đang tải dữ liệu từ Google Sheets...", "#fef08a");
+    try {
+      const cloudJson = await apiGetCloud();
+      if (cloudJson) {
+        appState = JSON.parse(cloudJson);
+        setSyncStatus("✅ Đã đồng bộ trực tuyến", "#bbf7d0");
+      } else {
+        initDefaultData();
+        await saveState("Khởi tạo dữ liệu gốc 13 lớp K66B lên Google Sheets");
+      }
+      applyLogo();
+      updateLockUI();
+      const targetCls = (savedActiveCls && appState.classes[savedActiveCls]) ? savedActiveCls : (appState.activeClassId || Object.keys(appState.classes)[0]);
+      selectClass(targetCls);
+    } catch (err) {
+      setSyncStatus("⚠️ Lỗi kết nối API (đang dùng bản đệm): " + err.message, "#fecaca");
+      const local = localStorage.getItem("CDHY_TRAINING_STATE_V1");
+      if (local) appState = JSON.parse(local); else initDefaultData();
+      applyLogo();
+      updateLockUI();
+      selectClass(appState.activeClassId || Object.keys(appState.classes)[0]);
+    }
+  } else {
+    const saved = localStorage.getItem("CDHY_TRAINING_STATE_V1");
+    if (saved) {
+      try { appState = JSON.parse(saved); } catch (e) { initDefaultData(); }
+    } else {
+      initDefaultData();
+    }
+    setSyncStatus("💻 Chế độ Offline (Máy cá nhân)");
+    applyLogo();
+      updateLockUI();
+    const targetCls = (savedActiveCls && appState.classes[savedActiveCls]) ? savedActiveCls : (appState.activeClassId || Object.keys(appState.classes)[0]);
+    selectClass(targetCls);
+  }
+}
+
+function reloadFromCloud() {
+  loadState();
+}
+
+async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
+  localStorage.setItem("CDHY_TRAINING_STATE_V1", JSON.stringify(appState));
+  if (isCloudMode()) {
+    setSyncStatus("⏳ Đang lưu lên Google Sheets...", "#fef08a");
+    const cls = getActiveClass();
+    try {
+      const res = await apiPostCloud({
+        action: "saveFull",
+        jsonStr: JSON.stringify(appState),
+        teacherName: currentTeacher,
+        classCode: cls ? cls.code : "",
+        actionDesc: actionDesc
+      });
+      setSyncStatus(`✅ Đã lưu (${res.time})`, "#bbf7d0");
+    } catch (err) {
+      setSyncStatus("❌ Lỗi lưu: " + err.message, "#fecaca");
+    }
+  }
+}
+
+async function saveCurrentSubjectCloud() {
+  localStorage.setItem("CDHY_TRAINING_STATE_V1", JSON.stringify(appState));
+  if (isCloudMode()) {
+    const cls = getActiveClass();
+    const sub = getSelectedSubject();
+    if (!cls || !sub) return;
+    setSyncStatus("⏳ Đang đồng bộ điểm môn...", "#fef08a");
+    try {
+      const res = await apiPostCloud({
+        action: "saveSubject",
+        classId: cls.id,
+        subjectCode: sub.code,
+        subjectGrades: cls.grades[sub.code] || {},
+        txCols: sub.txCols || 1,
+        dkCols: sub.dkCols || 1,
+        teacherName: currentTeacher
+      });
+      setSyncStatus(`✅ Đã lưu điểm (${res.time})`, "#bbf7d0");
+    } catch (err) {
+      setSyncStatus("❌ Lỗi đồng bộ: " + err.message, "#fecaca");
+    }
+  }
+}
+
+function applyLogo() {
+  const box = document.getElementById("logoContainer");
+  const printSlot = document.getElementById("printLogoSlot");
+  if (appState.logoDataUrl) {
+    box.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
+    printSlot.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
+  } else {
+    printSlot.innerHTML = box.innerHTML;
+  }
+}
+
+function handleLogoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    appState.logoDataUrl = evt.target.result;
+    saveState("Cập nhật ảnh Logo nhà trường");
+    applyLogo();
+      updateLockUI();
+  };
+  reader.readAsDataURL(file);
+}
+
+// ==================== TREE & CLASS SELECTION ====================
+function renderTree() {
+  const tree = document.getElementById("orgTree");
+  const grouped = {};
+  Object.values(appState.classes).forEach(c => {
+    const key = `${c.system} - Khóa ${c.cohort} (${c.startYear}–${c.startYear + (c.system === 'Cao đẳng' ? 3 : 2)})`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(c);
+  });
+
+  let html = "";
+  for (const [groupTitle, clsList] of Object.entries(grouped)) {
+    html += `<div class="tree-node">
+      <div class="tree-label">📁 ${groupTitle}</div>
+      <div class="tree-children">`;
+    clsList.forEach(c => {
+      const totalTc = c.subjects.reduce((acc, s) => acc + Number(s.tc), 0);
+      const isActive = c.id === appState.activeClassId ? "active" : "";
+      html += `<div class="class-item ${isActive}" onclick="selectClass('${c.id}')">
+        <span>🎓 ${c.code}</span>
+        <span class="class-badge">${totalTc} TC</span>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+  tree.innerHTML = html;
+}
+
+function selectClass(clsId) {
+  appState.activeClassId = clsId;
+  localStorage.setItem("CDHY_ACTIVE_CLASS", clsId);
+  renderTree();
+  updateClassBanner();
+  populateSemesters();
+  renderStudentTable();
+  renderCurriculumTable();
+  renderGpaTable();
+}
+
+function getActiveClass() {
+  return appState.classes[appState.activeClassId] || Object.values(appState.classes)[0];
+}
+
+function updateClassBanner() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const totalTc = cls.subjects.reduce((acc, s) => acc + Number(s.tc), 0);
+  const totalHrs = cls.subjects.reduce((acc, s) => acc + Number(s.hours), 0);
+  document.getElementById("lblClassName").textContent = cls.code;
+  document.getElementById("lblSystem").textContent = `${cls.system} Chính quy (${cls.system === 'Cao đẳng' ? '3 năm - 6 kỳ' : '2 năm - 4 kỳ'})`;
+  document.getElementById("lblMajor").textContent = cls.major;
+  document.getElementById("lblRequiredTC").textContent = `${totalTc} TC`;
+  document.getElementById("lblTotalHours").textContent = `${totalHrs.toLocaleString()} giờ`;
+  document.getElementById("lblStudentCount").textContent = cls.students.length;
+}
+
+// ==================== CALCULATIONS (CREDIT SYSTEM) ====================
+function calcSubjectResult(gradeObj) {
+  if (!gradeObj) return null;
+  let sumWeighted = 0, sumWeight = 0;
+  (gradeObj.tx || []).forEach(v => {
+    if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 1; sumWeight += 1; }
+  });
+  (gradeObj.dk || []).forEach(v => {
+    if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 2; sumWeight += 2; }
+  });
+
+  const dtbkt = sumWeight > 0 ? Math.round((sumWeighted / sumWeight) * 10) / 10 : null;
+  const thi1 = (gradeObj.thi1 !== "" && gradeObj.thi1 !== null && !isNaN(gradeObj.thi1)) ? Number(gradeObj.thi1) : null;
+  const thi2 = (gradeObj.thi2 !== "" && gradeObj.thi2 !== null && !isNaN(gradeObj.thi2)) ? Number(gradeObj.thi2) : null;
+
+  if (dtbkt === null && thi1 === null && thi2 === null) return null;
+
+  let dhp1 = (dtbkt !== null && thi1 !== null) ? Math.round((dtbkt * 0.4 + thi1 * 0.6) * 10) / 10 : null;
+  let dhp2 = (dtbkt !== null && thi2 !== null) ? Math.round((dtbkt * 0.4 + thi2 * 0.6) * 10) / 10 : null;
+
+  let final10 = dhp1;
+  let isRetake = false;
+  if (dhp2 !== null) {
+    isRetake = true;
+    final10 = dhp1 !== null ? Math.max(dhp1, dhp2) : dhp2;
+  }
+
+  if (final10 === null) return { dtbkt, dhp1, dhp2, final10: null, letter: "", gpa4: null, passed: false, isRetake };
+
+  let letter = "F", gpa4 = 0.0;
+  if (final10 >= 8.5) { letter = "A"; gpa4 = 4.0; }
+  else if (final10 >= 7.0) { letter = "B"; gpa4 = 3.0; }
+  else if (final10 >= 5.5) { letter = "C"; gpa4 = 2.0; }
+  else if (final10 >= 4.0) { letter = "D"; gpa4 = 1.0; }
+
+  return { dtbkt, dhp1, dhp2, final10, letter, gpa4, passed: final10 >= 4.0, isRetake };
+}
+
+// ==================== TAB 1: NHẬP ĐIỂM HỌC PHẦN ====================
+function populateSemesters() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const sel = document.getElementById("selSemester");
+  const scopeSel = document.getElementById("selGpaScope");
+  let html = "";
+  let scopeHtml = `<option value="ALL">Toàn khóa (Tích lũy đến hiện tại)</option>`;
+  for (let i = 1; i <= cls.numSemesters; i++) {
+    html += `<option value="${i}">Học kỳ ${i}</option>`;
+    scopeHtml += `<option value="${i}">Tính riêng Học kỳ ${i}</option>`;
+  }
+  sel.innerHTML = html;
+  scopeSel.innerHTML = scopeHtml;
+  onSemesterChange();
+}
+
+function onSemesterChange() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const sem = Number(document.getElementById("selSemester").value);
+  const subs = cls.subjects.filter(s => Number(s.semester) === sem);
+  const selSub = document.getElementById("selSubject");
+  if (subs.length === 0) {
+    selSub.innerHTML = `<option value="">-- Không có học phần ở kỳ này --</option>`;
+  } else {
+    selSub.innerHTML = subs.map(s => `<option value="${s.code}">${s.code} - ${s.name} (${s.tc} TC)${s.isCondition ? ' [Điều kiện]' : ''}</option>`).join("");
+  }
+  renderScoreTable();
+}
+
+function getSelectedSubject() {
+  const cls = getActiveClass();
+  if (!cls) return null;
+  const code = document.getElementById("selSubject").value;
+  return cls.subjects.find(s => s.code === code);
+}
+
+function addCol(type) {
+  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ ĐIỂM. Không thể thêm cột điểm!"); return; }
+  const sub = getSelectedSubject();
+  if (!sub) return;
+  if (type === "tx") sub.txCols = (sub.txCols || 1) + 1;
+  if (type === "dk") sub.dkCols = (sub.dkCols || 1) + 1;
+  saveCurrentSubjectCloud();
+  renderScoreTable();
+}
+
+function renderScoreTable() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  const thead = document.getElementById("scoreThead");
+  const tbody = document.getElementById("scoreTbody");
+  const metaBar = document.getElementById("subjectMetaBar");
+
+  if (!sub) {
+    thead.innerHTML = "";
+    tbody.innerHTML = `<tr><td colspan="10">Chưa có học phần nào được phân bổ trong học kỳ này.</td></tr>`;
+    metaBar.innerHTML = "";
+    return;
+  }
+
+  const lockBanner = appState.isLocked ? ' | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">🔒 SỔ ĐIỂM ĐÃ KHÓA (CHỈ XEM)</span>' : '';
+  metaBar.innerHTML = `<strong>Mã HP:</strong> ${sub.code} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA'}${lockBanner}`;
+
+  const txCount = sub.txCols || 1;
+  const dkCount = sub.dkCols || 1;
+
+  let h1 = `<tr>
+    <th rowspan="2">STT</th>
+    <th rowspan="2">Mã SV</th>
+    <th rowspan="2">Họ và tên</th>
+    <th colspan="${txCount}">Điểm Thường xuyên (Hs1)</th>
+    <th colspan="${dkCount}">Điểm Định kỳ (Hs2)</th>
+    <th rowspan="2">ĐTBKT<br>(40%)</th>
+    <th rowspan="2">Thi L1<br>(60%)</th>
+    <th rowspan="2">Thi L2<br>(Thi lại)</th>
+    <th rowspan="2">ĐHP<br>(Hệ 10)</th>
+    <th rowspan="2">Điểm<br>Chữ</th>
+    <th rowspan="2">Điểm<br>Hệ 4</th>
+    <th rowspan="2">Ghi chú / Đánh giá</th>
+  </tr><tr>`;
+  for (let i = 0; i < txCount; i++) h1 += `<th>TX${i+1}</th>`;
+  for (let i = 0; i < dkCount; i++) h1 += `<th>ĐK${i+1}</th>`;
+  h1 += `</tr>`;
+  thead.innerHTML = h1;
+
+  if (cls.students.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${10 + txCount + dkCount}">Lớp chưa có sinh viên. Thầy/Cô vui lòng chuyển sang Tab <strong>"3. Danh sách Sinh viên"</strong> để nhập hoặc dán từ Excel.</td></tr>`;
+    return;
+  }
+
+  let rows = "";
+  cls.students.forEach((st, idx) => {
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "" };
+    const res = calcSubjectResult(g);
+
+    rows += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${st.id}</strong></td>
+      <td class="text-left">${st.name}</td>`;
+
+    for (let i = 0; i < txCount; i++) {
+      const val = g.tx[i] !== undefined ? g.tx[i] : "";
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','tx',${i},this.value)" /></td>`;
+    }
+    for (let i = 0; i < dkCount; i++) {
+      const val = g.dk[i] !== undefined ? g.dk[i] : "";
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
+    }
+
+    rows += `
+      <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi1 ?? ""}" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${appState.isLocked ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi2 ?? ""}" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
+      <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
+      <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res ? res.letter : "-"}</td>
+      <td><strong>${res && res.gpa4 !== null ? res.gpa4.toFixed(1) : "-"}</strong></td>
+      <td>${renderStatusBadge(res, sub.isCondition)}</td>
+    </tr>`;
+  });
+  tbody.innerHTML = rows;
+}
+
+function renderStatusBadge(res, isCondition) {
+  if (!res || res.final10 === null) return `<span style="color:#94a3b8;">Chưa đủ điểm</span>`;
+  if (res.passed) {
+    return isCondition
+      ? `<span style="color:#15803d;font-weight:600;">Đạt ĐK</span>`
+      : `<span style="color:#15803d;font-weight:600;">Đạt (Tích lũy)${res.isRetake ? ' [TL]' : ''}</span>`;
+  }
+  return `<span style="color:#dc2626;font-weight:700;">Học lại / Thi lại</span>`;
+}
+
+function updateGrade(stId, field, index, rawVal) {
+  if (appState.isLocked) { alert("🔒 Phòng Đào tạo đã KHÓA SỔ ĐIỂM!"); renderScoreTable(); return; }
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!sub) return;
+  if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
+  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "" };
+
+  const val = rawVal === "" ? "" : Math.max(0, Math.min(10, parseFloat(rawVal)));
+  if (field === "tx" || field === "dk") {
+    cls.grades[sub.code][stId][field][index] = val;
+  } else {
+    cls.grades[sub.code][stId][field] = val;
+  }
+  saveCurrentSubjectCloud();
+  renderScoreTable();
+  renderGpaTable();
+}
+
+// ==================== TAB 2: TỔNG HỢP TÍCH LŨY TÍN CHỈ ====================
+function computeStudentGpa(cls, stId, scopeSem = "ALL") {
+  let tcReg = 0, tcPassed = 0, tcFailed = 0;
+  let sum10 = 0, sum4 = 0, tcForGpa = 0;
+  let condTotal = 0, condPassed = 0;
+
+  cls.subjects.forEach(sub => {
+    if (scopeSem !== "ALL" && Number(sub.semester) !== Number(scopeSem)) return;
+    const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
+    const res = calcSubjectResult(g);
+
+    if (sub.isCondition) {
+      condTotal++;
+      if (res && res.passed) condPassed++;
+      return;
+    }
+
+    if (res && res.final10 !== null) {
+      const tc = Number(sub.tc);
+      tcReg += tc;
+      if (res.passed) {
+        tcPassed += tc;
+        sum10 += res.final10 * tc;
+        sum4 += res.gpa4 * tc;
+        tcForGpa += tc;
+      } else {
+        tcFailed += tc;
+        if (scopeSem !== "ALL") {
+          sum10 += res.final10 * tc;
+          sum4 += res.gpa4 * tc;
+          tcForGpa += tc;
+        }
+      }
+    }
+  });
+
+  const gpa10 = tcForGpa > 0 ? (sum10 / tcForGpa) : 0;
+  const gpa4 = tcForGpa > 0 ? (sum4 / tcForGpa) : 0;
+
+  let rank = "Chưa xếp loại";
+  if (tcForGpa > 0) {
+    if (gpa4 >= 3.60) rank = "Xuất sắc";
+    else if (gpa4 >= 3.20) rank = "Giỏi";
+    else if (gpa4 >= 2.50) rank = "Khá";
+    else if (gpa4 >= 2.00) rank = "Trung bình";
+    else rank = "Yếu / Cảnh báo";
+  }
+
+  const requiredGradTc = cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0);
+  const eligibleGrad = (tcPassed >= requiredGradTc) && (condPassed >= condTotal) && (gpa4 >= 2.00) && (requiredGradTc > 0);
+
+  return { tcReg, tcPassed, tcFailed, gpa10, gpa4, rank, condPassed, condTotal, eligibleGrad, requiredGradTc };
+}
+
+function renderGpaTable() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const scope = document.getElementById("selGpaScope").value;
+  const tbody = document.getElementById("gpaTbody");
+  const statsDiv = document.getElementById("gpaStats");
+
+  if (cls.students.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13">Chưa có dữ liệu sinh viên trong lớp.</td></tr>`;
+    statsDiv.innerHTML = "";
+    return;
+  }
+
+  let eligibleCount = 0, warningCount = 0, avgGpa4 = 0, gradedSt = 0;
+  let html = "";
+
+  cls.students.forEach((st, idx) => {
+    const stat = computeStudentGpa(cls, st.id, scope);
+    if (stat.eligibleGrad) eligibleCount++;
+    if (stat.tcFailed > 0 || (stat.tcReg > 0 && stat.gpa4 < 2.0)) warningCount++;
+    if (stat.tcReg > 0) { avgGpa4 += stat.gpa4; gradedSt++; }
+
+    html += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${st.id}</strong></td>
+      <td class="text-left">${st.name}</td>
+      <td>${st.dob || ""}</td>
+      <td>${stat.tcReg}</td>
+      <td><strong style="color:#15803d;">${stat.tcPassed}</strong> / ${stat.requiredGradTc}</td>
+      <td style="color:${stat.tcFailed > 0 ? '#dc2626' : '#64748b'};font-weight:600;">${stat.tcFailed}</td>
+      <td><strong>${stat.gpa10.toFixed(2)}</strong></td>
+      <td><strong style="color:#0f4c81;">${stat.gpa4.toFixed(2)}</strong></td>
+      <td><strong>${stat.rank}</strong></td>
+      <td>${stat.condPassed}/${stat.condTotal} đạt</td>
+      <td>${stat.eligibleGrad
+        ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>'
+        : '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Đang tích lũy</span>'}</td>
+      <td class="no-print"><button class="btn btn-outline btn-sm" onclick="openTranscript('${st.id}')">📄 Xem phiếu</button></td>
+    </tr>`;
+  });
+
+  tbody.innerHTML = html;
+  statsDiv.innerHTML = `
+    <div class="stat-card"><h4>Tổng số Sinh viên</h4><div class="val">${cls.students.length} SV</div></div>
+    <div class="stat-card" style="border-left-color:#16a34a;"><h4>Đủ ĐK Tốt nghiệp</h4><div class="val">${eligibleCount} SV</div></div>
+    <div class="stat-card" style="border-left-color:#dc2626;"><h4>Nợ tín chỉ / Cảnh báo</h4><div class="val">${warningCount} SV</div></div>
+    <div class="stat-card" style="border-left-color:#d97706;"><h4>GPA Trung bình Lớp (Hệ 4)</h4><div class="val">${gradedSt > 0 ? (avgGpa4 / gradedSt).toFixed(2) : "0.00"}</div></div>
+  `;
+}
+
+// ==================== TAB 3: QUẢN LÝ SINH VIÊN ====================
+function renderStudentTable() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const q = (document.getElementById("searchStudent").value || "").toLowerCase();
+  const tbody = document.getElementById("studentTbody");
+
+  const filtered = cls.students.filter(s => s.id.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7">Chưa có sinh viên nào. Nhấn <strong>"+ Thêm 1 Sinh viên"</strong> hoặc <strong>"Dán danh sách từ Excel"</strong>.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((st, i) => `<tr>
+    <td>${i + 1}</td>
+    <td><input type="text" value="${st.id}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
+    <td class="text-left"><input type="text" value="${st.name}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
+    <td><input type="text" value="${st.dob || ''}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
+    <td>
+      <select onchange="editStudent('${st.id}','gender',this.value)">
+        <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
+        <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
+      </select>
+    </td>
+    <td><input type="text" value="${st.note || ''}" style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
+    <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button></td>
+  </tr>`).join("");
+}
+
+function addStudentRow() {
+  const cls = getActiveClass();
+  const nextNum = String(cls.students.length + 1).padStart(3, "0");
+  const cleanPrefix = cls.code.replace(/[^A-Za-z0-9]/g, "");
+  cls.students.push({
+    id: `${cleanPrefix}${nextNum}`,
+    name: "Sinh viên mới " + nextNum,
+    dob: "01/01/2008",
+    gender: "Nam",
+    note: ""
+  });
+  saveState("Thêm 1 sinh viên mới vào lớp " + cls.code);
+  updateClassBanner();
+  renderStudentTable();
+  renderScoreTable();
+  renderGpaTable();
+}
+
+function editStudent(oldId, field, newVal) {
+  const cls = getActiveClass();
+  const st = cls.students.find(s => s.id === oldId);
+  if (!st) return;
+  if (field === "id" && newVal !== oldId) {
+    Object.keys(cls.grades).forEach(subCode => {
+      if (cls.grades[subCode][oldId]) {
+        cls.grades[subCode][newVal] = cls.grades[subCode][oldId];
+        delete cls.grades[subCode][oldId];
+      }
+    });
+  }
+  st[field] = newVal;
+  saveState("Cập nhật hồ sơ SV " + st.id);
+  renderScoreTable();
+  renderGpaTable();
+}
+
+function deleteStudent(stId) {
+  if (!verifyAdminPass("xóa sinh viên khỏi lớp")) return;
+  if (!confirm("Xác nhận xóa vĩnh viễn sinh viên này và toàn bộ điểm liên quan khỏi lớp?")) return;
+  const cls = getActiveClass();
+  cls.students = cls.students.filter(s => s.id !== stId);
+  saveState("Xóa SV " + stId + " khỏi lớp " + cls.code);
+  updateClassBanner();
+  renderStudentTable();
+  renderScoreTable();
+  renderGpaTable();
+}
+
+function openBulkImportModal() { document.getElementById("bulkModal").classList.add("show"); }
+function processBulkPaste() {
+  const raw = document.getElementById("bulkPasteArea").value.trim();
+  if (!raw) return;
+  const cls = getActiveClass();
+  const lines = raw.split(/\r?\n/);
+  let added = 0;
+  lines.forEach((line, i) => {
+    const parts = line.split("\t");
+    if (parts.length >= 2) {
+      const id = parts[0].trim() || `${cls.code.replace(/[^A-Za-z0-9]/g, "")}${cls.students.length + i + 1}`;
+      const name = parts[1].trim();
+      const dob = (parts[2] || "").trim();
+      const gender = (parts[3] || "Nam").trim();
+      const note = (parts[4] || "").trim();
+      if (name) {
+        cls.students.push({ id, name, dob, gender, note });
+        added++;
+      }
+    }
+  });
+  saveState(`Nạp nhanh ${added} sinh viên từ Excel vào lớp ${cls.code}`);
+  closeModal("bulkModal");
+  document.getElementById("bulkPasteArea").value = "";
+  updateClassBanner();
+  renderStudentTable();
+  renderScoreTable();
+  renderGpaTable();
+  alert(`Đã nạp thành công ${added} sinh viên vào lớp ${cls.code}!`);
+}
+
+// ==================== TAB 4: KHUNG CHƯƠNG TRÌNH ====================
+function renderCurriculumTable() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const tbody = document.getElementById("curriculumTbody");
+  tbody.innerHTML = cls.subjects.map((s, idx) => `<tr>
+    <td>${idx + 1}</td>
+    <td><strong>${s.code}</strong></td>
+    <td class="text-left">${s.name}</td>
+    <td>Học kỳ ${s.semester}</td>
+    <td><strong>${s.tc}</strong></td>
+    <td>${s.hours}</td>
+    <td>${s.lt}</td>
+    <td>${s.th}</td>
+    <td>${s.kt || 0}</td>
+    <td>${s.isCondition ? '<span style="color:#b91c1c;font-weight:600;">Môn điều kiện</span>' : 'Tích lũy GPA'}</td>
+    <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteSubject('${s.code}')">Xóa</button></td>
+  </tr>`).join("");
+}
+
+function openAddSubjectModal() {
+  if (!verifyAdminPass("thêm học phần mới vào khung chương trình")) return;
+  document.getElementById("addSubModal").classList.add("show");
+}
+function saveNewSubject() {
+  const cls = getActiveClass();
+  const code = document.getElementById("subCode").value.trim();
+  const name = document.getElementById("subName").value.trim();
+  if (!code || !name) return alert("Vui lòng nhập Mã và Tên học phần!");
+  const tc = parseFloat(document.getElementById("subTc").value) || 2;
+  const hours = parseInt(document.getElementById("subHours").value) || 45;
+  const lt = parseInt(document.getElementById("subLt").value) || 15;
+  const th = parseInt(document.getElementById("subTh").value) || 28;
+  const semester = parseInt(document.getElementById("subSem").value) || 1;
+  const isCondition = document.getElementById("subCond").checked;
+
+  cls.subjects.push({ code, name, tc, hours, lt, th, kt: Math.max(0, hours - lt - th), semester, isCondition, txCols: tc >= 3 ? 2 : 1, dkCols: tc >= 3 ? 2 : 1 });
+  saveState(`Thêm học phần ${code} - ${name} vào lớp ${cls.code}`);
+  closeModal("addSubModal");
+  updateClassBanner();
+  renderTree();
+  onSemesterChange();
+  renderCurriculumTable();
+  renderGpaTable();
+}
+
+function deleteSubject(code) {
+  if (!verifyAdminPass(`xóa học phần ${code} khỏi khung chương trình`)) return;
+  if (!confirm(`Xác nhận xóa học phần ${code} khỏi chương trình của lớp?`)) return;
+  const cls = getActiveClass();
+  cls.subjects = cls.subjects.filter(s => s.code !== code);
+  saveState(`Xóa học phần ${code} khỏi lớp ${cls.code}`);
+  updateClassBanner();
+  renderTree();
+  onSemesterChange();
+  renderCurriculumTable();
+  renderGpaTable();
+}
+
+// ==================== NHÂN BẢN KHÓA MỚI (K67, K68...) ====================
+function openCloneModal() {
+  if (!verifyAdminPass("khởi tạo khóa đào tạo mới")) return;
+  document.getElementById("cloneModal").classList.add("show");
+}
+function executeCloneCohort() {
+  const cohortName = document.getElementById("newCohortName").value.trim();
+  const startYear = parseInt(document.getElementById("newCohortYear").value) || 2027;
+  const cloneCD = document.getElementById("chkCloneCD").checked;
+  const cloneTC = document.getElementById("chkCloneTC").checked;
+  if (!cohortName) return alert("Vui lòng nhập tên khóa mới!");
+
+  let count = 0;
+  Object.values(appState.classes).forEach(c => {
+    if (c.cohort !== "K66B") return;
+    if (c.system === "Cao đẳng" && !cloneCD) return;
+    if (c.system === "Trung cấp" && !cloneTC) return;
+
+    const newCode = c.code.replace("K66B", cohortName);
+    if (!appState.classes[newCode]) {
+      appState.classes[newCode] = {
+        id: newCode,
+        code: newCode,
+        system: c.system,
+        cohort: cohortName,
+        startYear: startYear,
+        numSemesters: c.numSemesters,
+        major: c.major,
+        subjects: JSON.parse(JSON.stringify(c.subjects)),
+        students: [],
+        grades: {}
+      };
+      count++;
+    }
+  });
+
+  saveState(`Nhân bản ${count} lớp cho Khóa mới ${cohortName} (${startYear})`);
+  closeModal("cloneModal");
+  renderTree();
+  alert(`Đã khởi tạo thành công ${count} lớp đào tạo cho Khóa ${cohortName} (Năm học ${startYear}–${startYear+1})!`);
+}
+
+// ==================== THÊM LỚP LẺ ====================
+function openAddClassModal() {
+  if (!verifyAdminPass("tạo lớp đào tạo mới")) return;
+  const sel = document.getElementById("newClsTemplate");
+  sel.innerHTML = Object.values(appState.classes).map(c => `<option value="${c.id}">${c.code} (${c.major})</option>`).join("");
+  document.getElementById("addClassModal").classList.add("show");
+}
+function createNewClass() {
+  const system = document.getElementById("newClsSystem").value;
+  const cohort = document.getElementById("newClsCohort").value.trim() || "K66B";
+  const code = document.getElementById("newClsCode").value.trim();
+  const major = document.getElementById("newClsMajor").value.trim() || "Ngành đào tạo mới";
+  const tplId = document.getElementById("newClsTemplate").value;
+  if (!code) return alert("Vui lòng nhập Mã lớp!");
+
+  const tpl = appState.classes[tplId];
+  appState.classes[code] = {
+    id: code,
+    code,
+    system,
+    cohort,
+    startYear: tpl ? tpl.startYear : 2026,
+    numSemesters: system === "Cao đẳng" ? 6 : 4,
+    major,
+    subjects: tpl ? JSON.parse(JSON.stringify(tpl.subjects)) : [],
+    students: [],
+    grades: {}
+  };
+  saveState(`Tạo lớp mới ${code} (${major})`);
+  closeModal("addClassModal");
+  selectClass(code);
+}
+
+// ==================== PHIẾU ĐIỂM CÁ NHÂN ====================
+function openTranscript(stId) {
+  const cls = getActiveClass();
+  const st = cls.students.find(s => s.id === stId);
+  if (!st) return;
+  const stat = computeStudentGpa(cls, stId, "ALL");
+  const logoHtml = document.getElementById("logoContainer").innerHTML;
+
+  let html = `<div id="printableTranscript" style="padding:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f4c81;padding-bottom:10px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:52px;height:52px;">${logoHtml}</div>
+        <div>
+          <div style="font-size:12px;font-weight:bold;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:14px;font-weight:bold;color:#0f4c81;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:15px;font-weight:bold;color:#0f4c81;">PHIẾU BÁO ĐIỂM TÍCH LŨY TOÀN KHÓA</div>
+        <div style="font-size:12px;color:#475569;">Hệ đào tạo: ${cls.system} Chính quy</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px;background:#f8fafc;padding:10px;border-radius:6px;">
+      <div>Họ và tên sinh viên: <strong>${st.name}</strong></div>
+      <div>Mã sinh viên: <strong>${st.id}</strong></div>
+      <div>Ngày sinh: <strong>${st.dob || "---"}</strong></div>
+      <div>Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th><th>Mã HP</th><th>Tên Học phần / Mô-đun</th><th>HK</th><th>Số TC</th>
+          <th>ĐTBKT</th><th>Thi</th><th>ĐHP (10)</th><th>Điểm chữ</th><th>Hệ 4</th><th>Kết quả</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  cls.subjects.forEach((sub, idx) => {
+    const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
+    const res = calcSubjectResult(g);
+    const thiStr = g ? (g.thi2 !== "" && g.thi2 !== null ? `${g.thi1 ?? '-'} / ${g.thi2}` : (g.thi1 ?? '-')) : '-';
+    html += `<tr>
+      <td>${idx + 1}</td>
+      <td>${sub.code}</td>
+      <td class="text-left">${sub.name}${sub.isCondition ? ' <em>(ĐK)</em>' : ''}</td>
+      <td>${sub.semester}</td>
+      <td>${sub.tc}</td>
+      <td>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : '-'}</td>
+      <td>${thiStr}</td>
+      <td><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : '-'}</strong></td>
+      <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res ? res.letter : '-'}</td>
+      <td>${res && res.gpa4 !== null ? res.gpa4.toFixed(1) : '-'}</td>
+      <td>${res && res.final10 !== null ? (res.passed ? 'Đạt' : 'Chưa đạt') : 'Chưa học'}</td>
+    </tr>`;
+  });
+
+  html += `</tbody></table>
+    <div style="margin-top:12px;padding:10px;background:#eff6ff;border-radius:6px;font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <span>Tổng TC tích lũy: <strong>${stat.tcPassed} / ${stat.requiredGradTc} TC</strong></span>
+      <span>ĐTB Tích lũy (Hệ 10): <strong>${stat.gpa10.toFixed(2)}</strong></span>
+      <span>ĐTB Tích lũy (Hệ 4): <strong>${stat.gpa4.toFixed(2)}</strong></span>
+      <span>Xếp loại: <strong>${stat.rank}</strong></span>
+    </div>
+  </div>`;
+
+  document.getElementById("transcriptBody").innerHTML = html;
+  document.getElementById("transcriptModal").classList.add("show");
+}
+
+function printTranscript() {
+  const content = document.getElementById("printableTranscript").innerHTML;
+  const w = window.open("", "_blank");
+  w.document.write(`<html><head><title>Phiếu điểm cá nhân - Trường Cao đẳng Hưng Yên</title>
+  <style>
+    body{font-family:Arial,sans-serif;padding:20px;}
+    table{width:100%;border-collapse:collapse;font-size:12px;}
+    th,td{border:1px solid #000;padding:5px;text-align:center;}
+    td.text-left{text-align:left;}
+  </style></head><body>${content}</body></html>`);
+  w.document.close();
+  w.print();
+}
+
+// ==================== XUẤT EXCEL & SAO LƯU ====================
+function downloadTableAsExcel(tableHtml, filename) {
+  const blob = new Blob([`\ufeff<html><head><meta charset="UTF-8"></head><body>${tableHtml}</body></html>`], {
+    type: "application/vnd.ms-excel"
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+function exportSubjectExcel() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!sub) return;
+  const tbl = document.getElementById("scoreTable").outerHTML;
+  downloadTableAsExcel(`<h3>ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN - TRƯỜNG CAO ĐẲNG HƯNG YÊN<br>BẢNG ĐIỂM HỌC PHẦN: ${sub.name} (${cls.code})</h3>${tbl}`, `BangDiem_${cls.code}_${sub.code}.xls`);
+}
+
+function exportGpaExcel() {
+  const cls = getActiveClass();
+  const tbl = document.querySelector("#tab-gpa table").outerHTML;
+  downloadTableAsExcel(`<h3>ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN - TRƯỜNG CAO ĐẲNG HƯNG YÊN<br>BẢNG TỔNG HỢP TÍCH LŨY TÍN CHỈ (${cls.code})</h3>${tbl}`, `TongHopTichLuy_${cls.code}.xls`);
+}
+
+function exportCurriculumExcel() {
+  const cls = getActiveClass();
+  const tbl = document.querySelector("#tab-curriculum table").outerHTML;
+  downloadTableAsExcel(`<h3>ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN - TRƯỜNG CAO ĐẲNG HƯNG YÊN<br>PHÂN BỔ MÔN HỌC CHI TIẾT (${cls.code})</h3>${tbl}`, `KhungCTDT_${cls.code}.xls`);
+}
+
+function exportAllJSON() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `DuLieu_DaoTao_CDHY_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importAllJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!verifyAdminPass("nạp tệp khôi phục ghi đè dữ liệu toàn trường")) { e.target.value = ""; return; }
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      appState = JSON.parse(evt.target.result);
+      saveState("Khôi phục toàn bộ dữ liệu từ file sao lưu JSON");
+      applyLogo();
+      updateLockUI();
+      selectClass(appState.activeClassId || Object.keys(appState.classes)[0]);
+      alert("Đã khôi phục và đồng bộ dữ liệu thành công!");
+    } catch (err) {
+      alert("Tệp sao lưu không hợp lệ!");
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ==================== UI HELPERS ====================
+function switchTab(panelId, btn) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById(panelId).classList.add("active");
+}
+function closeModal(id) { document.getElementById(id).classList.remove("show"); }
+
+// Khởi chạy hệ thống
+loadState();
+</script>
+</body>
+</html>
