@@ -365,6 +365,7 @@
             <div class="toolbar-group">
               <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Cột TX (Hs1)</button>
               <button class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Cột ĐK (Hs2)</button>
+              <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xls)</button>
@@ -473,6 +474,7 @@
             </div>
             <div class="toolbar-group">
               <button class="btn btn-outline btn-sm" onclick="bulkFillConductScore()" title="Điền nhanh điểm rèn luyện mặc định cho các ô chưa nhập">⚡ Nhập nhanh điểm cả lớp</button>
+              <button class="btn btn-warning btn-sm" onclick="openBulkConductModal()" title="Dán cột điểm rèn luyện từ Excel hoặc Word">📋 Dán ĐRL từ Excel/Word</button>
               <button class="btn btn-outline btn-sm" onclick="exportConductWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportConductExcel()">📥 Xuất Excel (.xls)</button>
             </div>
@@ -897,6 +899,72 @@
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('bulkTeacherModal')">Đóng</button>
       <button class="btn btn-success" onclick="processBulkTeacherPaste()">Nạp Danh sách Giáo viên</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÁN ĐIỂM HỌC PHẦN TỪ EXCEL / WORD -->
+<div class="modal-backdrop" id="bulkScoreModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 Nhập nhanh Điểm Học phần từ Excel / Word</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('bulkScoreModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div id="bulkScoreSubjectInfo" style="background:#eff6ff; padding:8px 12px; border-radius:6px; font-size:12.5px; color:#1e3a8a;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Chế độ khớp dữ liệu sinh viên:</label>
+          <select id="bulkScoreMatchMode" style="width:100%; margin-top:4px;" onchange="updateBulkScoreGuide()">
+            <option value="ORDER">1. Dán theo đúng thứ tự danh sách lớp trên màn hình (Chỉ copy các cột điểm)</option>
+            <option value="BY_ID">2. Khớp tự động theo Mã Sinh viên (Cột đầu tiên là Mã SV, tiếp theo là các cột điểm)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Cột điểm bắt đầu dán:</label>
+          <select id="bulkScoreStartCol" style="width:100%; margin-top:4px;" onchange="updateBulkScoreGuide()"></select>
+        </div>
+      </div>
+      <div id="bulkScoreGuideText" style="font-size:12px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:5px;"></div>
+      <textarea id="bulkScorePasteArea" rows="10" style="width:100%; font-family:monospace;" placeholder="Dán vùng dữ liệu điểm vừa copy (Ctrl + V) từ Excel hoặc Word vào đây..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkScoreModal')">Đóng</button>
+      <button class="btn btn-success" onclick="processBulkScorePaste()">✅ Nạp điểm vào Bảng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÁN ĐIỂM RÈN LUYỆN TỪ EXCEL / WORD -->
+<div class="modal-backdrop" id="bulkConductModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 Nhập nhanh Điểm Rèn luyện từ Excel / Word</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('bulkConductModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div id="bulkConductInfo" style="background:#eff6ff; padding:8px 12px; border-radius:6px; font-size:12.5px; color:#1e3a8a;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Chế độ khớp dữ liệu sinh viên:</label>
+          <select id="bulkConductMatchMode" style="width:100%; margin-top:4px;">
+            <option value="ORDER">1. Dán theo đúng thứ tự danh sách lớp (Chỉ copy các cột điểm RL)</option>
+            <option value="BY_ID">2. Khớp tự động theo Mã Sinh viên (Cột 1: Mã SV, tiếp theo: Điểm RL)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Học kỳ bắt đầu dán điểm rèn luyện:</label>
+          <select id="bulkConductStartSem" style="width:100%; margin-top:4px;"></select>
+        </div>
+      </div>
+      <div style="font-size:12px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:5px;">
+        <strong>Hướng dẫn:</strong> Bôi đen 1 cột điểm rèn luyện (ví dụ cột điểm HK1) hoặc nhiều cột liên tiếp (HK1, HK2, HK3...) trong Excel/Word (bỏ dòng tiêu đề) rồi nhấn <strong>Ctrl + V</strong> vào ô bên dưới. Hệ thống tự động quy đổi xếp loại <em>Xuất sắc, Tốt, Khá, Trung bình, Yếu, Kém</em> và tính ĐTB Năm học.
+      </div>
+      <textarea id="bulkConductPasteArea" rows="10" style="width:100%; font-family:monospace;" placeholder="85&#10;92&#10;78&#10;80"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkConductModal')">Đóng</button>
+      <button class="btn btn-success" onclick="processBulkConductPaste()">✅ Nạp Điểm Rèn luyện</button>
     </div>
   </div>
 </div>
@@ -1900,17 +1968,17 @@ function renderScoreTable() {
 
     for (let i = 0; i < txCount; i++) {
       const val = g.tx[i] !== undefined ? g.tx[i] : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','tx',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onpaste="handleDirectCellPaste(event, ${idx}, ${i})" onchange="updateGrade('${st.id}','tx',${i},this.value)" /></td>`;
     }
     for (let i = 0; i < dkCount; i++) {
       const val = g.dk[i] !== undefined ? g.dk[i] : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + i})" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
     }
 
     rows += `
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
-      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi1 ?? ""}" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
-      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi2 ?? ""}" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi1 ?? ""}" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
+      <td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${g.thi2 ?? ""}" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4.toFixed(1) : "-"}</strong></td>
@@ -1948,6 +2016,233 @@ function updateGrade(stId, field, index, rawVal) {
   saveCurrentSubjectCloud();
   renderScoreTable();
   renderGpaTable();
+}
+
+function parseVnScore(raw, maxVal = 10) {
+  if (raw === null || raw === undefined) return null;
+  const cleaned = String(raw).trim().replace(",", ".");
+  if (cleaned === "" || cleaned === "-" || cleaned.toLowerCase() === "v" || cleaned.toLowerCase() === "vt") return null;
+  const num = parseFloat(cleaned);
+  if (isNaN(num)) return null;
+  return Math.max(0, Math.min(maxVal, num));
+}
+
+function getScoreSlotDescriptors(sub) {
+  const txCount = sub.txCols || 1;
+  const dkCount = sub.dkCols || 1;
+  const slots = [];
+  for (let i = 0; i < txCount; i++) slots.push({ field: "tx", index: i, label: `TX${i + 1}` });
+  for (let i = 0; i < dkCount; i++) slots.push({ field: "dk", index: i, label: `ĐK${i + 1}` });
+  slots.push({ field: "thi1", index: 0, label: "Thi L1" });
+  slots.push({ field: "thi2", index: 0, label: "Thi L2" });
+  return slots;
+}
+
+function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
+  const slots = getScoreSlotDescriptors(sub);
+  if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
+  let updatedStudents = 0;
+
+  lines.forEach((line, rIdx) => {
+    const parts = line.split("	");
+    let st = null;
+    let scoreCells = [];
+
+    if (matchMode === "BY_ID") {
+      const idKey = (parts[0] || "").trim().toLowerCase();
+      if (!idKey) return;
+      st = cls.students.find(s => s.id.toLowerCase() === idKey);
+      scoreCells = parts.slice(1);
+    } else {
+      st = cls.students[rIdx];
+      scoreCells = parts;
+    }
+
+    if (!st) return;
+    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "" };
+    const gObj = cls.grades[sub.code][st.id];
+
+    let rowChanged = false;
+    scoreCells.forEach((cellVal, cOffset) => {
+      const slot = slots[startSlotIdx + cOffset];
+      if (!slot) return;
+      const parsed = parseVnScore(cellVal, 10);
+      if (parsed !== null) {
+        if (slot.field === "tx" || slot.field === "dk") gObj[slot.field][slot.index] = parsed;
+        else gObj[slot.field] = parsed;
+        rowChanged = true;
+      }
+    });
+    if (rowChanged) updatedStudents++;
+  });
+  return updatedStudents;
+}
+
+function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
+  const clip = (e.clipboardData || window.clipboardData).getData("text");
+  if (!clip || (!clip.includes("
+") && !clip.includes("	"))) return; // Nếu chỉ dán 1 số đơn lẻ thì để trình duyệt dán bình thường
+  e.preventDefault();
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return;
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed) return alert(perm.reason);
+
+  const lines = clip.replace(//g, "").split("
+").filter(l => l.trim() !== "");
+  const slots = getScoreSlotDescriptors(sub);
+  if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
+  let count = 0;
+
+  lines.forEach((line, rOffset) => {
+    const st = cls.students[startRowIdx + rOffset];
+    if (!st) return;
+    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "" };
+    const gObj = cls.grades[sub.code][st.id];
+    const cells = line.split("	");
+    let changed = false;
+    cells.forEach((cVal, cOffset) => {
+      const slot = slots[startSlotIdx + cOffset];
+      if (!slot) return;
+      const parsed = parseVnScore(cVal, 10);
+      if (parsed !== null) {
+        if (slot.field === "tx" || slot.field === "dk") gObj[slot.field][slot.index] = parsed;
+        else gObj[slot.field] = parsed;
+        changed = true;
+      }
+    });
+    if (changed) count++;
+  });
+
+  if (count > 0) {
+    saveCurrentSubjectCloud();
+    renderScoreTable();
+    renderGpaTable();
+  }
+}
+
+function openBulkScoreModal() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun!");
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed) return alert(perm.reason);
+  if (cls.students.length === 0) return alert("Lớp chưa có sinh viên! Vui lòng nhập danh sách sinh viên ở Tab 1 trước.");
+
+  document.getElementById("bulkScoreSubjectInfo").innerHTML = `Lớp: <strong>${cls.code}</strong> (${cls.students.length} SV) &nbsp;|&nbsp; Học phần: <strong>${sub.code} - ${sub.name}</strong>`;
+  const slots = getScoreSlotDescriptors(sub);
+  const startSel = document.getElementById("bulkScoreStartCol");
+  startSel.innerHTML = slots.map((s, idx) => `<option value="${idx}">Từ cột ${s.label}</option>`).join("");
+  updateBulkScoreGuide();
+  document.getElementById("bulkScoreModal").classList.add("show");
+}
+
+function updateBulkScoreGuide() {
+  const sub = getSelectedSubject();
+  if (!sub) return;
+  const slots = getScoreSlotDescriptors(sub);
+  const startIdx = parseInt(document.getElementById("bulkScoreStartCol").value) || 0;
+  const mode = document.getElementById("bulkScoreMatchMode").value;
+  const seqNames = slots.slice(startIdx).map(s => `<strong>${s.label}</strong>`).join(" &rarr; ");
+  const guide = document.getElementById("bulkScoreGuideText");
+  if (mode === "BY_ID") {
+    guide.innerHTML = `<strong>Thứ tự cột copy từ Excel/Word:</strong> <code>[Mã SV]</code> &rarr; ${seqNames}.<br><em>(Hệ thống tự động tìm đúng Mã SV để điền điểm, kể cả khi thứ tự danh sách trong Excel khác với trên web; hỗ trợ cả dấu phẩy 8,5 và dấu chấm 8.5).</em>`;
+  } else {
+    guide.innerHTML = `<strong>Thứ tự cột copy từ Excel/Word:</strong> ${seqNames}.<br><em>(Bôi đen các cột điểm từ sinh viên số 1 đến hết lớp rồi dán vào ô bên dưới; nếu chỉ dán 1 cột Thi L1 thì chọn "Từ cột Thi L1" ở trên).</em>`;
+  }
+}
+
+function processBulkScorePaste() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return;
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed) return alert(perm.reason);
+
+  const raw = document.getElementById("bulkScorePasteArea").value.replace(//g, "").trim();
+  if (!raw) return alert("Vui lòng dán dữ liệu điểm vào ô!");
+  const lines = raw.split("
+").filter(l => l.trim() !== "");
+  const matchMode = document.getElementById("bulkScoreMatchMode").value;
+  const startIdx = parseInt(document.getElementById("bulkScoreStartCol").value) || 0;
+
+  const updated = applyScoreRowsToSubject(cls, sub, lines, matchMode, startIdx);
+  saveCurrentSubjectCloud();
+  renderScoreTable();
+  renderGpaTable();
+  closeModal("bulkScoreModal");
+  document.getElementById("bulkScorePasteArea").value = "";
+  alert(`✅ Đã nạp thành công điểm học phần ${sub.code} cho ${updated} sinh viên!`);
+}
+
+function openBulkConductModal() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const cPerm = getPermissionForConduct(cls.id);
+  if (!cPerm.allowed) return alert(cPerm.reason);
+  if (cls.students.length === 0) return alert("Lớp chưa có sinh viên!");
+
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  document.getElementById("bulkConductInfo").innerHTML = `Lớp: <strong>${cls.code}</strong> (${cls.students.length} SV) &nbsp;|&nbsp; Hệ: <strong>${cls.system}</strong> (${numSem} học kỳ)`;
+  const semSel = document.getElementById("bulkConductStartSem");
+  let opts = "";
+  for (let s = 1; s <= numSem; s++) opts += `<option value="${s}">Từ Học kỳ ${s} (HK${s})</option>`;
+  semSel.innerHTML = opts;
+  document.getElementById("bulkConductModal").classList.add("show");
+}
+
+function processBulkConductPaste() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const cPerm = getPermissionForConduct(cls.id);
+  if (!cPerm.allowed) return alert(cPerm.reason);
+
+  const raw = document.getElementById("bulkConductPasteArea").value.replace(//g, "").trim();
+  if (!raw) return alert("Vui lòng dán dữ liệu điểm rèn luyện!");
+  const lines = raw.split("
+").filter(l => l.trim() !== "");
+  const matchMode = document.getElementById("bulkConductMatchMode").value;
+  const startSem = parseInt(document.getElementById("bulkConductStartSem").value) || 1;
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+
+  if (!cls.conduct) cls.conduct = {};
+  let updated = 0;
+
+  lines.forEach((line, rIdx) => {
+    const parts = line.split("	");
+    let st = null;
+    let cells = [];
+    if (matchMode === "BY_ID") {
+      const idKey = (parts[0] || "").trim().toLowerCase();
+      if (!idKey) return;
+      st = cls.students.find(s => s.id.toLowerCase() === idKey);
+      cells = parts.slice(1);
+    } else {
+      st = cls.students[rIdx];
+      cells = parts;
+    }
+    if (!st) return;
+    if (!cls.conduct[st.id]) cls.conduct[st.id] = {};
+    let changed = false;
+    cells.forEach((cVal, cOffset) => {
+      const targetSem = startSem + cOffset;
+      if (targetSem > numSem) return;
+      const parsed = parseVnScore(cVal, 100);
+      if (parsed !== null) {
+        cls.conduct[st.id][targetSem] = Math.round(parsed);
+        changed = true;
+      }
+    });
+    if (changed) updated++;
+  });
+
+  saveState(`Dán nhanh điểm rèn luyện từ HK${startSem} cho ${updated} SV lớp ${cls.code}`);
+  renderConductTable();
+  renderGpaTable();
+  closeModal("bulkConductModal");
+  document.getElementById("bulkConductPasteArea").value = "";
+  alert(`✅ Đã nạp thành công điểm rèn luyện cho ${updated} sinh viên!`);
 }
 
 // ==================== TAB 2: TỔNG HỢP TÍCH LŨY TÍN CHỈ ====================
