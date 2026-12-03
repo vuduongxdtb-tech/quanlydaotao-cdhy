@@ -19,7 +19,7 @@
     --muted: #64748b;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
-  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  html, body { width: 100%; height: 100vh; margin: 0; padding: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
 
   /* HEADER */
   header {
@@ -295,9 +295,9 @@
     </div>
 
     <div class="tabs no-print">
-      <button class="tab-btn active" onclick="switchTab('tab-scores', this)">1. Nhập & Tính Điểm Học phần</button>
-      <button class="tab-btn" onclick="switchTab('tab-gpa', this)">2. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
-      <button class="tab-btn" onclick="switchTab('tab-students', this)">3. Danh sách Sinh viên (Không giới hạn)</button>
+      <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
+      <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
+      <button class="tab-btn" onclick="switchTab('tab-gpa', this)">3. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
       <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">4. Khung Chương trình & Kế hoạch Toàn khóa</button>
     </div>
 
@@ -319,7 +319,7 @@
       </div>
 
       <!-- TAB 1: NHẬP ĐIỂM HỌC PHẦN -->
-      <div id="tab-scores" class="panel active">
+      <div id="tab-scores" class="panel">
         <div class="card no-print">
           <div class="toolbar">
             <div class="toolbar-group">
@@ -386,7 +386,7 @@
       </div>
 
       <!-- TAB 3: QUẢN LÝ SINH VIÊN -->
-      <div id="tab-students" class="panel">
+      <div id="tab-students" class="panel active">
         <div class="card no-print">
           <div class="toolbar" style="margin-bottom:8px;">
             <div class="toolbar-group">
