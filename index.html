@@ -981,8 +981,7 @@ let appState = {
 };
 let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
-let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbwwT68KGWvwe238H80xoSUwFP1c6ZBcdXJI3zZM81fdXeVji45BgPn17gJ6vBS8KQs/exec";
-
+let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbyZT5203_1MeUJQrrc3wbpBzGv9c-o7gwt9c-2YiNTpK5h1RRlJztlnpI4NMwGlDaw/exec";
 function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
 }
