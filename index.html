@@ -366,7 +366,8 @@
               <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Cột TX (Hs1)</button>
               <button class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Cột ĐK (Hs2)</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
-              <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Bảng điểm Môn (Excel)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xls)</button>
             </div>
           </div>
           <div id="subjectMetaBar" style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;"></div>
@@ -392,7 +393,8 @@
               </select>
             </div>
             <div class="toolbar-group">
-              <button class="btn btn-success btn-sm" onclick="exportGpaExcel()">📥 Xuất Bảng Tổng hợp Tích lũy (Excel)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportGpaWord()">📝 Xuất Word (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportGpaExcel()">📥 Xuất Excel (.xls)</button>
             </div>
           </div>
         </div>
@@ -428,6 +430,8 @@
             <div class="toolbar-group">
               <button class="btn btn-primary btn-sm" onclick="addStudentRow()">+ Thêm 1 Sinh viên</button>
               <button class="btn btn-outline btn-sm" onclick="openBulkImportModal()">📋 Dán danh sách từ Excel (Không giới hạn số lượng)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportStudentsWord()">📝 Xuất DS Lớp (Word)</button>
+              <button class="btn btn-success btn-sm" onclick="exportStudentsExcel()">📥 Xuất DS Lớp (Excel)</button>
             </div>
             <div class="toolbar-group">
               <input type="text" id="searchStudent" placeholder="Tìm theo Mã SV hoặc Họ tên..." oninput="renderStudentTable()" />
@@ -469,7 +473,8 @@
             </div>
             <div class="toolbar-group">
               <button class="btn btn-outline btn-sm" onclick="bulkFillConductScore()" title="Điền nhanh điểm rèn luyện mặc định cho các ô chưa nhập">⚡ Nhập nhanh điểm cả lớp</button>
-              <button class="btn btn-success btn-sm" onclick="exportConductExcel()">📥 Xuất Bảng Xếp loại Rèn luyện (Excel)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportConductWord()">📝 Xuất Word (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportConductExcel()">📥 Xuất Excel (.xls)</button>
             </div>
           </div>
           <div style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;">
@@ -496,7 +501,8 @@
             </div>
             <div class="toolbar-group">
               <button class="btn btn-primary btn-sm" onclick="openAddSubjectModal()">+ Thêm Học phần / Mô-đun</button>
-              <button class="btn btn-success btn-sm" onclick="exportCurriculumExcel()">📥 Xuất Khung CTĐT (Excel)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportCurriculumWord()">📝 Xuất Word (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportCurriculumExcel()">📥 Xuất Excel (.xls)</button>
             </div>
           </div>
         </div>
@@ -783,6 +789,7 @@
     <div class="modal-body" id="transcriptBody"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('transcriptModal')">Đóng</button>
+      <button class="btn btn-success" onclick="exportTranscriptWord()">📝 Xuất Phiếu điểm Word (.doc)</button>
       <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Phiếu điểm Cá nhân</button>
     </div>
   </div>
@@ -3338,6 +3345,237 @@ function exportCurriculumExcel() {
   const cleanTbl = cloneCleanTableForExport(tblEl);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Khóa: <strong>${cls.cohort}</strong>`;
   downloadOfficialExcel("CHƯƠNG TRÌNH ĐÀO TẠO & PHÂN BỔ MÔN HỌC, MÔ-ĐUN", subInfo, cleanTbl, `KhungCTDT_${cls.code}.xls`, 10, true);
+}
+
+function exportStudentsExcel() {
+  const cls = getActiveClass();
+  const tblEl = document.querySelector("#tab-students table");
+  const cleanTbl = cloneCleanTableForExport(tblEl);
+  const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Trình độ: <strong>${cls.system}</strong> | Sĩ số: <strong>${cls.students.length} SV</strong>`;
+  downloadOfficialExcel("DANH SÁCH SINH VIÊN LỚP " + cls.code, subInfo, cleanTbl, `DanhSachSV_${cls.code}.xls`, 6, true);
+}
+
+// ==================== XUẤT WORD (.DOC) CHUẨN THỂ THỨC HÀNH CHÍNH NĐ 30/2020/NĐ-CP ====================
+function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename, extraSummaryHtml = "", isLandscape = true) {
+  const todayStr = getFormattedTodayVN();
+  const teacherStr = currentTeacher || "";
+  const pageSizeCss = isLandscape
+    ? "size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.5cm 1.5cm 1.5cm 2.2cm;"
+    : "size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 3.0cm;";
+
+  const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>${titleText}</title>
+<!--[if gte mso 9]><xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page Section1 {
+    ${pageSizeCss}
+  }
+  div.Section1 { page: Section1; }
+  body, table, p, div, span {
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+  }
+  .hdr-table, .sign-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: none;
+  }
+  .hdr-table td, .sign-table td {
+    border: none;
+    padding: 2pt 4pt;
+    vertical-align: top;
+  }
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8pt;
+    font-size: 11pt;
+  }
+  .data-table th, .data-table td {
+    border: 0.75pt solid #000000;
+    padding: 4pt 5pt;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .data-table th {
+    font-weight: bold;
+    background-color: #f2f2f2;
+  }
+  .data-table td.text-left {
+    text-align: left;
+  }
+  .underline-retake {
+    text-decoration: underline;
+  }
+</style>
+</head>
+<body>
+<div class="Section1">
+  <table class="hdr-table">
+    <tr>
+      <td style="width:42%; text-align:center;">
+        <div style="font-size:12pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+        <div style="font-size:12pt; font-weight:bold; text-transform:uppercase; text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+        <div style="font-size:11pt; font-style:italic; margin-top:3pt;">Số: ....../BĐ-CĐHY</div>
+      </td>
+      <td style="width:58%; text-align:center;">
+        <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-size:13pt; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-size:12pt; font-style:italic; margin-top:3pt;">${todayStr}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center; margin:10pt 0 8pt;">
+    <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">${titleText}</div>
+    <div style="font-size:12pt; margin-top:4pt; line-height:1.35;">${subtitleHtml}</div>
+  </div>
+
+  ${cleanTableHtml.replace(/<table[^>]*>/, '<table class="data-table">')}
+
+  ${extraSummaryHtml ? `<div style="margin-top:8pt; font-size:11.5pt; line-height:1.4;">${extraSummaryHtml}</div>` : ""}
+
+  <table class="sign-table" style="margin-top:16pt;">
+    <tr>
+      <td style="width:25%; text-align:center; font-size:12pt;">
+        <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
+        <em style="font-size:11pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+        <strong>${teacherStr}</strong>
+      </td>
+      <td style="width:25%; text-align:center; font-size:12pt;">
+        <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
+        <em style="font-size:11pt;">(Ký và ghi rõ họ tên)</em>
+      </td>
+      <td style="width:25%; text-align:center; font-size:12pt;">
+        <strong>PHÒNG ĐÀO TẠO</strong><br>
+        <em style="font-size:11pt;">(Ký và ghi rõ họ tên)</em>
+      </td>
+      <td style="width:25%; text-align:center; font-size:12pt;">
+        <strong>BAN GIÁM HIỆU</strong><br>
+        <em style="font-size:11pt;">(Ký duyệt và đóng dấu)</em>
+      </td>
+    </tr>
+  </table>
+</div>
+</body>
+</html>`;
+
+  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+function exportSubjectWord() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần xuất Word!");
+  const sem = document.getElementById("selSemester").value;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.getElementById("scoreTable"));
+
+  let totalSv = cls.students.length, datCount = 0, khongDatCount = 0, chuaDuCount = 0;
+  cls.students.forEach(st => {
+    const g = cls.grades[sub.code] && cls.grades[sub.code][st.id];
+    const res = calcSubjectResult(g);
+    if (!res || res.final10 === null) chuaDuCount++;
+    else if (res.passed) datCount++;
+    else khongDatCount++;
+  });
+
+  const subInfo = `<strong>Học phần / Mô-đun:</strong> ${sub.code} - ${sub.name} &nbsp;|&nbsp; <strong>Số tín chỉ:</strong> ${sub.tc} TC (${sub.hours} giờ) &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${sem}<br><strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})`;
+  const summary = `<strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp; Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp; Chưa đạt (Học lại/Thi lại): <strong>${khongDatCount}</strong> SV &nbsp;|&nbsp; Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.`;
+  downloadOfficialWord("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, cleanTbl, `BangDiem_${cls.code}_${sub.code}.doc`, summary, true);
+}
+
+function exportGpaWord() {
+  const cls = getActiveClass();
+  const scopeTxt = document.getElementById("selGpaScope").selectedOptions[0].textContent;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.querySelector("#tab-gpa table"));
+  const subInfo = `<strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy<br><strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear}) &nbsp;|&nbsp; <strong>Phạm vi xét:</strong> ${scopeTxt}`;
+  downloadOfficialWord("BẢNG TỔNG HỢP KẾT QUẢ HỌC TẬP TÍCH LŨY & XÉT TỐT NGHIỆP", subInfo, cleanTbl, `TongHopTichLuy_${cls.code}.doc`, "", true);
+}
+
+function exportConductWord() {
+  const cls = getActiveClass();
+  const viewTxt = document.getElementById("selConductView").selectedOptions[0].textContent;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.getElementById("conductTable"));
+  const subInfo = `<strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy<br><strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear}) &nbsp;|&nbsp; <strong>Phạm vi:</strong> ${viewTxt}`;
+  downloadOfficialWord("BẢNG TỔNG HỢP ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN SINH VIÊN", subInfo, cleanTbl, `XepLoaiRenLuyen_${cls.code}.doc`, "", true);
+}
+
+function exportStudentsWord() {
+  const cls = getActiveClass();
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.querySelector("#tab-students table"));
+  const subInfo = `<strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear}) &nbsp;|&nbsp; <strong>Sĩ số:</strong> ${cls.students.length} sinh viên`;
+  downloadOfficialWord("DANH SÁCH SINH VIÊN LỚP " + cls.code, subInfo, cleanTbl, `DanhSachSV_${cls.code}.doc`, "", true);
+}
+
+function exportCurriculumWord() {
+  const cls = getActiveClass();
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.querySelector("#tab-curriculum table"));
+  const subInfo = `<strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})`;
+  downloadOfficialWord("CHƯƠNG TRÌNH ĐÀO TẠO & PHÂN BỔ MÔN HỌC, MÔ-ĐUN TOÀN KHÓA", subInfo, cleanTbl, `KhungCTDT_${cls.code}.doc`, "", true);
+}
+
+function exportTranscriptWord() {
+  const content = document.getElementById("printableTranscript").innerHTML;
+  const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>Phiếu báo kết quả học tập toàn khóa - Trường Cao đẳng Hưng Yên</title>
+<!--[if gte mso 9]><xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page Section1 {
+    size: 21.0cm 29.7cm;
+    mso-page-orientation: portrait;
+    margin: 2.0cm 2.0cm 2.0cm 3.0cm;
+  }
+  div.Section1 { page: Section1; }
+  body, table, div, span {
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+  }
+  table { border-collapse: collapse; }
+  th, td { border: 0.75pt solid #000000; padding: 3.5pt 4pt; text-align: center; font-size: 11pt; }
+  td.text-left { text-align: left; }
+</style>
+</head>
+<body><div class="Section1">${content}</div></body>
+</html>`;
+
+  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `PhieuBaoDiem_CDHY_${new Date().toISOString().slice(0,10)}.doc`;
+  a.click();
 }
 
 function exportAllJSON() {
