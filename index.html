@@ -183,20 +183,51 @@
   .modal-body { padding: 16px 18px; overflow-y: auto; }
   .modal-footer { padding: 10px 18px; background: #f8fafc; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
 
-  /* PRINT STYLES */
+  /* PRINT STYLES - CHUẨN THỂ THỨC VĂN BẢN HÀNH CHÍNH (NĐ 30/2020/NĐ-CP) */
+  @page {
+    size: A4 landscape;
+    margin: 12mm 12mm 12mm 18mm;
+  }
   @media print {
-    body { height: auto; overflow: visible; background: #fff; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body {
+      height: auto !important; overflow: visible !important; background: #fff !important;
+      font-family: "Times New Roman", Times, serif !important; color: #000 !important;
+      width: 100% !important; margin: 0 !important; padding: 0 !important;
+    }
     header, .sidebar, .tabs, .no-print, .class-banner { display: none !important; }
-    .workspace, .main-content, .tab-body { display: block; overflow: visible; padding: 0; }
+    .workspace, .main-content, .tab-body {
+      display: block !important; overflow: visible !important; padding: 0 !important; width: 100% !important;
+    }
     .panel { display: none !important; }
-    .panel.active { display: block !important; }
+    .panel.active { display: block !important; width: 100% !important; }
+    .table-wrap { overflow: visible !important; border: none !important; width: 100% !important; }
     .print-header { display: flex !important; }
-    table { font-size: 11px; }
-    th, td { border: 1px solid #000 !important; padding: 4px; }
+    .print-title-block, .print-footer-sign { display: block !important; }
+    table {
+      width: 100% !important; table-layout: auto !important; border-collapse: collapse !important;
+      font-family: "Times New Roman", Times, serif !important; font-size: 10.5pt !important;
+    }
+    th, td {
+      border: 1px solid #000 !important; padding: 4px 5px !important;
+      font-family: "Times New Roman", Times, serif !important; color: #000 !important;
+      background: #fff !important; white-space: normal !important; word-wrap: break-word !important;
+    }
+    th { font-weight: bold !important; text-align: center !important; }
+    input.score-input, .table-wrap input[type="text"], .table-wrap select {
+      border: none !important; background: transparent !important; width: 100% !important;
+      padding: 0 !important; margin: 0 !important; font-family: "Times New Roman", Times, serif !important;
+      font-size: 10.5pt !important; color: #000 !important; appearance: none !important; -webkit-appearance: none !important;
+    }
+    tr { page-break-inside: avoid !important; }
+    thead { display: table-header-group !important; }
   }
   .print-header {
-    display: none; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;
-    border-bottom: 2px solid #000; padding-bottom: 10px;
+    display: none; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;
+    font-family: "Times New Roman", Times, serif; color: #000;
+  }
+  .print-title-block, .print-footer-sign {
+    display: none; font-family: "Times New Roman", Times, serif; color: #000;
   }
 </style>
 </head>
@@ -290,7 +321,7 @@
       <div class="toolbar-group no-print">
         <button class="btn btn-outline btn-sm" onclick="openEditClassModal()" title="Sửa tên lớp, ngành nghề, khóa học">✏️ Sửa lớp</button>
         <button class="btn btn-danger btn-sm" onclick="deleteClass()" title="Xóa lớp này khỏi hệ thống">🗑️ Xóa lớp</button>
-        <button class="btn btn-outline" onclick="window.print()">🖨️ In Biểu mẫu / Bảng điểm</button>
+        <button class="btn btn-outline" onclick="printCurrentView()">🖨️ In Biểu mẫu / Bảng điểm</button>
       </div>
     </div>
 
@@ -304,21 +335,22 @@
     </div>
 
     <div class="tab-body">
-      <!-- TIÊU ĐỀ KHI IN ẤN -->
+      <!-- TIÊU ĐỀ QUỐC HIỆU & CƠ QUAN BAN HÀNH CHUẨN THỂ THỨC HÀNH CHÍNH -->
       <div class="print-header" id="printHeader">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div id="printLogoSlot" style="width:55px; height:55px;"></div>
-          <div>
-            <div style="font-size:12px; font-weight:bold;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
-            <div style="font-size:13px; font-weight:bold;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
-            <div style="font-size:11px;">PHÒNG ĐÀO TẠO</div>
-          </div>
+        <div style="text-align:center; width:44%;">
+          <div style="font-size:11pt; font-weight:normal; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐ-CĐHY</div>
         </div>
-        <div style="text-align:center;">
-          <div style="font-size:12px; font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-          <div style="font-size:12px; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="text-align:center; width:54%;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;" id="printDateLine">Hưng Yên, ngày ..... tháng ..... năm 202...</div>
         </div>
       </div>
+      <div class="print-title-block" id="printTitleBlock" style="text-align:center; margin-bottom:12px;"></div>
 
       <!-- TAB 1: NHẬP ĐIỂM HỌC PHẦN -->
       <div id="tab-scores" class="panel">
@@ -333,6 +365,7 @@
             <div class="toolbar-group">
               <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Cột TX (Hs1)</button>
               <button class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Cột ĐK (Hs2)</button>
+              <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
               <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Bảng điểm Môn (Excel)</button>
             </div>
           </div>
@@ -529,6 +562,31 @@
             <tbody id="rbacTbody"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- CHỮ KÝ CUỐI TRANG KHI IN ẤN (ĐỦ 4 CẤP: NGƯỜI NHẬP ĐIỂM - KHOA - PHÒNG ĐÀO TẠO - BAN GIÁM HIỆU) -->
+      <div class="print-footer-sign" id="printFooterSign" style="margin-top:16px; page-break-inside:avoid;">
+        <table style="width:100%; border:none !important;">
+          <tr style="border:none !important;">
+            <td style="border:none !important; width:25%; text-align:center; vertical-align:top; font-size:11pt; padding:2px;">
+              <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
+              <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+              <strong id="printTeacherSignName"></strong>
+            </td>
+            <td style="border:none !important; width:25%; text-align:center; vertical-align:top; font-size:11pt; padding:2px;">
+              <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
+              <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+            </td>
+            <td style="border:none !important; width:25%; text-align:center; vertical-align:top; font-size:11pt; padding:2px;">
+              <strong>PHÒNG ĐÀO TẠO</strong><br>
+              <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+            </td>
+            <td style="border:none !important; width:25%; text-align:center; vertical-align:top; font-size:11pt; padding:2px;">
+              <strong>BAN GIÁM HIỆU</strong><br>
+              <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em>
+            </td>
+          </tr>
+        </table>
       </div>
     </div>
   </main>
@@ -2679,7 +2737,8 @@ function processBulkTeacherPaste() {
   const raw = document.getElementById("bulkTeacherPasteArea").value.trim();
   if (!raw) return;
   if (!appState.teachers) appState.teachers = [];
-  const lines = raw.split(/?
+  const lines = raw.split(/
+?
 /);
   let added = 0;
   lines.forEach((line, i) => {
@@ -2802,6 +2861,113 @@ function getFormattedTodayVN() {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const yyyy = d.getFullYear();
   return `Hưng Yên, ngày ${dd} tháng ${mm} năm ${yyyy}`;
+}
+
+function printSubjectOfficial() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần in!");
+  const sem = document.getElementById("selSemester").value;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.getElementById("scoreTable"));
+
+  let totalSv = cls.students.length, datCount = 0, khongDatCount = 0, chuaDuCount = 0;
+  cls.students.forEach(st => {
+    const g = cls.grades[sub.code] && cls.grades[sub.code][st.id];
+    const res = calcSubjectResult(g);
+    if (!res || res.final10 === null) chuaDuCount++;
+    else if (res.passed) datCount++;
+    else khongDatCount++;
+  });
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng điểm tổng hợp học phần ${sub.code} - ${cls.code}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
+      margin: 0; padding: 0; width: 100%; font-size: 11pt;
+    }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5pt; }
+    .data-table th, .data-table td {
+      border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle;
+    }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    .underline-retake { text-decoration: underline; text-decoration-style: double; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐHP-CĐHY</div>
+        </td>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center; margin:8px 0 6px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN</div>
+      <div style="font-size:11.5pt; margin-top:4px;">
+        <strong>Học phần / Mô-đun:</strong> ${sub.code} - ${sub.name} &nbsp;|&nbsp;
+        <strong>Số tín chỉ:</strong> ${sub.tc} TC (${sub.hours} giờ) &nbsp;|&nbsp;
+        <strong>Học kỳ:</strong> ${sem}
+      </div>
+      <div style="font-size:11.5pt; margin-top:2px;">
+        <strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp;
+        <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp;
+        <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp;
+        <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})
+      </div>
+    </div>
+
+    ${cleanTbl.replace('<table id="scoreTable">', '<table class="data-table">')}
+
+    <div style="margin-top:8px; font-size:10.5pt;">
+      <strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp;
+      Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp;
+      Chưa đạt (Học lại/Thi lại): <strong>${khongDatCount}</strong> SV &nbsp;|&nbsp;
+      Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.
+    </div>
+
+    <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${currentTeacher || ""}</strong>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>PHÒNG ĐÀO TẠO</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>BAN GIÁM HIỆU</strong><br>
+          <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em>
+        </td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
 }
 
 function printCurrentView() {
@@ -3022,9 +3188,12 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
   const rightSpan = Math.max(3, totalCols - leftSpan);
   const todayStr = getFormattedTodayVN();
   const teacherStr = currentTeacher || "";
-  const c1 = Math.max(2, Math.floor(totalCols / 3));
-  const c2 = Math.max(2, Math.floor(totalCols / 3));
-  const c3 = Math.max(2, totalCols - c1 - c2);
+  const baseSpan = Math.floor(totalCols / 4);
+  const rem = totalCols % 4;
+  const c1 = Math.max(2, baseSpan + (rem > 0 ? 1 : 0));
+  const c2 = Math.max(2, baseSpan + (rem > 1 ? 1 : 0));
+  const c3 = Math.max(2, baseSpan + (rem > 2 ? 1 : 0));
+  const c4 = Math.max(2, totalCols - c1 - c2 - c3);
 
   const html = `
 <html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -3112,20 +3281,23 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
   <table style="width:100%; border:none; margin-top:14pt;">
     <tr><td colspan="${totalCols}" style="border:none; height:10pt;"></td></tr>
     <tr>
-      <td colspan="${c1}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">GIẢNG VIÊN GIẢNG DẠY</td>
+      <td colspan="${c1}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">NGƯỜI NHẬP ĐIỂM</td>
       <td colspan="${c2}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">TRƯỞNG KHOA / BỘ MÔN</td>
       <td colspan="${c3}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">PHÒNG ĐÀO TẠO</td>
+      <td colspan="${c4}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">BAN GIÁM HIỆU</td>
     </tr>
     <tr>
       <td colspan="${c1}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
       <td colspan="${c2}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
-      <td colspan="${c3}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Ký, đóng dấu và ghi rõ họ tên)</td>
+      <td colspan="${c3}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c4}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Ký duyệt và đóng dấu)</td>
     </tr>
-    <tr><td colspan="${totalCols}" style="border:none; height:36pt;"></td></tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:38pt;"></td></tr>
     <tr>
       <td colspan="${c1}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">${teacherStr}</td>
       <td colspan="${c2}" style="border:none;"></td>
       <td colspan="${c3}" style="border:none;"></td>
+      <td colspan="${c4}" style="border:none;"></td>
     </tr>
   </table>
 </body>
