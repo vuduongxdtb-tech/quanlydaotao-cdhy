@@ -1739,9 +1739,9 @@ function applyLogo() {
   const box = document.getElementById("logoContainer");
   const printSlot = document.getElementById("printLogoSlot");
   if (appState.logoDataUrl) {
-    box.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
-    printSlot.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
-  } else {
+    if (box) box.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
+    if (printSlot) printSlot.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
+  } else if (box && printSlot) {
     printSlot.innerHTML = box.innerHTML;
   }
 }
@@ -2061,7 +2061,7 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
   let updatedStudents = 0;
 
   lines.forEach((line, rIdx) => {
-    const parts = line.split("	");
+    const parts = line.split("\\t");
     let st = null;
     let scoreCells = [];
 
@@ -2115,7 +2115,7 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
     if (!st) return;
     if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "" };
     const gObj = cls.grades[sub.code][st.id];
-    const cells = line.split("	");
+    const cells = line.split("\\t");
     let changed = false;
     cells.forEach((cVal, cOffset) => {
       const slot = slots[startSlotIdx + cOffset];
@@ -2223,7 +2223,7 @@ function processBulkConductPaste() {
   let updated = 0;
 
   lines.forEach((line, rIdx) => {
-    const parts = line.split("	");
+    const parts = line.split("\\t");
     let st = null;
     let cells = [];
     if (matchMode === "BY_ID") {
@@ -3087,7 +3087,7 @@ function processBulkTeacherPaste() {
   const lines = raw.split(/\r?\n/);
   let added = 0;
   lines.forEach((line, i) => {
-    const parts = line.split("	");
+    const parts = line.split("\\t");
     if (parts.length >= 2) {
       const id = parts[0].trim() || `GV${String(appState.teachers.length + i + 1).padStart(3, "0")}`;
       const name = parts[1].trim();
