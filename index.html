@@ -1,7 +1,12 @@
-import os
-print(os.listdir("."))
 with open("index.html", "r", encoding="utf-8") as f:
     src = f.read()
 
-print("Length:", len(src))
-print("Has safe applyLogo:", "if (printSlot) printSlot.innerHTML" in src)
+assert src.lstrip().startswith("<!DOCTYPE html>"), "Not starting with <!DOCTYPE html>"
+assert src.rstrip().endswith("</html>"), "Not ending with </html>"
+assert "if (printSlot) printSlot.innerHTML" in src, "Missing safe applyLogo"
+
+# Lưu bản sao sạch với tên index.html để người dùng tải đúng tệp HTML hoàn chỉnh
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(src)
+
+print("Verified index.html cleanly! Length:", len(src), "Lines:", len(src.splitlines()))
