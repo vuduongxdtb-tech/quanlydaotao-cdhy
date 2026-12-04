@@ -2097,8 +2097,7 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
 
 function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
   const clip = (e.clipboardData || window.clipboardData).getData("text");
-  if (!clip || (!clip.includes("
-") && !clip.includes("	"))) return; // Nếu chỉ dán 1 số đơn lẻ thì để trình duyệt dán bình thường
+  if (!clip || (!clip.includes("\n") && !clip.includes("\t"))) return; // Nếu chỉ dán 1 số đơn lẻ thì để trình duyệt dán bình thường
   e.preventDefault();
   const cls = getActiveClass();
   const sub = getSelectedSubject();
@@ -2106,9 +2105,7 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) return alert(perm.reason);
 
-  const lines = clip.replace(/
-/g, "").split("
-").filter(l => l.trim() !== "");
+  const lines = clip.replace(/\r/g, "").split("\n").filter(l => l.trim() !== "");
   const slots = getScoreSlotDescriptors(sub);
   if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
   let count = 0;
@@ -2178,11 +2175,9 @@ function processBulkScorePaste() {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) return alert(perm.reason);
 
-  const raw = document.getElementById("bulkScorePasteArea").value.replace(/
-/g, "").trim();
+  const raw = document.getElementById("bulkScorePasteArea").value.replace(/\r/g, "").trim();
   if (!raw) return alert("Vui lòng dán dữ liệu điểm vào ô!");
-  const lines = raw.split("
-").filter(l => l.trim() !== "");
+  const lines = raw.split("\n").filter(l => l.trim() !== "");
   const matchMode = document.getElementById("bulkScoreMatchMode").value;
   const startIdx = parseInt(document.getElementById("bulkScoreStartCol").value) || 0;
 
@@ -2217,11 +2212,9 @@ function processBulkConductPaste() {
   const cPerm = getPermissionForConduct(cls.id);
   if (!cPerm.allowed) return alert(cPerm.reason);
 
-  const raw = document.getElementById("bulkConductPasteArea").value.replace(/
-/g, "").trim();
+  const raw = document.getElementById("bulkConductPasteArea").value.replace(/\r/g, "").trim();
   if (!raw) return alert("Vui lòng dán dữ liệu điểm rèn luyện!");
-  const lines = raw.split("
-").filter(l => l.trim() !== "");
+  const lines = raw.split("\n").filter(l => l.trim() !== "");
   const matchMode = document.getElementById("bulkConductMatchMode").value;
   const startSem = parseInt(document.getElementById("bulkConductStartSem").value) || 1;
   const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
@@ -3091,9 +3084,7 @@ function processBulkTeacherPaste() {
   const raw = document.getElementById("bulkTeacherPasteArea").value.trim();
   if (!raw) return;
   if (!appState.teachers) appState.teachers = [];
-  const lines = raw.split(/
-?
-/);
+  const lines = raw.split(/\r?\n/);
   let added = 0;
   lines.forEach((line, i) => {
     const parts = line.split("	");
