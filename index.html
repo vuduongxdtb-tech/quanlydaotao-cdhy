@@ -332,6 +332,7 @@
       <button class="tab-btn" onclick="switchTab('tab-conduct', this)">4. Đánh giá & Xếp loại Rèn luyện (Kỳ & Năm học)</button>
       <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">5. Khung Chương trình & Kế hoạch Toàn khóa</button>
       <button class="tab-btn" onclick="switchTab('tab-rbac', this)" style="color:#0f4c81;">6. Phân quyền & Phân công Giảng viên</button>
+      <button class="tab-btn" onclick="switchTab('tab-teaching-hours', this)" style="color:#0f4c81;">7. Tính Giờ giảng</button>
     </div>
 
     <div class="tab-body">
@@ -577,7 +578,114 @@
         </div>
       </div>
 
-      <!-- CHỮ KÝ CUỐI TRANG KHI IN ẤN (ĐỦ 4 CẤP: NGƯỜI NHẬP ĐIỂM - KHOA - PHÒNG ĐÀO TẠO - BAN GIÁM HIỆU) -->
+      <!-- TAB 7: TÍNH GIỜ GIẢNG CHUẨN THEO QUY ĐỊNH SỐ 296/QĐ-CĐHY -->
+      <div id="tab-teaching-hours" class="panel">
+        <div class="stats-grid no-print" id="teachingHoursStats"></div>
+
+        <div class="card no-print">
+          <div class="toolbar" style="margin-bottom:8px;">
+            <div class="toolbar-group">
+              <label><strong>Khóa:</strong></label>
+              <select id="selHoursCohort" onchange="renderTeachingHoursTable()"></select>
+              <label><strong>Học kỳ:</strong></label>
+              <select id="selHoursSemester" onchange="renderTeachingHoursTable()">
+                <option value="ALL">Cả năm học</option>
+                <option value="1">Học kỳ 1</option>
+                <option value="2">Học kỳ 2</option>
+                <option value="3">Học kỳ 3</option>
+                <option value="4">Học kỳ 4</option>
+                <option value="5">Học kỳ 5</option>
+                <option value="6">Học kỳ 6</option>
+              </select>
+              <label><strong>Nhà giáo:</strong></label>
+              <select id="selHoursTeacher" onchange="renderTeachingHoursTable()"></select>
+              <label><strong>Chức danh / Đối tượng (Đ.8 & Đ.11):</strong></label>
+              <select id="selHoursRoleType" onchange="renderTeachingHoursTable()">
+                <option value="GV_CD">GV Cao đẳng (Định mức 450h)</option>
+                <option value="GV_TC">GV Trung cấp (Định mức 510h)</option>
+                <option value="GV_SC">GV Sơ cấp / Khác (Định mức 580h)</option>
+                <option value="GV_GDTX">GV Văn hóa GDTX (Định mức 595h)</option>
+                <option value="HD_LD">Hợp đồng lao động (Định mức 600h)</option>
+                <option value="HT">Hiệu trưởng (Định mức 8%)</option>
+                <option value="PHT">Phó Hiệu trưởng (Định mức 10%)</option>
+                <option value="TP_GDT">Trưởng phòng / GĐ TT (Định mức 14%)</option>
+                <option value="PTP_PGDT">Phó Trưởng phòng / PGĐ TT (Định mức 18%)</option>
+                <option value="VC_PHONG">Nhà giáo tại Phòng, ban (Định mức 20%)</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-primary btn-sm" onclick="syncHoursFromAssignments()" title="Nạp tự động môn/lớp giảng dạy từ Tab 6">🔄 Nạp từ Phân công</button>
+              <button class="btn btn-warning btn-sm" onclick="addTeachingHourRow()">+ Thêm dòng giờ giảng</button>
+              <button class="btn btn-outline btn-sm" onclick="addConversionActivityRow()">+ Thêm giờ quy đổi (Đ.12 & Phụ lục)</button>
+              <button class="btn btn-primary btn-sm" onclick="printTeachingHoursOfficial()">🖨️ In Bảng tính Giờ giảng (A4)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportTeachingHoursWord()">📝 Xuất Word (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportTeachingHoursExcel()">📥 Xuất Excel (.xls)</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(225px, 1fr)); gap:10px; background:#f8fafc; border:1px solid #cbd5e1; padding:10px 12px; border-radius:6px; font-size:12px;">
+            <div>
+              <strong>Trình độ cao nhất giảng dạy (Đ.4 & Đ.8):</strong>
+              <select id="cfgHighestLevel" style="margin-left:4px;" onchange="updateHoursConfig()">
+                <option value="CD">Cao đẳng (450h chuẩn/năm)</option>
+                <option value="TC">Trung cấp (510h chuẩn/năm)</option>
+                <option value="SC">Sơ cấp / Khác (580h chuẩn/năm)</option>
+                <option value="GDTX">Văn hóa GDTX (595h chuẩn/năm)</option>
+              </select>
+            </div>
+            <div>
+              <strong>Giảm định mức (Đ.11 - tối đa 50%):</strong>
+              <label style="margin-left:4px;"><input type="checkbox" id="chkReduceHomeroom" onchange="updateHoursConfig()" /> CN/CVHT (15%/lớp, tối đa 2 lớp)</label>
+              <label style="margin-left:6px;"><input type="checkbox" id="chkReduceLab" onchange="updateHoursConfig()" /> Phụ trách xưởng/phòng</label>
+              <select id="selLabStaffMode" style="font-size:11.5px; padding:2px 4px;" onchange="updateHoursConfig()">
+                <option value="NO_STAFF">Không có NV chuyên trách (15%)</option>
+                <option value="HAS_STAFF">Có NV chuyên trách (10%)</option>
+              </select>
+            </div>
+            <div>
+              <strong>Chức vụ / Chế độ khác (Đ.11):</strong>
+              <select id="selRoleDiscount" style="font-size:11.5px; padding:3px 6px; margin-left:4px;" onchange="updateHoursConfig()">
+                <option value="NONE">Không giảm thêm chức vụ</option>
+                <option value="TRUONG_KHOA">Trưởng khoa (Giảm 30%)</option>
+                <option value="PHO_TRUONG_KHOA">Phó Trưởng khoa (Giảm 20%)</option>
+                <option value="TRUONG_BO_MON">Trưởng bộ môn / tương đương (Giảm 15%)</option>
+                <option value="THU_VIEC">Thử việc (Tối đa 50% định mức)</option>
+                <option value="CON_NHO">Con nhỏ dưới 12 tháng (Giảm 15%)</option>
+              </select>
+            </div>
+            <div>
+              <strong>Quỹ thời gian không dùng hết (Đ.7.6):</strong>
+              <input type="number" id="cfgUnusedWeeks" value="0" min="0" max="12" step="0.5" style="width:56px; margin-left:4px;" onchange="updateHoursConfig()" /> tuần cộng thêm
+              <span id="lblHoursRuleHint" style="display:block; color:#475569; margin-top:3px; font-size:11px;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="teachingHoursTable">
+            <thead>
+              <tr>
+                <th style="width:38px;">STT</th>
+                <th style="min-width:130px;">Nhà giáo</th>
+                <th style="width:105px;">Lớp</th>
+                <th style="width:65px;">Sĩ số</th>
+                <th style="width:52px;">HK</th>
+                <th style="min-width:165px;">Học phần / Hoạt động quy đổi</th>
+                <th style="width:72px;">Giờ LT<br>(45p=1h)</th>
+                <th style="width:72px;">Giờ TH/TH<br>(60p=1h)</th>
+                <th style="width:72px;">Hệ số<br>sĩ số</th>
+                <th style="width:88px;">Giờ dạy<br>quy đổi</th>
+                <th style="width:88px;">Giờ quy đổi<br>khảo thí/TT/KH</th>
+                <th style="width:92px;">Tổng giờ<br>chuẩn</th>
+                <th class="no-print" style="width:62px;">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="teachingHoursTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+            <!-- CHỮ KÝ CUỐI TRANG KHI IN ẤN (ĐỦ 4 CẤP: NGƯỜI NHẬP ĐIỂM - KHOA - PHÒNG ĐÀO TẠO - BAN GIÁM HIỆU) -->
       <div class="print-footer-sign" id="printFooterSign" style="margin-top:16px; page-break-inside:avoid;">
         <table style="width:100%; border:none !important;">
           <tr style="border:none !important;">
@@ -1543,6 +1651,8 @@ function refreshAllTablesForPermission() {
   renderScoreTable();
   renderConductTable();
   renderRbacTable();
+  populateHoursFilters();
+  renderTeachingHoursTable();
 }
 
 function configureApiUrl() {
@@ -4805,6 +4915,564 @@ function switchTab(panelId, btn) {
   document.getElementById(panelId).classList.add("active");
 }
 function closeModal(id) { document.getElementById(id).classList.remove("show"); }
+
+
+// ==================== TAB 7: TÍNH GIỜ GIẢNG CHUẨN (QUY ĐỊNH 296/QĐ-CĐHY) ====================
+const NORM_BY_LEVEL_296 = {
+  CD: 450,
+  TC: 510,
+  SC: 580,
+  GDTX: 595
+};
+
+const UNUSED_WEEK_RATE_296 = {
+  CD: 450 / 32,
+  TC: 510 / 36,
+  SC: 580 / 42,
+  GDTX: 17
+};
+
+function ensureTeachingHoursState() {
+  if (!appState.hoursConfig) {
+    appState.hoursConfig = {
+      highestLevel: "CD",
+      roleType: "GV_CD",
+      reduceHomeroom: false,
+      reduceLab: false,
+      labStaffMode: "NO_STAFF",
+      roleDiscount: "NONE",
+      unusedWeeks: 0
+    };
+  }
+  if (!Array.isArray(appState.teachingHourRows)) {
+    appState.teachingHourRows = [];
+  }
+}
+
+function getClassSizeCoef296(size, isTheory = true) {
+  const n = Number(size) || 0;
+  if (!isTheory) return 1.0;
+  if (n <= 35) return 1.0;
+  if (n <= 45) return 1.1;
+  if (n <= 55) return 1.2;
+  if (n <= 65) return 1.3;
+  if (n <= 75) return 1.4;
+  return 1.5;
+}
+
+function getQuotaSummary296(cls) {
+  ensureTeachingHoursState();
+  const cfg = appState.hoursConfig;
+  const highestLevel = cfg.highestLevel || "CD";
+  const baseHighestNorm = NORM_BY_LEVEL_296[highestLevel] || 450;
+  const roleType = cfg.roleType || "GV_CD";
+
+  let rawQuota = baseHighestNorm;
+  if (roleType === "GV_CD") rawQuota = 450;
+  else if (roleType === "GV_TC") rawQuota = 510;
+  else if (roleType === "GV_SC") rawQuota = 580;
+  else if (roleType === "GV_GDTX") rawQuota = 595;
+  else if (roleType === "HD_LD") rawQuota = 600;
+  else if (roleType === "HT") rawQuota = baseHighestNorm * 0.08;
+  else if (roleType === "PHT") rawQuota = baseHighestNorm * 0.10;
+  else if (roleType === "TP_GDT") rawQuota = baseHighestNorm * 0.14;
+  else if (roleType === "PTP_PGDT") rawQuota = baseHighestNorm * 0.18;
+  else if (roleType === "VC_PHONG") rawQuota = baseHighestNorm * 0.20;
+
+  let discountPct = 0;
+  let quotaCapFactor = 1.0;
+  const isManagerOrOffice = ["HT", "PHT", "TP_GDT", "PTP_PGDT", "VC_PHONG"].includes(roleType);
+  if (!isManagerOrOffice) {
+    if (cfg.reduceHomeroom) discountPct += 15;
+    if (cfg.reduceLab) discountPct += (cfg.labStaffMode === "HAS_STAFF" ? 10 : 15);
+    if (cfg.roleDiscount === "TRUONG_KHOA") discountPct += 30;
+    else if (cfg.roleDiscount === "PHO_TRUONG_KHOA") discountPct += 20;
+    else if (cfg.roleDiscount === "TRUONG_BO_MON") discountPct += 15;
+    else if (cfg.roleDiscount === "CON_NHO") discountPct += 15;
+    else if (cfg.roleDiscount === "THU_VIEC") quotaCapFactor = 0.50;
+    discountPct = Math.min(50, discountPct);
+  }
+
+  const unusedWeeks = Math.max(0, Number(cfg.unusedWeeks) || 0);
+  const unusedRate = UNUSED_WEEK_RATE_296[highestLevel] || (450 / 32);
+  const addedUnusedHours = unusedWeeks * unusedRate;
+
+  const adjustedQuota = Math.max(0, rawQuota * quotaCapFactor * (1 - discountPct / 100) + addedUnusedHours);
+  const minDirectTeaching = adjustedQuota * 0.70;
+
+  return {
+    highestLevel,
+    baseHighestNorm,
+    rawQuota: Math.round(rawQuota * 100) / 100,
+    discountPct,
+    addedUnusedHours: Math.round(addedUnusedHours * 100) / 100,
+    adjustedQuota: Math.round(adjustedQuota * 100) / 100,
+    minDirectTeaching: Math.round(minDirectTeaching * 100) / 100
+  };
+}
+
+function getTeachingRowHours(row) {
+  ensureTeachingHoursState();
+  const cfg = appState.hoursConfig;
+  const highestLevel = cfg.highestLevel || "CD";
+  const highestNorm = NORM_BY_LEVEL_296[highestLevel] || 450;
+
+  const lt = Number(row.ltHours) || 0;
+  const th = Number(row.thHours) || 0;
+  const examHours = Number(row.examHours) || 0;
+  const size = Number(row.studentCount) || 0;
+
+  // Quy đổi chéo trình độ (Đ.4.2): nếu dòng ghi rõ trình độ thấp hơn trình độ cao nhất thì quy đổi theo tỷ lệ định mức
+  const rowLevel = row.level || highestLevel;
+  const rowLevelNorm = NORM_BY_LEVEL_296[rowLevel] || highestNorm;
+  const crossLevelFactor = (rowLevel !== highestLevel && rowLevelNorm > 0) ? (highestNorm / rowLevelNorm) : 1.0;
+
+  const sizeCoef = (row.coef !== undefined && row.coef !== null && row.coef !== "" && !isNaN(row.coef) && Number(row.coef) > 0)
+    ? Number(row.coef)
+    : getClassSizeCoef296(size, lt > 0 && th === 0);
+
+  const directTeaching = (lt + th) * sizeCoef * crossLevelFactor;
+  const totalStandard = directTeaching + examHours;
+
+  return {
+    sizeCoef: Math.round(sizeCoef * 100) / 100,
+    directTeaching: Math.round(directTeaching * 100) / 100,
+    examHours: Math.round(examHours * 100) / 100,
+    totalStandard: Math.round(totalStandard * 100) / 100
+  };
+}
+
+function populateHoursFilters() {
+  ensureTeachingHoursState();
+  const cfg = appState.hoursConfig;
+  const lvlSel = document.getElementById("cfgHighestLevel");
+  const roleSel = document.getElementById("selHoursRoleType");
+  const hrChk = document.getElementById("chkReduceHomeroom");
+  const labChk = document.getElementById("chkReduceLab");
+  const labModeSel = document.getElementById("selLabStaffMode");
+  const roleDiscSel = document.getElementById("selRoleDiscount");
+  const unusedInp = document.getElementById("cfgUnusedWeeks");
+
+  if (lvlSel) lvlSel.value = cfg.highestLevel || "CD";
+  if (roleSel) roleSel.value = cfg.roleType || "GV_CD";
+  if (hrChk) hrChk.checked = Boolean(cfg.reduceHomeroom);
+  if (labChk) labChk.checked = Boolean(cfg.reduceLab);
+  if (labModeSel) labModeSel.value = cfg.labStaffMode || "NO_STAFF";
+  if (roleDiscSel) roleDiscSel.value = cfg.roleDiscount || "NONE";
+  if (unusedInp) unusedInp.value = cfg.unusedWeeks ?? 0;
+
+  const qInfo = getQuotaSummary296(getActiveClass());
+  const hintEl = document.getElementById("lblHoursRuleHint");
+  if (hintEl) {
+    hintEl.textContent = `Định mức thực hiện: ${qInfo.adjustedQuota.toFixed(1)}h (Trực tiếp tối thiểu 70%: ${qInfo.minDirectTeaching.toFixed(1)}h)`;
+  }
+
+  const cohSel = document.getElementById("selHoursCohort");
+  const tchSel = document.getElementById("selHoursTeacher");
+  if (!cohSel || !tchSel) return;
+
+  const prevCoh = cohSel.value || "ALL";
+  const prevTch = tchSel.value || "ALL";
+
+  const cohorts = [];
+  Object.values(appState.classes || {}).forEach(c => {
+    if (c.cohort && !cohorts.includes(c.cohort)) cohorts.push(c.cohort);
+  });
+  cohSel.innerHTML = `<option value="ALL">Tất cả các khóa</option>` + cohorts.map(k => `<option value="${k}">Khóa ${k}</option>`).join("");
+  cohSel.value = cohorts.includes(prevCoh) ? prevCoh : "ALL";
+
+  const teacherNames = [];
+  (appState.teachers || []).forEach(t => {
+    if (t.name && !teacherNames.includes(t.name)) teacherNames.push(t.name);
+  });
+  (appState.teachingHourRows || []).forEach(r => {
+    if (r.teacherName && !teacherNames.includes(r.teacherName)) teacherNames.push(r.teacherName);
+  });
+  if (currentTeacher) {
+    const cleanCur = formatSignerNameForBoard(currentTeacher);
+    if (cleanCur && !teacherNames.includes(cleanCur)) teacherNames.push(cleanCur);
+  }
+  tchSel.innerHTML = `<option value="ALL">Tất cả nhà giáo</option>` + teacherNames.map(n => `<option value="${n}">${n}</option>`).join("");
+  tchSel.value = teacherNames.includes(prevTch) ? prevTch : "ALL";
+}
+
+function updateHoursConfig() {
+  ensureTeachingHoursState();
+  appState.hoursConfig.highestLevel = document.getElementById("cfgHighestLevel").value || "CD";
+  appState.hoursConfig.roleType = document.getElementById("selHoursRoleType").value || "GV_CD";
+  appState.hoursConfig.reduceHomeroom = Boolean(document.getElementById("chkReduceHomeroom").checked);
+  appState.hoursConfig.reduceLab = Boolean(document.getElementById("chkReduceLab").checked);
+  appState.hoursConfig.labStaffMode = document.getElementById("selLabStaffMode").value || "NO_STAFF";
+  appState.hoursConfig.roleDiscount = document.getElementById("selRoleDiscount").value || "NONE";
+  appState.hoursConfig.unusedWeeks = Math.max(0, parseFloat(document.getElementById("cfgUnusedWeeks").value) || 0);
+  saveState("Cập nhật cấu hình giờ chuẩn theo Quy định 296/QĐ-CĐHY");
+  populateHoursFilters();
+  renderTeachingHoursTable();
+}
+
+function syncHoursFromAssignments() {
+  ensureTeachingHoursState();
+  const teachers = appState.teachers || [];
+  let added = 0;
+
+  teachers.forEach(t => {
+    (t.teaching || []).forEach(assign => {
+      const cls = appState.classes && appState.classes[assign.classId];
+      if (!cls) return;
+      const sub = (cls.subjects || []).find(s => s.code === assign.subjectCode);
+      const exists = (appState.teachingHourRows || []).some(
+        r => r.teacherName === t.name && r.classCode === cls.code && r.subjectLabel.startsWith(assign.subjectCode)
+      );
+      if (exists) return;
+
+      const lt = sub ? (Number(sub.lt) || 0) : 0;
+      const th = sub ? (Number(sub.th) || 0) : 0;
+      const sem = sub ? (Number(sub.semester) || 1) : 1;
+      const subLabel = sub ? `${sub.code} - ${sub.name}` : assign.subjectCode;
+      const sz = (cls.students || []).length;
+      appState.teachingHourRows.push({
+        id: "HR_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        teacherName: t.name,
+        classCode: cls.code,
+        cohort: cls.cohort || "",
+        level: cls.system === "Trung cấp" ? "TC" : "CD",
+        studentCount: sz,
+        semester: sem,
+        subjectLabel: subLabel,
+        ltHours: lt,
+        thHours: th,
+        coef: getClassSizeCoef296(sz, lt > 0 && th === 0),
+        examHours: 0
+      });
+      added++;
+    });
+  });
+
+  if (added === 0 && (appState.teachingHourRows || []).length === 0) {
+    const cls = getActiveClass();
+    const defaultTeacher = formatSignerNameForBoard(currentTeacher) || "Vũ Văn Dương";
+    if (cls && cls.subjects.length > 0) {
+      const firstSub = cls.subjects[0];
+      const sz = (cls.students || []).length;
+      const lt = Number(firstSub.lt) || 15;
+      const th = Number(firstSub.th) || 30;
+      appState.teachingHourRows.push({
+        id: "HR_" + Date.now(),
+        teacherName: defaultTeacher,
+        classCode: cls.code,
+        cohort: cls.cohort || "",
+        level: cls.system === "Trung cấp" ? "TC" : "CD",
+        studentCount: sz,
+        semester: firstSub.semester || 1,
+        subjectLabel: `${firstSub.code} - ${firstSub.name}`,
+        ltHours: lt,
+        thHours: th,
+        coef: getClassSizeCoef296(sz, lt > 0 && th === 0),
+        examHours: 0
+      });
+      added = 1;
+    }
+  }
+
+  saveState(`Nạp ${added} dòng giờ giảng từ phân công giảng dạy (QĐ 296/QĐ-CĐHY)`);
+  populateHoursFilters();
+  renderTeachingHoursTable();
+  alert(added > 0 ? `✅ Đã nạp ${added} dòng giờ giảng từ phân công giảng dạy!` : "ℹ️ Dữ liệu giờ giảng đã đồng bộ đầy đủ theo phân công hiện tại.");
+}
+
+function addTeachingHourRow() {
+  ensureTeachingHoursState();
+  const cls = getActiveClass();
+  const defaultTeacher = (appState.teachers && appState.teachers[0] && appState.teachers[0].name)
+    || formatSignerNameForBoard(currentTeacher)
+    || "Vũ Văn Dương";
+  const sz = cls ? (cls.students || []).length : 0;
+  appState.teachingHourRows.push({
+    id: "HR_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+    teacherName: defaultTeacher,
+    classCode: cls ? cls.code : "",
+    cohort: cls ? (cls.cohort || "") : "",
+    level: cls && cls.system === "Trung cấp" ? "TC" : "CD",
+    studentCount: sz,
+    semester: 1,
+    subjectLabel: "",
+    ltHours: 0,
+    thHours: 0,
+    coef: getClassSizeCoef296(sz, true),
+    examHours: 0
+  });
+  saveState("Thêm dòng tính giờ giảng mới");
+  populateHoursFilters();
+  renderTeachingHoursTable();
+}
+
+function addConversionActivityRow() {
+  ensureTeachingHoursState();
+  const cls = getActiveClass();
+  const defaultTeacher = (appState.teachers && appState.teachers[0] && appState.teachers[0].name)
+    || formatSignerNameForBoard(currentTeacher)
+    || "Vũ Văn Dương";
+  appState.teachingHourRows.push({
+    id: "HR_QD_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+    teacherName: defaultTeacher,
+    classCode: cls ? cls.code : "",
+    cohort: cls ? (cls.cohort || "") : "",
+    level: appState.hoursConfig.highestLevel || "CD",
+    studentCount: 0,
+    semester: 1,
+    subjectLabel: "Quy đổi hoạt động (Coi/chấm thi / Thực tập / Giáo trình)",
+    ltHours: 0,
+    thHours: 0,
+    coef: 1.0,
+    examHours: 10
+  });
+  saveState("Thêm dòng giờ quy đổi hoạt động chuyên môn (Điều 12 & Phụ lục QĐ 296)");
+  populateHoursFilters();
+  renderTeachingHoursTable();
+}
+
+function updateTeachingHourField(rowId, field, rawVal) {
+  ensureTeachingHoursState();
+  const row = (appState.teachingHourRows || []).find(r => r.id === rowId);
+  if (!row) return;
+  if (["studentCount", "semester"].includes(field)) {
+    row[field] = Math.max(0, parseInt(rawVal, 10) || 0);
+    if (field === "studentCount") {
+      row.coef = getClassSizeCoef296(row.studentCount, (Number(row.ltHours) || 0) > 0 && (Number(row.thHours) || 0) === 0);
+    }
+  } else if (["ltHours", "thHours", "coef", "examHours"].includes(field)) {
+    row[field] = Math.max(0, parseFloat(String(rawVal).replace(",", ".")) || 0);
+  } else {
+    row[field] = String(rawVal).trim();
+  }
+  if (field === "classCode") {
+    const matchedCls = Object.values(appState.classes || {}).find(c => c.code.toLowerCase() === row.classCode.toLowerCase());
+    if (matchedCls) {
+      row.cohort = matchedCls.cohort || row.cohort;
+      row.level = matchedCls.system === "Trung cấp" ? "TC" : "CD";
+      if (!row.studentCount) row.studentCount = (matchedCls.students || []).length;
+    }
+  }
+  saveState("Cập nhật dữ liệu tính giờ giảng");
+  renderTeachingHoursTable();
+}
+
+function deleteTeachingHourRow(rowId) {
+  ensureTeachingHoursState();
+  appState.teachingHourRows = (appState.teachingHourRows || []).filter(r => r.id !== rowId);
+  saveState("Xóa dòng tính giờ giảng");
+  populateHoursFilters();
+  renderTeachingHoursTable();
+}
+
+function getFilteredTeachingRows() {
+  ensureTeachingHoursState();
+  const cohVal = document.getElementById("selHoursCohort") ? document.getElementById("selHoursCohort").value : "ALL";
+  const semVal = document.getElementById("selHoursSemester") ? document.getElementById("selHoursSemester").value : "ALL";
+  const tchVal = document.getElementById("selHoursTeacher") ? document.getElementById("selHoursTeacher").value : "ALL";
+
+  return (appState.teachingHourRows || []).filter(r => {
+    const cls = appState.classes && appState.classes[r.classCode];
+    const rowCohort = r.cohort || (cls ? cls.cohort : "");
+    if (cohVal !== "ALL" && rowCohort !== cohVal) return false;
+    if (semVal !== "ALL" && String(r.semester) !== String(semVal)) return false;
+    if (tchVal !== "ALL" && r.teacherName !== tchVal) return false;
+    return true;
+  });
+}
+
+function renderTeachingHoursTable() {
+  ensureTeachingHoursState();
+  const tbody = document.getElementById("teachingHoursTbody");
+  const statsDiv = document.getElementById("teachingHoursStats");
+  if (!tbody || !statsDiv) return;
+
+  const rows = getFilteredTeachingRows();
+  const qInfo = getQuotaSummary296(getActiveClass());
+
+  let sumDirect = 0;
+  let sumConverted = 0;
+  let sumTotal = 0;
+
+  rows.forEach(r => {
+    const calc = getTeachingRowHours(r);
+    sumDirect += calc.directTeaching;
+    sumConverted += calc.examHours;
+    sumTotal += calc.totalStandard;
+  });
+
+  const deltaHours = sumTotal - qInfo.adjustedQuota;
+  const deltaLabel = deltaHours >= 0 ? `Dạy thêm: +${deltaHours.toFixed(1)}h` : `Còn thiếu: ${deltaHours.toFixed(1)}h`;
+  const deltaColor = deltaHours >= 0 ? "#15803d" : "#b45309";
+
+  statsDiv.innerHTML = `
+    <div class="stat-card"><h4>Giờ trực tiếp giảng dạy</h4><div class="val">${sumDirect.toFixed(1)} giờ</div></div>
+    <div class="stat-card" style="border-left-color:#0369a1;"><h4>Giờ quy đổi (Thi/TT/KH)</h4><div class="val">${sumConverted.toFixed(1)} giờ</div></div>
+    <div class="stat-card" style="border-left-color:#15803d;"><h4>Tổng Giờ chuẩn thực hiện</h4><div class="val">${sumTotal.toFixed(1)} giờ</div></div>
+    <div class="stat-card" style="border-left-color:#d97706;"><h4>Định mức chuẩn (${qInfo.adjustedQuota.toFixed(1)}h)</h4><div class="val" style="color:${deltaColor};font-size:17px;">${deltaLabel}</div></div>
+  `;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13">Chưa có dòng tính giờ giảng nào. Thầy có thể nhấn <strong>"🔄 Nạp từ Phân công"</strong> hoặc <strong>"+ Thêm dòng giờ giảng"</strong>.</td></tr>`;
+    return;
+  }
+
+  let html = rows.map((r, idx) => {
+    const calc = getTeachingRowHours(r);
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td class="text-left"><input type="text" value="${r.teacherName || ''}" style="width:100%;" onchange="updateTeachingHourField('${r.id}','teacherName',this.value)" /></td>
+      <td><input type="text" value="${r.classCode || ''}" style="width:95px;font-weight:600;" onchange="updateTeachingHourField('${r.id}','classCode',this.value)" /></td>
+      <td><input type="number" min="0" max="500" class="score-input" value="${r.studentCount ?? 0}" onchange="updateTeachingHourField('${r.id}','studentCount',this.value)" /></td>
+      <td><input type="number" min="1" max="12" class="score-input" style="width:42px;" value="${r.semester ?? 1}" onchange="updateTeachingHourField('${r.id}','semester',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${r.subjectLabel || ''}" placeholder="Mã & tên học phần / nhiệm vụ..." style="width:100%;" onchange="updateTeachingHourField('${r.id}','subjectLabel',this.value)" /></td>
+      <td><input type="number" step="0.5" min="0" class="score-input" value="${r.ltHours ?? 0}" onchange="updateTeachingHourField('${r.id}','ltHours',this.value)" /></td>
+      <td><input type="number" step="0.5" min="0" class="score-input" value="${r.thHours ?? 0}" onchange="updateTeachingHourField('${r.id}','thHours',this.value)" /></td>
+      <td><input type="number" step="0.05" min="0.5" max="2.0" class="score-input" value="${r.coef ?? 1.0}" onchange="updateTeachingHourField('${r.id}','coef',this.value)" /></td>
+      <td><strong>${calc.directTeaching.toFixed(1)}</strong></td>
+      <td><input type="number" step="0.1" min="0" class="score-input" value="${r.examHours ?? 0}" onchange="updateTeachingHourField('${r.id}','examHours',this.value)" /></td>
+      <td style="background:#f0fdf4;color:#15803d;"><strong>${calc.totalStandard.toFixed(1)}</strong></td>
+      <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteTeachingHourRow('${r.id}')">Xóa</button></td>
+    </tr>`;
+  }).join("");
+
+  html += `<tr style="background:#f1f5f9;font-weight:bold;">
+    <td colspan="9" style="text-align:right;padding-right:10px;">TỔNG CỘNG TOÀN BẢNG:</td>
+    <td>${sumDirect.toFixed(1)}</td>
+    <td>${sumConverted.toFixed(1)}</td>
+    <td style="color:#15803d;">${sumTotal.toFixed(1)}</td>
+    <td class="no-print"></td>
+  </tr>`;
+
+  tbody.innerHTML = html;
+}
+
+function buildOfficialTeachingHoursHtml() {
+  const rows = getFilteredTeachingRows();
+  let sumDirect = 0, sumConverted = 0, sumTotal = 0;
+  let body = "";
+  rows.forEach((r, idx) => {
+    const calc = getTeachingRowHours(r);
+    sumDirect += calc.directTeaching;
+    sumConverted += calc.examHours;
+    sumTotal += calc.totalStandard;
+    body += `<tr>
+      <td>${idx + 1}</td>
+      <td class="text-left">${r.teacherName || ""}</td>
+      <td>${r.classCode || ""}</td>
+      <td>${r.studentCount ?? 0}</td>
+      <td>${r.semester ?? 1}</td>
+      <td class="text-left">${r.subjectLabel || ""}</td>
+      <td>${Number(r.ltHours) || 0}</td>
+      <td>${Number(r.thHours) || 0}</td>
+      <td>${calc.sizeCoef.toFixed(2)}</td>
+      <td><strong>${calc.directTeaching.toFixed(1)}</strong></td>
+      <td>${calc.examHours.toFixed(1)}</td>
+      <td><strong>${calc.totalStandard.toFixed(1)}</strong></td>
+    </tr>`;
+  });
+  if (!body) body = `<tr><td colspan="12">Không có dữ liệu tính giờ giảng.</td></tr>`;
+  body += `<tr style="background:#f2f2f2;font-weight:bold;">
+    <td colspan="9" style="text-align:right;padding-right:8px;">TỔNG CỘNG:</td>
+    <td>${sumDirect.toFixed(1)}</td>
+    <td>${sumConverted.toFixed(1)}</td>
+    <td>${sumTotal.toFixed(1)}</td>
+  </tr>`;
+  return `<table class="data-table">
+    <thead>
+      <tr>
+        <th>STT</th>
+        <th>Nhà giáo</th>
+        <th>Lớp</th>
+        <th>Sĩ số</th>
+        <th>HK</th>
+        <th>Học phần / Hoạt động quy đổi</th>
+        <th>Giờ LT</th>
+        <th>Giờ TH/TH</th>
+        <th>Hệ số</th>
+        <th>Giờ dạy QĐ</th>
+        <th>Giờ QĐ khác</th>
+        <th>Tổng giờ chuẩn</th>
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+function printTeachingHoursOfficial() {
+  const cls = getActiveClass();
+  const qInfo = getQuotaSummary296(cls);
+  const cohTxt = document.getElementById("selHoursCohort") ? document.getElementById("selHoursCohort").selectedOptions[0].textContent : "Tất cả các khóa";
+  const semTxt = document.getElementById("selHoursSemester") ? document.getElementById("selHoursSemester").selectedOptions[0].textContent : "Cả năm học";
+  const tblHtml = buildOfficialTeachingHoursHtml();
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng tính giờ giảng chuẩn - Trường Cao đẳng Hưng Yên</title>
+  <style>
+    @page { size: A4 landscape; margin: 15mm 15mm 15mm 25mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 11.5pt; }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5pt; }
+    .data-table th, .data-table td { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:12pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:36%; border-bottom:1px solid #000; margin:3px auto 5px;"></div>
+          <div style="font-size:11.5pt;">Số: ....../BĐGG-CĐHY</div>
+        </td>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:13pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:40%; border-bottom:1px solid #000; margin:3px auto 5px;"></div>
+          <div style="font-size:11.5pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="text-align:center; margin:10px 0 8px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO</div>
+      <div style="font-size:11.5pt; margin-top:4px;"><em>(Áp dụng theo Quy định ban hành kèm theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026)</em></div>
+      <div style="font-size:11.5pt; margin-top:2px;"><strong>Phạm vi:</strong> ${cohTxt} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${semTxt} &nbsp;|&nbsp; <strong>Định mức thực hiện:</strong> ${qInfo.adjustedQuota.toFixed(1)} giờ chuẩn (Trực tiếp tối thiểu 70%: ${qInfo.minDirectTeaching.toFixed(1)}h)</div>
+    </div>
+    ${tblHtml}
+    <table class="sign-table" style="margin-top:16px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:11.5pt;"><strong>NGƯỜI LẬP BẢNG</strong><br><em style="font-size:10.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br><strong>${formatSignerNameForBoard(currentTeacher)}</strong></td>
+        <td style="width:25%; text-align:center; font-size:11.5pt;"><strong>TRƯỞNG KHOA</strong><br><em style="font-size:10.5pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11.5pt;"><strong>PHÒNG ĐÀO TẠO</strong><br><em style="font-size:10.5pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11.5pt;"><strong>BAN GIÁM HIỆU</strong><br><em style="font-size:10.5pt;">(Ký duyệt và đóng dấu)</em></td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function exportTeachingHoursWord() {
+  const qInfo = getQuotaSummary296(getActiveClass());
+  const cohTxt = document.getElementById("selHoursCohort") ? document.getElementById("selHoursCohort").selectedOptions[0].textContent : "Tất cả các khóa";
+  const semTxt = document.getElementById("selHoursSemester") ? document.getElementById("selHoursSemester").selectedOptions[0].textContent : "Cả năm học";
+  const tblHtml = buildOfficialTeachingHoursHtml();
+  downloadOfficialWord("BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO", `<strong>Phạm vi:</strong> ${cohTxt} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${semTxt} &nbsp;|&nbsp; <strong>Định mức thực hiện (QĐ 296/QĐ-CĐHY):</strong> ${qInfo.adjustedQuota.toFixed(1)} giờ chuẩn`, tblHtml, "BangTinhGioGiang_CDHY.doc", "", true);
+}
+
+function exportTeachingHoursExcel() {
+  const qInfo = getQuotaSummary296(getActiveClass());
+  const cohTxt = document.getElementById("selHoursCohort") ? document.getElementById("selHoursCohort").selectedOptions[0].textContent : "Tất cả các khóa";
+  const semTxt = document.getElementById("selHoursSemester") ? document.getElementById("selHoursSemester").selectedOptions[0].textContent : "Cả năm học";
+  const tblHtml = buildOfficialTeachingHoursHtml();
+  downloadOfficialExcel("BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO", `Phạm vi: <strong>${cohTxt}</strong> | Học kỳ: <strong>${semTxt}</strong> | Định mức: <strong>${qInfo.adjustedQuota.toFixed(1)}h</strong>`, tblHtml, "BangTinhGioGiang_CDHY.xls", 12, true);
+}
 
 // Khởi chạy hệ thống
 loadState();
