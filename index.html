@@ -3613,8 +3613,6 @@ function printExamEligibilityOfficial() {
     const isNotEligible = isStudentNotEligibleExam(g);
     const tbcVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
     const tbcStr = tbcVal !== null ? tbcVal.toFixed(1) : "-";
-    const stNote = (st.note || "").trim();
-
     const txVals = (g.tx || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
     const dkVals = (g.dk || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
     const hasTx = txVals.length > 0;
@@ -3623,7 +3621,7 @@ function printExamEligibilityOfficial() {
     const avgDk = hasDk ? (dkVals.reduce((a, b) => a + b, 0) / dkVals.length) : null;
 
     let dkStr = "Đủ ĐK thi";
-    let lyDoStr = stNote;
+    let lyDoStr = "";
 
     if (!hasTx || !hasDk || isNotEligible || (tbcVal !== null && tbcVal < 5.0)) {
       khongDuDkCount++;
@@ -3646,14 +3644,14 @@ function printExamEligibilityOfficial() {
         else if (txLow) reasons.push("Điểm TX dưới TB");
         else reasons.push("Điểm TX, ĐK dưới TB");
       } else if (isNotEligible) {
-        reasons.push(stNote || "Nghỉ quá giờ / Vi phạm quy chế");
+        reasons.push("Nghỉ quá giờ / Vi phạm quy chế");
       }
 
       lyDoStr = reasons.join("; ");
     } else {
       duDkCount++;
       dkStr = "Đủ ĐK thi";
-      lyDoStr = stNote;
+      lyDoStr = "";
     }
 
     bodyRows += `<tr>
