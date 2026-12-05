@@ -278,7 +278,7 @@
     <input type="file" id="logoUpload" accept="image/*" style="display:none" onchange="handleLogoUpload(event)" />
     <div class="brand-text">
       <h1>Trường Cao đẳng Hưng Yên</h1>
-      <p>Hệ thống Quản lý Đào tạo & Điểm Tích lũy Tín chỉ (Phòng Đào tạo)</p>
+      <p>Hệ thống Quản lý Đào tạo & Điểm Tích lũy Tín chỉ (Theo Thông tư 79/2026/TT-BGDĐT - Phòng Đào tạo)</p>
     </div>
   </div>
   <div class="header-actions">
@@ -1860,6 +1860,32 @@ function isStudentNotEligibleExam(gradeObj) {
   return false;
 }
 
+// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT
+function convertScoreToLetterAndGpa4(rawFinal10) {
+  // Khóa chặt mốc cận: xét đạt trên giá trị thực trước khi làm tròn; < 5.0 (kể cả 4.99) là F (0 điểm Hệ 4)
+  if (rawFinal10 === null || rawFinal10 === undefined || isNaN(rawFinal10)) {
+    return { letter: "", gpa4: null, passed: false };
+  }
+  const val = Number(rawFinal10);
+  if (val < 5.0) {
+    return { letter: "F", gpa4: 0, passed: false };
+  }
+  if (val >= 8.5) return { letter: "A", gpa4: 4, passed: true };
+  if (val >= 7.0) return { letter: "B", gpa4: 3, passed: true };
+  if (val >= 5.5) return { letter: "C", gpa4: 2, passed: true };
+  return { letter: "D", gpa4: 1, passed: true };
+}
+
+function classifyRankByGpa4_TT79(gpa4) {
+  // Điều 26 Thông tư số 79/2026/TT-BGDĐT (Hệ 4):
+  // Xuất sắc: 3.50 - 4.00 | Giỏi: 3.00 - 3.49 | Khá: 2.50 - 2.99 | Trung bình: 2.00 - 2.49 | Yếu: < 2.00
+  if (gpa4 >= 3.50) return "Xuất sắc";
+  if (gpa4 >= 3.00) return "Giỏi";
+  if (gpa4 >= 2.50) return "Khá";
+  if (gpa4 >= 2.00) return "Trung bình";
+  return "Yếu";
+}
+
 function calcSubjectResult(gradeObj) {
   if (!gradeObj) return null;
   let sumWeighted = 0, sumWeight = 0;
@@ -1910,7 +1936,7 @@ function calcSubjectResult(gradeObj) {
     };
   }
 
-  // Tính ĐTBC L1 trên giá trị thực
+  // Tính ĐHP L1 trên giá trị thực (Điểm QT 40% + Thi L1 60%)
   let rawDhp1 = null;
   if (ex1.type === "absent") {
     rawDhp1 = 0;
@@ -1925,10 +1951,10 @@ function calcSubjectResult(gradeObj) {
   let dhp2 = null;
   let isRetake = false;
 
-  // Kịch bản 3: ĐTBC L1 < 4,0 (kể cả 3,99) hoặc Thi L1 bị 0 / bỏ thi (VT, BT) => mặc định ghi "Thi lại"
+  // Theo Thông tư 79/2026/TT-BGDĐT: ngưỡng đạt môn học/mô-đun là < 5,0 (kể cả 4,99) hoặc Thi L1 bị 0 / bỏ thi (VT, BT) => "Thi lại"
   const needRetakeExam = (ex1.type === "absent") ||
                          (ex1.type === "score" && ex1.num === 0) ||
-                         (rawDhp1 !== null && rawDhp1 < 4.0);
+                         (rawDhp1 !== null && rawDhp1 < 5.0);
 
   if (ex2.type === "empty") {
     if (needRetakeExam) {
@@ -1939,7 +1965,7 @@ function calcSubjectResult(gradeObj) {
     thiLaiText = "Thi lại";
 
     if (ex2.type === "absent" || (ex2.type === "score" && ex2.num === 0)) {
-      // Kịch bản 6: Thi lại (L2) bị 0 điểm hoặc bỏ thi (VT, BT) => hủy toàn bộ KQ học lần 1 và ghi "Học lại"
+      // Thi lại (L2) bị 0 điểm hoặc bỏ thi (VT, BT) => hủy toàn bộ KQ học lần 1 và ghi "Học lại"
       rawFinal10 = 0;
       dhp2 = 0;
       hocLaiText = "Học lại";
@@ -1948,11 +1974,11 @@ function calcSubjectResult(gradeObj) {
       dhp2 = Math.round(rawDhp2 * 10) / 10;
       rawFinal10 = rawDhp2;
 
-      if (rawDhp2 < 4.0) {
-        // Kịch bản 5: Thi lại (L2) nhưng ĐTBC vẫn < 4,0 => ghi "Thi lại" và "Học lại"
+      if (rawDhp2 < 5.0) {
+        // Thi lại (L2) nhưng kết quả vẫn < 5,0 (kể cả 4,99) => ghi "Thi lại" và "Học lại"
         hocLaiText = "Học lại";
       } else {
-        // Kịch bản 4: Thi lại (L2) đạt từ 4,0 trở lên => cột Thi lại ghi "Thi lại", cột Học lại để trống
+        // Thi lại (L2) đạt từ 5,0 trở lên => cột Thi lại ghi "Thi lại", cột Học lại để trống
         hocLaiText = "";
       }
     }
@@ -1967,27 +1993,19 @@ function calcSubjectResult(gradeObj) {
     };
   }
 
-  // Khóa chặt mốc cận: xét đạt trên giá trị thực rawFinal10 trước khi làm tròn. Mọi điểm < 4.0 (kể cả 3.99) là F (0 điểm Hệ 4)
-  let letter = "F", gpa4 = 0;
-  let passed = false;
-  if (rawFinal10 >= 4.0) {
-    passed = true;
-    if (rawFinal10 >= 8.5) { letter = "A"; gpa4 = 4; }
-    else if (rawFinal10 >= 7.0) { letter = "B"; gpa4 = 3; }
-    else if (rawFinal10 >= 5.5) { letter = "C"; gpa4 = 2; }
-    else { letter = "D"; gpa4 = 1; }
-  }
-
+  const conv = convertScoreToLetterAndGpa4(rawFinal10);
   let final10 = Math.round(rawFinal10 * 10) / 10;
-  if (!passed && final10 >= 4.0) {
-    final10 = 3.9;
+  // Khóa chặt mốc cận: nếu trượt (< 5.0 thực tế) mà làm tròn lên 5.0 thì giữ hiển thị 4.9
+  if (!conv.passed && final10 >= 5.0) {
+    final10 = 4.9;
   }
 
   return {
-    dtbkt, dhp1, dhp2, rawFinal10, final10, letter, gpa4, passed, isRetake,
+    dtbkt, dhp1, dhp2, rawFinal10, final10,
+    letter: conv.letter, gpa4: conv.gpa4, passed: conv.passed, isRetake,
     isNotEligibleExam: false,
     thiLaiText, hocLaiText,
-    statusText: passed ? (isRetake ? "Đạt (Thi lại)" : "Đạt") : (hocLaiText ? "Học lại" : "Chờ thi lại"),
+    statusText: conv.passed ? (isRetake ? "Đạt (Thi lại)" : "Đạt") : (hocLaiText ? "Học lại" : "Chờ thi lại"),
     isGradable: true
   };
 }
@@ -2119,7 +2137,7 @@ function renderScoreTable() {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   const canEditScore = perm.allowed;
   const lockBanner = !canEditScore ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">${perm.reason}</span>` : '';
-  metaBar.innerHTML = `<strong>Mã HP:</strong> ${sub.code} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA'} | <em>Ghi chú: Ô thi có thể nhập số hoặc <strong>VT</strong>, <strong>BT</strong> (vắng/bỏ thi)</em>${lockBanner}`;
+  metaBar.innerHTML = `<strong>Mã HP:</strong> ${sub.code} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em>Ghi chú: Ô thi có thể nhập số hoặc <strong>VT</strong>, <strong>BT</strong> (vắng/bỏ thi)</em>${lockBanner}`;
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
@@ -2566,11 +2584,7 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
 
   let rank = "Chưa xếp loại";
   if (tcForGpa > 0) {
-    if (gpa4 >= 3.60) rank = "Xuất sắc";
-    else if (gpa4 >= 3.20) rank = "Giỏi";
-    else if (gpa4 >= 2.50) rank = "Khá";
-    else if (gpa4 >= 2.00) rank = "Trung bình";
-    else rank = "Yếu / Cảnh báo";
+    rank = classifyRankByGpa4_TT79(gpa4);
   }
 
   const cSummary = computeStudentConduct(cls, stId);
