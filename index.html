@@ -3614,25 +3614,29 @@ function printExamEligibilityOfficial() {
     const isNotEligible = isStudentNotEligibleExam(g);
     const tbcVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
     const tbcStr = tbcVal !== null ? tbcVal.toFixed(1) : "-";
+    const stNote = (st.note || "").trim();
 
-    let dkStr = "Chưa có điểm QT";
-    let lyDoStr = "Chưa nhập đủ cột điểm TX/ĐK";
+    let dkStr = "Chưa xét";
+    let lyDoStr = "Chưa đủ cột điểm TX/ĐK";
     if (tbcVal !== null) {
       if (isNotEligible) {
         khongDuDkCount++;
-        dkStr = "KHÔNG ĐỦ ĐK THI";
-        lyDoStr = tbcVal < 5.0 ? `Điểm TBC (TX & ĐK) = ${tbcStr} (< 5,0)` : "Không đủ điều kiện dự thi";
+        dkStr = "Không đủ ĐK thi";
+        lyDoStr = tbcVal < 5.0 ? "Điểm TBC < 5,0" : (stNote || "Nghỉ quá giờ / Vi phạm quy chế");
       } else {
         duDkCount++;
-        dkStr = "ĐỦ ĐK THI";
-        lyDoStr = `Điểm TBC (TX & ĐK) = ${tbcStr} (>= 5,0)`;
+        dkStr = "Đủ ĐK thi";
+        lyDoStr = stNote;
       }
     } else {
-      chuaXetCount++;
       if (isNotEligible) {
         khongDuDkCount++;
-        dkStr = "KHÔNG ĐỦ ĐK THI";
-        lyDoStr = "Đánh dấu không đủ điều kiện dự thi";
+        dkStr = "Không đủ ĐK thi";
+        lyDoStr = stNote || "Nghỉ quá giờ / Vi phạm quy chế";
+      } else {
+        chuaXetCount++;
+        dkStr = "Chưa xét";
+        lyDoStr = "Chưa đủ cột điểm TX/ĐK";
       }
     }
 
@@ -3653,19 +3657,19 @@ function printExamEligibilityOfficial() {
 
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
-  <title>Bảng điều kiện dự thi học phần ${sub.code} - ${cls.code}</title>
+  <title>Bảng xét điều kiện dự thi học phần ${sub.code} - ${cls.code}</title>
   <style>
-    @page { size: A4 portrait; margin: 15mm 15mm 15mm 20mm; }
+    @page { size: A4 portrait; margin: 18mm 15mm 18mm 22mm; }
     * { box-sizing: border-box; }
     body {
       font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
-      margin: 0; padding: 0; width: 100%; font-size: 11pt;
+      margin: 0; padding: 0; width: 100%; font-size: 11.5pt; line-height: 1.3;
     }
     .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
     .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
-    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5pt; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10.5pt; }
     .data-table th, .data-table td {
-      border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle;
+      border: 1px solid #000; padding: 5px 6px; text-align: center; vertical-align: middle;
     }
     .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .data-table td.text-left { text-align: left; }
@@ -3674,31 +3678,32 @@ function printExamEligibilityOfficial() {
   </style></head><body>
     <table class="hdr-table">
       <tr>
-        <td style="width:44%; text-align:center;">
-          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
-          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
-          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
-          <div style="font-size:10.5pt; font-style:italic;">Số: ....../ĐKT-CĐHY</div>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:12pt; font-weight:normal; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:36%; border-bottom:1px solid #000; margin:3px auto 5px;"></div>
+          <div style="font-size:12pt; font-style:normal;">Số: ....../ĐKT-CĐHY</div>
         </td>
-        <td style="width:56%; text-align:center;">
-          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
-          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
-          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:13pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:40%; border-bottom:1px solid #000; margin:3px auto 5px;"></div>
+          <div style="font-size:12pt; font-style:italic;">${getFormattedTodayVN()}</div>
         </td>
       </tr>
     </table>
 
-    <div style="text-align:center; margin:10px 0 8px;">
+    <div style="text-align:center; margin:12px 0 8px;">
       <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG XÉT ĐIỀU KIỆN DỰ THI KẾT THÚC HỌC PHẦN / MÔ-ĐUN</div>
-      <div style="font-size:11pt; margin-top:4px;">
+      <div style="font-size:12pt; margin-top:4px;">
         <strong>Học phần / Mô-đun:</strong> ${sub.code} - ${sub.name} &nbsp;|&nbsp;
         <strong>Số TC:</strong> ${sub.tc} &nbsp;|&nbsp;
         <strong>Học kỳ:</strong> ${sem}
       </div>
-      <div style="font-size:11pt; margin-top:2px;">
+      <div style="font-size:12pt; margin-top:2px;">
         <strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp;
         <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp;
+        <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp;
         <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})
       </div>
     </div>
@@ -3706,12 +3711,12 @@ function printExamEligibilityOfficial() {
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width:38px;">STT</th>
-          <th style="width:96px;">Mã SV</th>
-          <th>Họ và tên</th>
-          <th style="width:82px;">Ngày sinh</th>
-          <th style="width:74px;">Điểm TBC<br>(TX & ĐK)</th>
-          <th style="width:118px;">Điều kiện dự thi</th>
+          <th style="width:34px;">STT</th>
+          <th style="width:90px;">Mã SV</th>
+          <th style="width:155px;">Họ và tên</th>
+          <th style="width:76px;">Ngày sinh</th>
+          <th style="width:72px;">Điểm TBC<br>(TX & ĐK)</th>
+          <th style="width:105px;">Điều kiện dự thi</th>
           <th>Căn cứ / Ghi chú</th>
         </tr>
       </thead>
@@ -3729,7 +3734,7 @@ function printExamEligibilityOfficial() {
       </tbody>
     </table>
 
-    <table class="sign-table" style="margin-top:16px; page-break-inside:avoid;">
+    <table class="sign-table" style="margin-top:18px; page-break-inside:avoid;">
       <tr>
         <td style="width:25%; text-align:center; font-size:10.5pt;">
           <strong>GIÁO VIÊN NHẬP</strong><br>
