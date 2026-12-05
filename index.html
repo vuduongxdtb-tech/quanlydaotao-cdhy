@@ -612,17 +612,21 @@
     </div>
     <div class="modal-body">
       <p style="font-size:13px; margin-bottom:12px; color:#334155;">
-        Chức năng này nhân bản toàn bộ khung chương trình chuẩn của <strong>Khóa K66B</strong> (5 lớp Cao đẳng và 8 lớp Trung cấp) sang các khóa tuyển sinh tiếp theo và tự động cập nhật niên lịch đào tạo.
+        Chức năng này khởi tạo các lớp đào tạo cho khóa tuyển sinh mới theo khung chương trình của <strong>Khóa nguồn</strong> đã chọn (mặc định lấy từ khóa mới nhất hiện có) và tự động cập nhật năm học bắt đầu.
       </p>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
         <div>
-          <label style="font-size:12px; font-weight:600;">Tên Khóa mới (VD: K67, K68, K69):</label>
+          <label style="font-size:12px; font-weight:600;">Tên Khóa mới (VD: K67, K68, K69, K70):</label>
           <input type="text" id="newCohortName" value="K67" style="width:100%; margin-top:4px;" />
         </div>
         <div>
           <label style="font-size:12px; font-weight:600;">Năm học bắt đầu (Tuần 1 - Tháng 8):</label>
           <input type="number" id="newCohortYear" value="2027" style="width:100%; margin-top:4px;" />
         </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:12px; font-weight:600;">Khóa / Khung chương trình nguồn làm chuẩn:</label>
+        <select id="cloneSourceCohortSel" style="width:100%; margin-top:4px;"></select>
       </div>
       <div>
         <label style="font-size:12px; font-weight:600;">Chọn hệ đào tạo cần nhân bản:</label>
@@ -737,11 +741,11 @@
   </div>
 </div>
 
-<!-- MODAL THÊM MÔN HỌC -->
+<!-- MODAL THÊM / SỬA MÔN HỌC -->
 <div class="modal-backdrop" id="addSubModal">
   <div class="modal" style="max-width:520px;">
     <div class="modal-header">
-      <h3>Thêm Học phần / Mô-đun vào Chương trình Lớp</h3>
+      <h3 id="subModalTitle">Thêm Học phần / Mô-đun vào Chương trình Lớp</h3>
       <button class="btn btn-sm btn-light" onclick="closeModal('addSubModal')">✕</button>
     </div>
     <div class="modal-body" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -779,7 +783,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('addSubModal')">Hủy</button>
-      <button class="btn btn-primary" onclick="saveNewSubject()">Thêm học phần</button>
+      <button class="btn btn-primary" id="btnSaveSubModal" onclick="saveNewSubject()">Thêm học phần</button>
     </div>
   </div>
 </div>
@@ -2789,30 +2793,69 @@ function processBulkPaste() {
   alert(`Đã nạp thành công ${added} sinh viên vào lớp ${cls.code}!`);
 }
 
-// ==================== TAB 4: KHUNG CHƯƠNG TRÌNH ====================
+// ==================== TAB 5: KHUNG CHƯƠNG TRÌNH & SỬA MÔN ====================
+let editingSubjectOriginalCode = null;
+
 function renderCurriculumTable() {
   const cls = getActiveClass();
   if (!cls) return;
   const tbody = document.getElementById("curriculumTbody");
-  tbody.innerHTML = cls.subjects.map((s, idx) => `<tr>
-    <td>${idx + 1}</td>
-    <td><strong>${s.code}</strong></td>
-    <td class="text-left">${s.name}</td>
-    <td>Học kỳ ${s.semester}</td>
-    <td><strong>${s.tc}</strong></td>
-    <td>${s.hours}</td>
-    <td>${s.lt}</td>
-    <td>${s.th}</td>
-    <td>${s.kt || 0}</td>
-    <td>${s.isCondition ? '<span style="color:#b91c1c;font-weight:600;">Môn điều kiện</span>' : 'Tích lũy GPA'}</td>
-    <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteSubject('${s.code}')">Xóa</button></td>
-  </tr>`).join("");
+  tbody.innerHTML = cls.subjects.map((s, idx) => {
+    const safeCode = s.code.replace(/'/g, "\'");
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${s.code}</strong></td>
+      <td class="text-left">${s.name}</td>
+      <td>Học kỳ ${s.semester}</td>
+      <td><strong>${s.tc}</strong></td>
+      <td>${s.hours}</td>
+      <td>${s.lt}</td>
+      <td>${s.th}</td>
+      <td>${s.kt || 0}</td>
+      <td>${s.isCondition ? '<span style="color:#b91c1c;font-weight:600;">Môn điều kiện</span>' : 'Tích lũy GPA'}</td>
+      <td class="no-print" style="white-space:nowrap;">
+        <button class="btn btn-outline btn-sm" onclick="openEditSubjectModal('${safeCode}')" title="Sửa thông tin môn học">✏️ Sửa</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSubject('${safeCode}')">Xóa</button>
+      </td>
+    </tr>`;
+  }).join("");
 }
 
 function openAddSubjectModal() {
   if (!verifyAdminPass("thêm học phần mới vào khung chương trình")) return;
+  editingSubjectOriginalCode = null;
+  document.getElementById("subModalTitle").textContent = "Thêm Học phần / Mô-đun vào Chương trình Lớp";
+  document.getElementById("btnSaveSubModal").textContent = "Thêm học phần";
+  document.getElementById("subCode").value = "";
+  document.getElementById("subSem").value = "1";
+  document.getElementById("subName").value = "";
+  document.getElementById("subTc").value = "2";
+  document.getElementById("subHours").value = "45";
+  document.getElementById("subLt").value = "15";
+  document.getElementById("subTh").value = "28";
+  document.getElementById("subCond").checked = false;
   document.getElementById("addSubModal").classList.add("show");
 }
+
+function openEditSubjectModal(subCode) {
+  if (!verifyAdminPass(`sửa học phần ${subCode} trong khung chương trình`)) return;
+  const cls = getActiveClass();
+  const sub = cls ? cls.subjects.find(s => s.code === subCode) : null;
+  if (!sub) return;
+  editingSubjectOriginalCode = subCode;
+  document.getElementById("subModalTitle").textContent = `Sửa Học phần / Mô-đun (${sub.code}) - Lớp ${cls.code}`;
+  document.getElementById("btnSaveSubModal").textContent = "Lưu chỉnh sửa môn";
+  document.getElementById("subCode").value = sub.code;
+  document.getElementById("subSem").value = sub.semester || 1;
+  document.getElementById("subName").value = sub.name;
+  document.getElementById("subTc").value = sub.tc;
+  document.getElementById("subHours").value = sub.hours;
+  document.getElementById("subLt").value = sub.lt;
+  document.getElementById("subTh").value = sub.th;
+  document.getElementById("subCond").checked = Boolean(sub.isCondition);
+  document.getElementById("addSubModal").classList.add("show");
+}
+
 function saveNewSubject() {
   const cls = getActiveClass();
   const code = document.getElementById("subCode").value.trim();
@@ -2825,8 +2868,31 @@ function saveNewSubject() {
   const semester = parseInt(document.getElementById("subSem").value) || 1;
   const isCondition = document.getElementById("subCond").checked;
 
-  cls.subjects.push({ code, name, tc, hours, lt, th, kt: Math.max(0, hours - lt - th), semester, isCondition, txCols: tc >= 3 ? 2 : 1, dkCols: tc >= 3 ? 2 : 1 });
-  saveState(`Thêm học phần ${code} - ${name} vào lớp ${cls.code}`);
+  if (editingSubjectOriginalCode) {
+    const oldCode = editingSubjectOriginalCode;
+    const subObj = cls.subjects.find(s => s.code === oldCode);
+    if (subObj) {
+      if (code !== oldCode && cls.grades && cls.grades[oldCode]) {
+        cls.grades[code] = cls.grades[oldCode];
+        delete cls.grades[oldCode];
+      }
+      subObj.code = code;
+      subObj.name = name;
+      subObj.tc = tc;
+      subObj.hours = hours;
+      subObj.lt = lt;
+      subObj.th = th;
+      subObj.kt = Math.max(0, hours - lt - th);
+      subObj.semester = semester;
+      subObj.isCondition = isCondition;
+    }
+    editingSubjectOriginalCode = null;
+    saveState(`Sửa học phần ${code} - ${name} của lớp ${cls.code}`);
+  } else {
+    cls.subjects.push({ code, name, tc, hours, lt, th, kt: Math.max(0, hours - lt - th), semester, isCondition, txCols: tc >= 3 ? 2 : 1, dkCols: tc >= 3 ? 2 : 1 });
+    saveState(`Thêm học phần ${code} - ${name} vào lớp ${cls.code}`);
+  }
+
   closeModal("addSubModal");
   updateClassBanner();
   renderTree();
@@ -2848,25 +2914,40 @@ function deleteSubject(code) {
   renderGpaTable();
 }
 
-// ==================== NHÂN BẢN KHÓA MỚI (K67, K68...) ====================
+// ==================== NHÂN BẢN KHÓA MỚI (K67, K68, K69, K70...) ====================
 function openCloneModal() {
   if (!verifyAdminPass("khởi tạo khóa đào tạo mới")) return;
+  const sel = document.getElementById("cloneSourceCohortSel");
+  const cohorts = [];
+  Object.values(appState.classes).forEach(c => {
+    const coh = (c.cohort || "").trim();
+    if (coh && !cohorts.includes(coh)) cohorts.push(coh);
+  });
+  if (cohorts.length === 0) cohorts.push("K66B");
+  sel.innerHTML = cohorts.map(coh => `<option value="${coh}">Khóa ${coh}</option>`).join("");
+  // Mặc định chọn khóa mới nhất nằm cuối danh sách nếu đã có K67/K68...
+  sel.value = cohorts[cohorts.length - 1];
   document.getElementById("cloneModal").classList.add("show");
 }
+
 function executeCloneCohort() {
   const cohortName = document.getElementById("newCohortName").value.trim();
   const startYear = parseInt(document.getElementById("newCohortYear").value) || 2027;
+  const sourceCohort = document.getElementById("cloneSourceCohortSel").value || "K66B";
   const cloneCD = document.getElementById("chkCloneCD").checked;
   const cloneTC = document.getElementById("chkCloneTC").checked;
   if (!cohortName) return alert("Vui lòng nhập tên khóa mới!");
 
   let count = 0;
   Object.values(appState.classes).forEach(c => {
-    if (c.cohort !== "K66B") return;
+    if (c.cohort !== sourceCohort) return;
     if (c.system === "Cao đẳng" && !cloneCD) return;
     if (c.system === "Trung cấp" && !cloneTC) return;
 
-    const newCode = c.code.replace("K66B", cohortName);
+    const newCode = c.code.includes(sourceCohort)
+      ? c.code.replace(sourceCohort, cohortName)
+      : `${c.code}-${cohortName}`;
+
     if (!appState.classes[newCode]) {
       appState.classes[newCode] = {
         id: newCode,
@@ -2884,10 +2965,10 @@ function executeCloneCohort() {
     }
   });
 
-  saveState(`Nhân bản ${count} lớp cho Khóa mới ${cohortName} (${startYear})`);
+  saveState(`Khởi tạo ${count} lớp cho Khóa ${cohortName} (từ nguồn ${sourceCohort}, năm ${startYear})`);
   closeModal("cloneModal");
   renderTree();
-  alert(`Đã khởi tạo thành công ${count} lớp đào tạo cho Khóa ${cohortName} (Năm học ${startYear}–${startYear+1})!`);
+  alert(`Đã khởi tạo thành công ${count} lớp đào tạo cho Khóa ${cohortName} (từ khung nguồn ${sourceCohort}, năm bắt đầu ${startYear})!`);
 }
 
 // ==================== THÊM LỚP LẺ ====================
