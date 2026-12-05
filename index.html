@@ -835,7 +835,7 @@
       <div id="loginAdminFields" style="display:none; flex-direction:column; gap:8px;">
         <div>
           <label style="font-size:12px; font-weight:600;">Họ tên Cán bộ Phòng Đào tạo:</label>
-          <input type="text" id="loginAdminName" value="Thầy Vũ Văn Dương" style="width:100%; margin-top:4px;" />
+          <input type="text" id="loginAdminName" value="Vũ Văn Dương" style="width:100%; margin-top:4px;" />
         </div>
         <div>
           <label style="font-size:12px; font-weight:600;">Mật khẩu Phòng Đào tạo (Mặc định: CDHY@2026):</label>
@@ -1368,7 +1368,7 @@ function ensureTeacherName() {
 
   if (!currentSession) {
     if (!appState.strictRbac) {
-      const name = currentTeacher || prompt("Thầy/Cô vui lòng nhập Họ và tên (để hệ thống ghi nhận nhật ký nhập điểm):", "Thầy Vũ Văn Dương");
+      const name = currentTeacher || prompt("Thầy/Cô vui lòng nhập Họ và tên (để hệ thống ghi nhận nhật ký nhập điểm):", "Vũ Văn Dương");
       const finalName = (name && name.trim()) ? name.trim() : "Giảng viên / Cán bộ";
       currentTeacher = finalName;
       localStorage.setItem("CDHY_TEACHER_NAME", finalName);
@@ -3470,6 +3470,14 @@ function removeTeachingAssignment(idx) {
 }
 
 // ==================== IN ẤN & PHIẾU ĐIỂM CÁ NHÂN CHUẨN THỂ THỨC HÀNH CHÍNH ====================
+function formatSignerNameForBoard(rawName) {
+  if (!rawName) return "";
+  let s = String(rawName).trim();
+  s = s.replace(/\[.*?\]/g, "").replace(/\(.*?\)/g, "").trim();
+  s = s.replace(/^(thầy|cô)\s+/i, "").trim();
+  return s;
+}
+
 function getFormattedTodayVN() {
   const d = new Date();
   const dd = String(d.getDate()).padStart(2, "0");
@@ -3565,7 +3573,7 @@ function printSubjectOfficial() {
         <td style="width:25%; text-align:center; font-size:11pt;">
           <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
           <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
-          <strong>${currentTeacher || ""}</strong>
+          <strong>${formatSignerNameForBoard(currentTeacher)}</strong>
         </td>
         <td style="width:25%; text-align:center; font-size:11pt;">
           <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
@@ -3591,7 +3599,7 @@ function printCurrentView() {
   const cls = getActiveClass();
   if (!cls) return;
   document.getElementById("printDateLine").textContent = getFormattedTodayVN();
-  document.getElementById("printTeacherSignName").textContent = currentTeacher || "";
+  document.getElementById("printTeacherSignName").textContent = formatSignerNameForBoard(currentTeacher);
 
   const activePanel = document.querySelector(".panel.active");
   const titleBlock = document.getElementById("printTitleBlock");
@@ -3800,7 +3808,7 @@ function openTranscript(stId) {
         <td style="border:none !important; width:50%; text-align:center; vertical-align:top; font-size:11pt;">
           <strong>NGƯỜI LẬP PHIẾU</strong><br>
           <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
-          <strong>${currentTeacher || ""}</strong>
+          <strong>${formatSignerNameForBoard(currentTeacher)}</strong>
         </td>
         <td style="border:none !important; width:50%; text-align:center; vertical-align:top; font-size:11pt;">
           <strong>TL. HIỆU TRƯỞNG<br>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br>
@@ -3858,7 +3866,7 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
   const leftSpan = Math.max(3, Math.floor(totalCols / 2));
   const rightSpan = Math.max(3, totalCols - leftSpan);
   const todayStr = getFormattedTodayVN();
-  const teacherStr = currentTeacher || "";
+  const teacherStr = formatSignerNameForBoard(currentTeacher);
   const baseSpan = Math.floor(totalCols / 4);
   const rem = totalCols % 4;
   const c1 = Math.max(2, baseSpan + (rem > 0 ? 1 : 0));
@@ -4022,7 +4030,7 @@ function exportStudentsExcel() {
 // ==================== XUẤT WORD (.DOC) CHUẨN THỂ THỨC HÀNH CHÍNH NĐ 30/2020/NĐ-CP ====================
 function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename, extraSummaryHtml = "", isLandscape = true) {
   const todayStr = getFormattedTodayVN();
-  const teacherStr = currentTeacher || "";
+  const teacherStr = formatSignerNameForBoard(currentTeacher);
   const pageSizeCss = isLandscape
     ? "size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.5cm 1.5cm 1.5cm 2.2cm;"
     : "size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 3.0cm;";
