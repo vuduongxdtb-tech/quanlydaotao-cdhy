@@ -2172,7 +2172,6 @@ function renderScoreTable() {
     <th rowspan="2">Điểm<br>Hệ 4</th>
     <th rowspan="2">Thi lại</th>
     <th rowspan="2">Học lại</th>
-    <th rowspan="2">ĐỦ ĐK/KHÔNG ĐỦ ĐK</th>
   </tr><tr>`;
   for (let i = 0; i < txCount; i++) {
     const delBtn = (i > 0 && canEditScore) ? ` <button type="button" class="no-print" onclick="removeCol('tx')" title="Xóa cột TX${i+1}" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:0 4px;font-size:10px;cursor:pointer;font-weight:bold;">✕</button>` : "";
@@ -2235,23 +2234,15 @@ function renderScoreTable() {
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
       <td style="color:#b45309;font-weight:700;">${res && res.thiLaiText ? res.thiLaiText : ""}</td>
       <td style="color:#dc2626;font-weight:700;${res && res.hocLaiText ? 'background:#fee2e2;' : ''}">${res && res.hocLaiText ? res.hocLaiText : ""}</td>
-      <td style="white-space:nowrap;${isNotEligible ? 'background:#fee2e2;color:#b91c1c;font-weight:700;' : 'background:#dcfce7;color:#15803d;font-weight:700;'}">
-        <label style="display:inline-flex;align-items:center;gap:5px;cursor:${!canEditScore ? 'not-allowed' : 'pointer'};" title="Tự động đánh dấu tích khi HSSV không đủ ĐK thi (Điểm QT < 5,0) hoặc GV tích chọn">
-          <input type="checkbox" ${isNotEligible ? "checked" : ""} ${!canEditScore ? "disabled" : ""} onchange="toggleBannedExam('${st.id}', this.checked)" />
-          <span>${isNotEligible ? "Không đủ ĐK thi" : "Đủ ĐK thi"}</span>
-        </label>
-      </td>
     </tr>`;
   });
 
-  // Dòng tổng cộng đếm tự động số lượt Thi lại, Học lại và Đủ ĐK thi / Không đủ ĐK thi ở cuối bảng
-  const totalDuDK = Math.max(0, cls.students.length - totalKhongDuDK);
-  const labelSpan = 3 + txCount + dkCount + 7;
+  // Dòng tổng cộng đếm tự động số lượt Thi lại và Học lại ở cuối bảng
+  const labelSpan = 3 + txCount + dkCount + 6;
   rows += `<tr style="background:#f1f5f9;font-weight:bold;">
-    <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG (THI LẠI / HỌC LẠI / ĐỦ ĐK - KHÔNG ĐỦ ĐK THI):</td>
+    <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG LƯỢT THI LẠI / HỌC LẠI:</td>
     <td style="color:#b45309;font-weight:700;">${totalThiLai} lượt</td>
     <td style="color:#dc2626;font-weight:700;">${totalHocLai} lượt</td>
-    <td style="font-weight:700;"><span style="color:#15803d;">Đủ ĐK: ${totalDuDK}</span> | <span style="color:#b91c1c;">Không đủ ĐK: ${totalKhongDuDK}</span></td>
   </tr>`;
 
   tbody.innerHTML = rows;
@@ -3598,12 +3589,19 @@ function printExamEligibilityOfficial() {
   const sub = getSelectedSubject();
   if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần lập Bảng điều kiện thi!");
   const perm = getPermissionForClassSubject(cls.id, sub.code);
-  if (!perm.allowed && !(currentSession && currentSession.role === "TEACHER")) {
-    // Cho phép giảng viên được phân công hoặc cán bộ xem/in bảng điều kiện thi đã nhập
+  const isAssignedTeacher = currentSession && currentSession.role === "TEACHER" &&
+    (appState.teachers || []).some(t => t.id === currentSession.id && (t.teaching || []).some(x => x.classId === cls.id && x.subjectCode === sub.code));
+  const isAdminUser = currentSession && currentSession.role === "ADMIN";
+  if (appState.strictRbac && !isAdminUser && !isAssignedTeacher) {
+    return alert(`⛔ Chỉ Giảng viên được phân công giảng dạy học phần ${sub.code} của lớp ${cls.code} hoặc Phòng Đào tạo mới có quyền lập & in Bảng xét điều kiện dự thi!`);
   }
   const sem = document.getElementById("selSemester").value;
   const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
-  const signerName = formatSignerNameForBoard(currentTeacher);
+  let signerName = formatSignerNameForBoard(currentTeacher);
+  if (!signerName) {
+    const assignedT = (appState.teachers || []).find(t => (t.teaching || []).some(x => x.classId === cls.id && x.subjectCode === sub.code));
+    signerName = assignedT ? formatSignerNameForBoard(assignedT.name) : "Vũ Văn Dương";
+  }
 
   let duDkCount = 0;
   let khongDuDkCount = 0;
@@ -3758,27 +3756,109 @@ function printExamEligibilityOfficial() {
   setTimeout(() => { w.print(); }, 250);
 }
 
+function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
+  const txCount = sub.txCols || 1;
+  const dkCount = sub.dkCols || 1;
+
+  let headHtml = `<thead><tr>
+    <th rowspan="2">STT</th>
+    <th rowspan="2">Mã SV</th>
+    <th rowspan="2">Họ và tên</th>
+    <th colspan="${txCount}">Điểm TX (Hs1)</th>
+    <th colspan="${dkCount}">Điểm ĐK (Hs2)</th>
+    <th rowspan="2">Điểm TBC<br>(TX & ĐK)</th>
+    <th rowspan="2">Điểm QT<br>(40%)</th>
+    <th rowspan="2">Thi L1<br>(60%)</th>
+    <th rowspan="2">Thi L2<br>(Thi lại)</th>
+    <th rowspan="2">ĐHP<br>(Hệ 10)</th>
+    <th rowspan="2">Điểm<br>Chữ</th>
+    <th rowspan="2">Điểm<br>Hệ 4</th>
+    <th rowspan="2">Thi lại</th>
+    <th rowspan="2">Học lại</th>
+    <th rowspan="2">Điều kiện<br>dự thi</th>
+  </tr><tr>`;
+  for (let i = 0; i < txCount; i++) headHtml += `<th>TX${i + 1}</th>`;
+  for (let i = 0; i < dkCount; i++) headHtml += `<th>ĐK${i + 1}</th>`;
+  headHtml += `</tr></thead>`;
+
+  let totalSv = cls.students.length;
+  let datCount = 0, thiLaiCount = 0, hocLaiCount = 0, chuaDuCount = 0;
+  let duDkThiCount = 0, khongDuDkThiCount = 0;
+  let bodyHtml = "<tbody>";
+
+  cls.students.forEach((st, idx) => {
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
+    const res = calcSubjectResult(g);
+    const isNotEligible = isStudentNotEligibleExam(g);
+    const hasAnyQt = (res && res.dtbkt !== null);
+
+    let dkThiLabel = "Đủ ĐK thi";
+    if (isNotEligible) {
+      dkThiLabel = "Không đủ ĐK thi";
+      khongDuDkThiCount++;
+    } else {
+      duDkThiCount++;
+    }
+
+    if (!res || !res.isGradable || res.final10 === null) chuaDuCount++;
+    else if (res.passed) datCount++;
+    if (res && res.thiLaiText === "Thi lại") thiLaiCount++;
+    if (res && res.hocLaiText === "Học lại") hocLaiCount++;
+
+    bodyHtml += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${st.id}</strong></td>
+      <td class="text-left">${st.name}</td>`;
+
+    for (let i = 0; i < txCount; i++) {
+      const v = (g.tx && g.tx[i] !== undefined && g.tx[i] !== "") ? g.tx[i] : "";
+      bodyHtml += `<td>${v}</td>`;
+    }
+    for (let i = 0; i < dkCount; i++) {
+      const v = (g.dk && g.dk[i] !== undefined && g.dk[i] !== "") ? g.dk[i] : "";
+      bodyHtml += `<td>${v}</td>`;
+    }
+
+    const tbcStr = hasAnyQt ? res.dtbkt.toFixed(1) : "-";
+    const thi1Str = isNotEligible ? "KĐĐK" : (g.thi1 ?? "");
+    const thi2Str = isNotEligible ? "" : (g.thi2 ?? "");
+
+    bodyHtml += `
+      <td><strong>${tbcStr}</strong></td>
+      <td><strong>${hasAnyQt ? res.dtbkt.toFixed(1) : "-"}</strong></td>
+      <td>${thi1Str}</td>
+      <td>${thi2Str}</td>
+      <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
+      <td><strong>${res && res.letter ? res.letter : "-"}</strong></td>
+      <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
+      <td>${res && res.thiLaiText ? res.thiLaiText : ""}</td>
+      <td>${res && res.hocLaiText ? res.hocLaiText : ""}</td>
+      <td><strong>${dkThiLabel}</strong></td>
+    </tr>`;
+  });
+
+  if (cls.students.length === 0) {
+    bodyHtml += `<tr><td colspan="${13 + txCount + dkCount}">Lớp chưa có danh sách sinh viên.</td></tr>`;
+  }
+  bodyHtml += `</tbody>`;
+
+  return {
+    tableHtml: `<table class="data-table">${headHtml}${bodyHtml}</table>`,
+    summaryHtml: `<strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp; Đủ ĐK thi: <strong>${duDkThiCount}</strong> SV &nbsp;|&nbsp; Không đủ ĐK thi: <strong>${khongDuDkThiCount}</strong> SV &nbsp;|&nbsp; Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp; Thi lại: <strong>${thiLaiCount}</strong> lượt &nbsp;|&nbsp; Học lại: <strong>${hocLaiCount}</strong> lượt &nbsp;|&nbsp; Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.`
+  };
+}
+
 function printSubjectOfficial() {
   const cls = getActiveClass();
   const sub = getSelectedSubject();
   if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần in!");
   const sem = document.getElementById("selSemester").value;
   const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
-  const cleanTbl = cloneCleanTableForExport(document.getElementById("scoreTable"));
-
-  let totalSv = cls.students.length, datCount = 0, thiLaiCount = 0, hocLaiCount = 0, chuaDuCount = 0;
-  cls.students.forEach(st => {
-    const g = cls.grades[sub.code] && cls.grades[sub.code][st.id];
-    const res = calcSubjectResult(g);
-    if (!res || !res.isGradable || res.final10 === null) chuaDuCount++;
-    else if (res.passed) datCount++;
-    if (res && res.thiLaiText === "Thi lại") thiLaiCount++;
-    if (res && res.hocLaiText === "Học lại") hocLaiCount++;
-  });
+  const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
 
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
-  <title>Bảng điểm tổng hợp học phần ${sub.code} - ${cls.code}</title>
+  <title>Bảng điểm tổng hợp kết thúc học phần ${sub.code} - ${cls.code}</title>
   <style>
     @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
     * { box-sizing: border-box; }
@@ -3830,15 +3910,9 @@ function printSubjectOfficial() {
       </div>
     </div>
 
-    ${cleanTbl.replace('<table id="scoreTable">', '<table class="data-table">')}
+    ${board.tableHtml}
 
-    <div style="margin-top:8px; font-size:10.5pt;">
-      <strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp;
-      Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp;
-      Thi lại: <strong>${thiLaiCount}</strong> lượt &nbsp;|&nbsp;
-      Học lại: <strong>${hocLaiCount}</strong> lượt &nbsp;|&nbsp;
-      Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.
-    </div>
+    <div style="margin-top:8px; font-size:10.5pt;">${board.summaryHtml}</div>
 
     <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
       <tr>
@@ -4433,11 +4507,10 @@ function exportSubjectExcel() {
   const sub = getSelectedSubject();
   if (!sub) return;
   const sem = document.getElementById("selSemester").value;
-  const tblEl = document.getElementById("scoreTable");
-  const cleanTbl = cloneCleanTableForExport(tblEl);
+  const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
   const cols = 13 + (sub.txCols || 1) + (sub.dkCols || 1);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Học kỳ: <strong>${sem}</strong> | Học phần: <strong>${sub.code} - ${sub.name}</strong> (${sub.tc} TC - ${sub.hours} giờ)`;
-  downloadOfficialExcel("BẢNG ĐIỂM TỔNG HỢP HỌC PHẦN / MÔ-ĐUN", subInfo, cleanTbl, `BangDiem_${cls.code}_${sub.code}.xls`, cols, true);
+  downloadOfficialExcel("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, board.tableHtml, `BangDiem_${cls.code}_${sub.code}.xls`, cols, true);
 }
 
 function exportGpaExcel() {
@@ -4595,21 +4668,10 @@ function exportSubjectWord() {
   if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần xuất Word!");
   const sem = document.getElementById("selSemester").value;
   const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
-  const cleanTbl = cloneCleanTableForExport(document.getElementById("scoreTable"));
-
-  let totalSv = cls.students.length, datCount = 0, thiLaiCount = 0, hocLaiCount = 0, chuaDuCount = 0;
-  cls.students.forEach(st => {
-    const g = cls.grades[sub.code] && cls.grades[sub.code][st.id];
-    const res = calcSubjectResult(g);
-    if (!res || !res.isGradable || res.final10 === null) chuaDuCount++;
-    else if (res.passed) datCount++;
-    if (res && res.thiLaiText === "Thi lại") thiLaiCount++;
-    if (res && res.hocLaiText === "Học lại") hocLaiCount++;
-  });
+  const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
 
   const subInfo = `<strong>Học phần / Mô-đun:</strong> ${sub.code} - ${sub.name} &nbsp;|&nbsp; <strong>Số tín chỉ:</strong> ${sub.tc} TC (${sub.hours} giờ) &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${sem}<br><strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})`;
-  const summary = `<strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp; Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp; Thi lại: <strong>${thiLaiCount}</strong> lượt &nbsp;|&nbsp; Học lại: <strong>${hocLaiCount}</strong> lượt &nbsp;|&nbsp; Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.`;
-  downloadOfficialWord("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, cleanTbl, `BangDiem_${cls.code}_${sub.code}.doc`, summary, true);
+  downloadOfficialWord("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, board.tableHtml, `BangDiem_${cls.code}_${sub.code}.doc`, board.summaryHtml, true);
 }
 
 function exportGpaWord() {
