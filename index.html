@@ -788,14 +788,14 @@
 <div class="modal-backdrop" id="transcriptModal">
   <div class="modal" style="max-width:850px;">
     <div class="modal-header">
-      <h3>Phiếu Báo Điểm Tích Lũy Toàn Khóa Cá Nhân</h3>
+      <h3>Bảng Điểm Tốt Nghiệp & Kết Quả Học Tập Toàn Khóa Cá Nhân (TT 79)</h3>
       <button class="btn btn-sm btn-light" onclick="closeModal('transcriptModal')">✕</button>
     </div>
     <div class="modal-body" id="transcriptBody"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('transcriptModal')">Đóng</button>
-      <button class="btn btn-success" onclick="exportTranscriptWord()">📝 Xuất Phiếu điểm Word (.doc)</button>
-      <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Phiếu điểm Cá nhân</button>
+      <button class="btn btn-success" onclick="exportTranscriptWord()">📝 Xuất Bảng điểm TN Word (.doc)</button>
+      <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Bảng điểm TN Cá nhân</button>
     </div>
   </div>
 </div>
@@ -3750,59 +3750,87 @@ function openTranscript(stId) {
   const st = cls.students.find(s => s.id === stId);
   if (!st) return;
   const stat = computeStudentGpa(cls, stId, "ALL");
+  const cData = computeStudentConduct(cls, stId);
   const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const signerName = formatSignerNameForBoard(currentTeacher);
+
+  // Tính tổng tín chỉ các môn tích lũy và môn điều kiện trong toàn khóa
+  const nonCondSubjects = cls.subjects.filter(s => !s.isCondition);
+  const condSubjects = cls.subjects.filter(s => s.isCondition);
+  const totalProgramTc = nonCondSubjects.reduce((acc, s) => acc + Number(s.tc), 0);
+
+  // Đếm số môn đạt / chưa đạt
+  let passedSubCount = 0, failedSubCount = 0, missingSubCount = 0;
+  cls.subjects.forEach(sub => {
+    const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
+    const res = calcSubjectResult(g);
+    if (!res || !res.isGradable || res.final10 === null) missingSubCount++;
+    else if (res.passed) passedSubCount++;
+    else failedSubCount++;
+  });
+
+  // Phân loại tốt nghiệp theo Thông tư 79/2026/TT-BGDĐT (căn cứ xếp loại học lực toàn khóa, có xét điều kiện rèn luyện và không nợ môn/tín chỉ)
+  let gradClassification = "Chưa đủ điều kiện tốt nghiệp";
+  if (stat.eligibleGrad) {
+    if (stat.rank === "Xuất sắc") gradClassification = "Xuất sắc";
+    else if (stat.rank === "Giỏi") gradClassification = "Giỏi";
+    else if (stat.rank === "Khá") gradClassification = "Khá";
+    else gradClassification = "Trung bình";
+  }
 
   let html = `<div id="printableTranscript" style="font-family:'Times New Roman',Times,serif; color:#000; padding:6px;">
-    <table style="width:100%; border:none !important; margin-bottom:10px;">
+    <table style="width:100%; border:none !important; margin-bottom:8px;">
       <tr style="border:none !important;">
-        <td style="border:none !important; width:45%; text-align:center; vertical-align:top; padding:0;">
+        <td style="border:none !important; width:44%; text-align:center; vertical-align:top; padding:0;">
           <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
           <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
-          <div style="width:40%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
-          <div style="font-size:10.5pt; font-style:italic;">Số: ....../PBĐ-CĐHY</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐTN-CĐHY</div>
         </td>
-        <td style="border:none !important; width:55%; text-align:center; vertical-align:top; padding:0;">
+        <td style="border:none !important; width:56%; text-align:center; vertical-align:top; padding:0;">
           <div style="font-size:11pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
           <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
-          <div style="width:45%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
           <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
         </td>
       </tr>
     </table>
 
-    <div style="text-align:center; margin:10px 0 12px;">
-      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">PHIẾU BÁO KẾT QUẢ HỌC TẬP TOÀN KHÓA</div>
-      <div style="font-size:11pt; font-style:italic;">(Hệ đào tạo: ${cls.system} Chính quy - Khóa ${cls.cohort}: ${cls.startYear}–${endYear})</div>
+    <div style="text-align:center; margin:8px 0 10px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỐT NGHIỆP & KẾT QUẢ HỌC TẬP TOÀN KHÓA</div>
+      <div style="font-size:10.5pt; font-style:italic; margin-top:2px;">(Ban hành theo quy chế đào tạo Thông tư số 79/2026/TT-BGDĐT)</div>
+      <div style="font-size:11pt; margin-top:2px;">Hệ đào tạo: <strong>${cls.system} Chính quy</strong> &nbsp;|&nbsp; Khóa học: <strong>${cls.cohort} (${cls.startYear}–${endYear})</strong></div>
     </div>
 
-    <table style="width:100%; border:none !important; margin-bottom:10px; font-size:11.5pt;">
+    <table style="width:100%; border:none !important; margin-bottom:8px; font-size:11.5pt; line-height:1.45;">
       <tr style="border:none !important;">
-        <td style="border:none !important; text-align:left; padding:2px 4px; width:55%;">Họ và tên sinh viên: <strong>${st.name}</strong></td>
-        <td style="border:none !important; text-align:left; padding:2px 4px; width:45%;">Mã sinh viên: <strong>${st.id}</strong></td>
+        <td style="border:none !important; text-align:left; padding:2px 4px; width:56%;">Họ và tên HSSV: <strong>${st.name}</strong></td>
+        <td style="border:none !important; text-align:left; padding:2px 4px; width:44%;">Mã HSSV: <strong>${st.id}</strong></td>
       </tr>
       <tr style="border:none !important;">
         <td style="border:none !important; text-align:left; padding:2px 4px;">Ngày sinh: <strong>${st.dob || "................"}</strong> &nbsp;|&nbsp; Giới tính: <strong>${st.gender || "Nam"}</strong></td>
         <td style="border:none !important; text-align:left; padding:2px 4px;">Lớp: <strong>${cls.code}</strong></td>
       </tr>
       <tr style="border:none !important;">
-        <td colspan="2" style="border:none !important; text-align:left; padding:2px 4px;">Ngành/Nghề đào tạo: <strong>${cls.major}</strong></td>
+        <td colspan="2" style="border:none !important; text-align:left; padding:2px 4px;">Ngành / Nghề đào tạo: <strong>${cls.major}</strong></td>
       </tr>
     </table>
 
+    <div style="font-weight:bold; font-size:11pt; margin-bottom:4px;">I. BẢNG ĐIỂM CÁC MÔN HỌC / MÔ-ĐUN TOÀN KHÓA (THANG ĐIỂM 10, ĐIỂM CHỮ & HỆ 4 THEO TT 79/2026/TT-BGDĐT):</div>
     <table style="width:100%; border-collapse:collapse; font-size:10.5pt;">
       <thead>
         <tr>
           <th style="width:34px;">STT</th>
-          <th style="width:65px;">Mã HP</th>
-          <th>Tên Học phần / Mô-đun</th>
-          <th style="width:32px;">HK</th>
-          <th style="width:42px;">Số TC</th>
-          <th style="width:48px;">ĐTBKT</th>
-          <th style="width:52px;">Điểm Thi</th>
-          <th style="width:52px;">ĐHP (10)</th>
+          <th style="width:66px;">Mã HP/MĐ</th>
+          <th>Tên Môn học / Mô-đun</th>
+          <th style="width:34px;">HK</th>
+          <th style="width:44px;">Số TC</th>
+          <th style="width:50px;">Điểm QT</th>
+          <th style="width:58px;">Điểm Thi</th>
+          <th style="width:54px;">ĐHP (10)</th>
           <th style="width:48px;">Điểm chữ</th>
-          <th style="width:45px;">Hệ 4</th>
-          <th style="width:68px;">Kết quả</th>
+          <th style="width:46px;">Hệ 4</th>
+          <th style="width:82px;">Kết quả</th>
         </tr>
       </thead>
       <tbody>`;
@@ -3810,12 +3838,23 @@ function openTranscript(stId) {
   cls.subjects.forEach((sub, idx) => {
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
     const res = calcSubjectResult(g);
-    const thiStr = (g && isStudentNotEligibleExam(g)) ? 'Không đủ ĐK thi' : (g ? (g.thi2 !== "" && g.thi2 !== null ? `${g.thi1 ?? '-'} / ${g.thi2}` : (g.thi1 ?? '-')) : '-');
-    const noteRes = !res ? '-' : (res.hocLaiText ? res.hocLaiText : (res.passed ? (res.thiLaiText ? 'Đạt (Thi lại)' : 'Đạt') : (res.thiLaiText || '-')));
+    const thiStr = (g && isStudentNotEligibleExam(g))
+      ? 'Không đủ ĐK thi'
+      : (g ? (g.thi2 !== "" && g.thi2 !== null && g.thi2 !== undefined ? `${g.thi1 ?? '-'} / ${g.thi2}` : (g.thi1 ?? '-')) : '-');
+
+    let ketQuaStr = "-";
+    if (!res || !res.isGradable || res.final10 === null) {
+      ketQuaStr = (g && isStudentNotEligibleExam(g)) ? "Không đủ ĐK thi (F)" : "Chưa đủ điểm";
+    } else if (res.passed) {
+      ketQuaStr = res.isRetake ? "Đạt (Thi lại)" : "Đạt";
+    } else {
+      ketQuaStr = res.hocLaiText ? "Không đạt (Học lại)" : (res.thiLaiText ? "Không đạt (Thi lại)" : "Không đạt (F)");
+    }
+
     html += `<tr>
       <td>${idx + 1}</td>
       <td>${sub.code}</td>
-      <td class="text-left">${sub.name}${sub.isCondition ? ' <em>(ĐK)</em>' : ''}</td>
+      <td class="text-left">${sub.name}${sub.isCondition ? ' <em>(Môn ĐK)</em>' : ''}</td>
       <td>${sub.semester}</td>
       <td>${sub.tc}</td>
       <td>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : '-'}</td>
@@ -3823,96 +3862,76 @@ function openTranscript(stId) {
       <td><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : '-'}</strong></td>
       <td><strong>${res && res.letter ? res.letter : '-'}</strong></td>
       <td>${res && res.gpa4 !== null ? res.gpa4 : '-'}</td>
-      <td>${noteRes}</td>
+      <td>${ketQuaStr}</td>
     </tr>`;
   });
 
   html += `</tbody></table>
 
-    ${(() => {
-      const cData = computeStudentConduct(cls, stId);
-      let termRows = "";
-      for (let s = 1; s <= cData.numSem; s++) {
-        const sStat = computeStudentGpa(cls, stId, "SEM_" + s);
-        const cSem = cData.semesters[s];
-        termRows += `<tr>
-          <td><strong>Học kỳ ${s}</strong></td>
-          <td>${sStat.tcPassed} / ${sStat.requiredGradTc}</td>
-          <td>${sStat.tcFailed}</td>
-          <td><strong>${sStat.tcReg > 0 ? sStat.gpa10.toFixed(2) : "-"}</strong></td>
-          <td><strong>${sStat.tcReg > 0 ? sStat.gpa4.toFixed(2) : "-"}</strong></td>
-          <td>${sStat.rank}</td>
-          <td>${cSem && cSem.score !== null ? cSem.score + " (" + cSem.rank + ")" : "-"}</td>
-        </tr>`;
-      }
-      for (let y = 1; y <= cData.numYears; y++) {
-        const yStat = computeStudentGpa(cls, stId, "YEAR_" + y);
-        const cYr = cData.years[y];
-        const startY = (cls.startYear || 2026) + (y - 1);
-        termRows += `<tr style="background:#f8fafc;">
-          <td><strong>Năm học thứ ${y} (${startY}–${startY + 1})</strong></td>
-          <td><strong>${yStat.tcPassed} / ${yStat.requiredGradTc}</strong></td>
-          <td>${yStat.tcFailed}</td>
-          <td><strong>${yStat.tcReg > 0 ? yStat.gpa10.toFixed(2) : "-"}</strong></td>
-          <td><strong>${yStat.tcReg > 0 ? yStat.gpa4.toFixed(2) : "-"}</strong></td>
-          <td><strong>${yStat.rank}</strong></td>
-          <td><strong>${cYr && cYr.score !== null ? cYr.score.toFixed(1) + " (" + cYr.rank + ")" : "-"}</strong></td>
-        </tr>`;
-      }
-      return `<div style="margin-top:8px; font-size:10.5pt;">
-        <div style="font-weight:bold; margin-bottom:4px;">TỔNG HỢP KẾT QUẢ HỌC TẬP & RÈN LUYỆN THEO TỪNG HỌC KỲ, NĂM HỌC:</div>
-        <table style="width:100%; border-collapse:collapse; font-size:10pt;">
-          <thead>
-            <tr>
-              <th>Giai đoạn đào tạo</th>
-              <th>TC Đạt / Tổng TC</th>
-              <th>TC Nợ</th>
-              <th>ĐTB (Hệ 10)</th>
-              <th>ĐTB (Hệ 4)</th>
-              <th>Xếp loại Học lực</th>
-              <th>Điểm & Xếp loại RL</th>
-            </tr>
-          </thead>
-          <tbody>${termRows}</tbody>
-        </table>
-      </div>`;
-    })()}
+    <div style="margin-top:10px; font-size:10.5pt;">
+      <div style="font-weight:bold; margin-bottom:4px;">II. TỔNG HỢP KẾT QUẢ HỌC TẬP & RÈN LUYỆN THEO HỌC KỲ, NĂM HỌC:</div>
+      <table style="width:100%; border-collapse:collapse; font-size:10pt;">
+        <thead>
+          <tr>
+            <th>Giai đoạn đào tạo</th>
+            <th>TC Đạt / Tổng TC</th>
+            <th>TC Nợ</th>
+            <th>ĐTB (Hệ 10)</th>
+            <th>ĐTB (Hệ 4)</th>
+            <th>Xếp loại Học lực (TT 79)</th>
+            <th>Điểm & Xếp loại RL</th>
+          </tr>
+        </thead>
+        <tbody>`;
 
-    ${(() => {
-      const cData = computeStudentConduct(cls, stId);
-      let semCells = "";
-      for (let s = 1; s <= cData.numSem; s++) {
-        const obj = cData.semesters[s];
-        semCells += `<td>HK${s}: <strong>${obj.score !== null ? obj.score + " (" + obj.rank + ")" : "-"}</strong></td>`;
-      }
-      let yrCells = "";
-      for (let y = 1; y <= cData.numYears; y++) {
-        const yObj = cData.years[y];
-        yrCells += `<td>Năm ${y}: <strong>${yObj.score !== null ? yObj.score.toFixed(1) + " (" + yObj.rank + ")" : "-"}</strong></td>`;
-      }
-      return `<div style="margin-top:8px; font-size:10.5pt;">
-        <div style="font-weight:bold; margin-bottom:4px;">KẾT QUẢ ĐÁNH GIÁ & XẾP LOẠI RÈN LUYỆN:</div>
-        <table style="width:100%; border-collapse:collapse; font-size:10pt;">
-          <tr>${semCells}</tr>
-          <tr>${yrCells}<td colspan="${Math.max(1, cData.numSem - cData.numYears)}">Toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " - Xếp loại: " + cData.overallRank : "-"}</strong></td></tr>
-        </table>
-      </div>`;
-    })()}
+  for (let s = 1; s <= cData.numSem; s++) {
+    const sStat = computeStudentGpa(cls, stId, "SEM_" + s);
+    const cSem = cData.semesters[s];
+    html += `<tr>
+      <td><strong>Học kỳ ${s}</strong></td>
+      <td>${sStat.tcPassed} / ${sStat.requiredGradTc}</td>
+      <td>${sStat.tcFailed}</td>
+      <td><strong>${sStat.tcReg > 0 ? sStat.gpa10.toFixed(2) : "-"}</strong></td>
+      <td><strong>${sStat.tcReg > 0 ? sStat.gpa4.toFixed(2) : "-"}</strong></td>
+      <td>${sStat.tcReg > 0 ? sStat.rank : "-"}</td>
+      <td>${cSem && cSem.score !== null ? cSem.score + " (" + cSem.rank + ")" : "-"}</td>
+    </tr>`;
+  }
 
-    <div style="margin-top:10px; border:1px solid #000; padding:8px 10px; font-size:11pt; line-height:1.5;">
-      <div><strong>TỔNG HỢP KẾT QUẢ TOÀN KHÓA:</strong></div>
-      <div>- Tổng số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${stat.requiredGradTc} tín chỉ</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Môn điều kiện (GDTC, GDQP-AN): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong></div>
-      <div>- Điểm trung bình chung tích lũy (Hệ 10): <strong>${stat.gpa10.toFixed(2)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Điểm trung bình chung tích lũy (Hệ 4 - GPA): <strong>${stat.gpa4.toFixed(2)}</strong></div>
-      <div>- Xếp loại học lực toàn khóa: <strong>${stat.rank}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Xếp loại rèn luyện toàn khóa: <strong>${computeStudentConduct(cls, stId).overallRank || "Chưa xếp loại"}</strong></div>
-      <div>- Xét điều kiện tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP' : 'CHƯA ĐỦ ĐIỀU KIỆN'}</strong></div>
+  for (let y = 1; y <= cData.numYears; y++) {
+    const yStat = computeStudentGpa(cls, stId, "YEAR_" + y);
+    const cYr = cData.years[y];
+    const startY = (cls.startYear || 2026) + (y - 1);
+    html += `<tr style="background:#f8fafc;">
+      <td><strong>Năm học thứ ${y} (${startY}–${startY + 1})</strong></td>
+      <td><strong>${yStat.tcPassed} / ${yStat.requiredGradTc}</strong></td>
+      <td>${yStat.tcFailed}</td>
+      <td><strong>${yStat.tcReg > 0 ? yStat.gpa10.toFixed(2) : "-"}</strong></td>
+      <td><strong>${yStat.tcReg > 0 ? yStat.gpa4.toFixed(2) : "-"}</strong></td>
+      <td><strong>${yStat.tcReg > 0 ? yStat.rank : "-"}</strong></td>
+      <td><strong>${cYr && cYr.score !== null ? cYr.score.toFixed(1) + " (" + cYr.rank + ")" : "-"}</strong></td>
+    </tr>`;
+  }
+
+  html += `</tbody></table>
+    </div>
+
+    <div style="margin-top:10px; border:1px solid #000; padding:8px 10px; font-size:11pt; line-height:1.55;">
+      <div style="font-weight:bold; text-transform:uppercase; margin-bottom:3px;">III. KẾT LUẬN XÉT TỐT NGHIỆP TOÀN KHÓA (THEO THÔNG TƯ SỐ 79/2026/TT-BGDĐT):</div>
+      <div>- Tổng số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${totalProgramTc} tín chỉ</strong> &nbsp;|&nbsp; Tín chỉ nợ: <strong>${stat.tcFailed} TC</strong> &nbsp;|&nbsp; Môn điều kiện (${condSubjects.map(x => x.code).join(", ") || "GDTC, GDQP-AN"}): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong></div>
+      <div>- Thống kê môn học/mô-đun: Đạt <strong>${passedSubCount}</strong> môn &nbsp;|&nbsp; Chưa đạt / Học lại: <strong>${failedSubCount}</strong> môn &nbsp;|&nbsp; Chưa đủ điểm: <strong>${missingSubCount}</strong> môn</div>
+      <div>- Điểm trung bình chung tích lũy toàn khóa (Thang 10): <strong>${stat.tcReg > 0 ? stat.gpa10.toFixed(2) : "0.00"}</strong> &nbsp;|&nbsp; Điểm trung bình chung tích lũy (Hệ 4 - GPA): <strong>${stat.tcReg > 0 ? stat.gpa4.toFixed(2) : "0.00"}</strong></div>
+      <div>- Điểm & xếp loại rèn luyện toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " điểm (" + cData.overallRank + ")" : "Chưa xếp loại"}</strong></div>
+      <div>- Xếp loại học lực toàn khóa (Điều 26 - TT 79/2026/TT-BGDĐT): <strong>${stat.tcReg > 0 ? stat.rank : "Chưa xếp loại"}</strong></div>
+      <div>- Kết luận xét tốt nghiệp: <strong style="text-transform:uppercase;">${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP — XẾP LOẠI: ' + gradClassification : 'CHƯA ĐỦ ĐIỀU KIỆN TỐT NGHIỆP'}</strong></div>
     </div>
 
     <table style="width:100%; border:none !important; margin-top:14px; page-break-inside:avoid;">
       <tr style="border:none !important;">
         <td style="border:none !important; width:50%; text-align:center; vertical-align:top; font-size:11pt;">
-          <strong>NGƯỜI LẬP PHIẾU</strong><br>
+          <strong>NGƯỜI LẬP BẢNG ĐIỂM</strong><br>
           <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
-          <strong>${formatSignerNameForBoard(currentTeacher)}</strong>
+          <strong>${signerName}</strong>
         </td>
         <td style="border:none !important; width:50%; text-align:center; vertical-align:top; font-size:11pt;">
           <strong>TL. HIỆU TRƯỞNG<br>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br>
@@ -3930,7 +3949,7 @@ function printTranscript() {
   const content = document.getElementById("printableTranscript").innerHTML;
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
-  <title>Phiếu báo kết quả học tập - Trường Cao đẳng Hưng Yên</title>
+  <title>Bảng điểm tốt nghiệp cá nhân - Trường Cao đẳng Hưng Yên</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 15mm 15mm 22mm; }
     body { font-family: "Times New Roman", Times, serif; color: #000; margin: 0; padding: 0; width: 100%; }
@@ -3945,7 +3964,49 @@ function printTranscript() {
   setTimeout(() => { w.print(); }, 250);
 }
 
-// ==================== XUẤT EXCEL CHUẨN KHỔ A4 KHÔNG TRÀN LỀ ====================
+function exportTranscriptWord() {
+  const content = document.getElementById("printableTranscript").innerHTML;
+  const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>Bảng điểm tốt nghiệp cá nhân - Trường Cao đẳng Hưng Yên</title>
+<!--[if gte mso 9]><xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page Section1 {
+    size: 21.0cm 29.7cm;
+    mso-page-orientation: portrait;
+    margin: 2.0cm 2.0cm 2.0cm 3.0cm;
+  }
+  div.Section1 { page: Section1; }
+  body, table, div, span {
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+  }
+  table { border-collapse: collapse; }
+  th, td { border: 0.75pt solid #000000; padding: 3.5pt 4pt; text-align: center; font-size: 11pt; }
+  td.text-left { text-align: left; }
+</style>
+</head>
+<body><div class="Section1">${content}</div></body>
+</html>`;
+
+  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `BangDiemTotNghiep_CaNhan_CDHY_${new Date().toISOString().slice(0,10)}.doc`;
+  a.click();
+}
+
 function cloneCleanTableForExport(tableEl) {
   const clone = tableEl.cloneNode(true);
   clone.querySelectorAll(".no-print").forEach(el => el.remove());
