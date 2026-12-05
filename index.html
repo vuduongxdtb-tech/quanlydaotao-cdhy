@@ -396,6 +396,7 @@
               </select>
             </div>
             <div class="toolbar-group">
+              <button class="btn btn-primary btn-sm" onclick="printGraduationOfficial()">🖨️ In Bảng điểm Tốt nghiệp (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportGpaWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportGpaExcel()">📥 Xuất Excel (.xls)</button>
             </div>
@@ -3572,6 +3573,109 @@ function printSubjectOfficial() {
       <tr>
         <td style="width:25%; text-align:center; font-size:11pt;">
           <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${formatSignerNameForBoard(currentTeacher)}</strong>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>PHÒNG ĐÀO TẠO</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>BAN GIÁM HIỆU</strong><br>
+          <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em>
+        </td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function printGraduationOfficial() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const scopeSelect = document.getElementById("selGpaScope");
+  const scopeVal = scopeSelect ? scopeSelect.value : "ALL";
+  const scopeTxt = (scopeSelect && scopeSelect.selectedOptions[0]) ? scopeSelect.selectedOptions[0].textContent : "Toàn khóa";
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const cleanTbl = cloneCleanTableForExport(document.querySelector("#tab-gpa table"));
+
+  let totalSv = cls.students.length;
+  let eligibleCount = 0;
+  let warningCount = 0;
+  let sumGpa4 = 0;
+  let gradedCount = 0;
+
+  cls.students.forEach(st => {
+    const stat = computeStudentGpa(cls, st.id, scopeVal);
+    if (stat.eligibleGrad) eligibleCount++;
+    if (stat.tcFailed > 0 || (stat.tcReg > 0 && stat.gpa4 < 2.0)) warningCount++;
+    if (stat.tcReg > 0) {
+      sumGpa4 += stat.gpa4;
+      gradedCount++;
+    }
+  });
+
+  const avgGpa4Str = gradedCount > 0 ? (sumGpa4 / gradedCount).toFixed(2) : "0.00";
+  const subInfo = `<strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})<br><strong>Phạm vi xét tích lũy:</strong> ${scopeTxt}`;
+  const summary = `<strong>Tổng hợp xét tốt nghiệp / tích lũy:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp; Đủ ĐK tốt nghiệp: <strong>${eligibleCount}</strong> SV &nbsp;|&nbsp; Nợ TC / Cảnh báo: <strong>${warningCount}</strong> SV &nbsp;|&nbsp; GPA trung bình lớp (Hệ 4): <strong>${avgGpa4Str}</strong>.`;
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng điểm tích lũy & xét tốt nghiệp - ${cls.code}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
+      margin: 0; padding: 0; width: 100%; font-size: 11pt;
+    }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5pt; }
+    .data-table th, .data-table td {
+      border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle;
+    }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐTN-CĐHY</div>
+        </td>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center; margin:8px 0 6px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TÍCH LŨY & XÉT TỐT NGHIỆP</div>
+      <div style="font-size:11.5pt; margin-top:4px; line-height:1.35;">${subInfo}</div>
+    </div>
+
+    ${cleanTbl.replace(/<table[^>]*>/, '<table class="data-table">')}
+
+    <div style="margin-top:8px; font-size:10.5pt;">${summary}</div>
+
+    <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>NGƯỜI LẬP BẢNG</strong><br>
           <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
           <strong>${formatSignerNameForBoard(currentTeacher)}</strong>
         </td>
