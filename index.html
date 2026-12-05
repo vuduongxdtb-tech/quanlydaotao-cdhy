@@ -473,6 +473,7 @@
                 <option value="YEAR1">Năm học thứ 1 (HK1, HK2 & Tổng kết Năm 1)</option>
                 <option value="YEAR2">Năm học thứ 2 (HK3, HK4 & Tổng kết Năm 2)</option>
                 <option value="YEAR3">Năm học thứ 3 (HK5, HK6 & Tổng kết Năm 3)</option>
+                <option value="YEAR4">Năm học thứ 4 (HK7, HK8 & Tổng kết Năm 4)</option>
               </select>
             </div>
             <div class="toolbar-group">
@@ -724,6 +725,10 @@
       <div>
         <label style="font-size:12px; font-weight:600;">Năm bắt đầu đào tạo:</label>
         <input type="number" id="editClsStartYear" style="width:100%; margin-top:4px;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:600;">Số học kỳ đào tạo (Cao đẳng mặc định 6 kỳ, có thể kéo dài lên 7–10 kỳ):</label>
+        <input type="number" id="editClsNumSemesters" min="1" max="12" style="width:100%; margin-top:4px;" />
       </div>
       <div>
         <label style="font-size:12px; font-weight:600;">Mã Lớp (VD: CĐ ĐCN-K66B):</label>
@@ -1822,7 +1827,10 @@ function updateClassBanner() {
   const totalTc = cls.subjects.reduce((acc, s) => acc + Number(s.tc), 0);
   const totalHrs = cls.subjects.reduce((acc, s) => acc + Number(s.hours), 0);
   document.getElementById("lblClassName").textContent = cls.code;
-  document.getElementById("lblSystem").textContent = `${cls.system} Chính quy (${cls.system === 'Cao đẳng' ? '3 năm - 6 kỳ' : '2 năm - 4 kỳ'})`;
+  const defSems = cls.system === 'Cao đẳng' ? 6 : 4;
+  const curSems = cls.numSemesters || defSems;
+  const semDesc = curSems === defSems ? (cls.system === 'Cao đẳng' ? '3 năm - 6 kỳ' : '2 năm - 4 kỳ') : `${curSems} học kỳ`;
+  document.getElementById("lblSystem").textContent = `${cls.system} Chính quy (${semDesc})`;
   document.getElementById("lblMajor").textContent = cls.major;
   document.getElementById("lblRequiredTC").textContent = `${totalTc} TC`;
   document.getElementById("lblTotalHours").textContent = `${totalHrs.toLocaleString()} giờ`;
@@ -3014,6 +3022,7 @@ function openEditClassModal(clsId) {
   document.getElementById("editClsSystem").value = cls.system;
   document.getElementById("editClsCohort").value = cls.cohort;
   document.getElementById("editClsStartYear").value = cls.startYear || 2026;
+  document.getElementById("editClsNumSemesters").value = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
   document.getElementById("editClsCode").value = cls.code;
   document.getElementById("editClsMajor").value = cls.major;
   document.getElementById("editClassModal").classList.add("show");
@@ -3034,8 +3043,10 @@ function saveEditClass() {
     return alert(`Mã lớp "${newCode}" đã tồn tại trên hệ thống! Vui lòng đặt tên khác.`);
   }
 
+  const defaultSem = newSystem === "Cao đẳng" ? 6 : 4;
+  const inputSem = parseInt(document.getElementById("editClsNumSemesters").value, 10);
   cls.system = newSystem;
-  cls.numSemesters = newSystem === "Cao đẳng" ? 6 : 4;
+  cls.numSemesters = (!isNaN(inputSem) && inputSem >= 1 && inputSem <= 12) ? inputSem : defaultSem;
   cls.cohort = newCohort;
   cls.startYear = newStartYear;
   cls.code = newCode;
@@ -3148,16 +3159,21 @@ function renderConductTable() {
   const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
   const numYears = Math.ceil(numSem / 2);
 
-  // Ẩn tùy chọn Năm học thứ 3 nếu là lớp Trung cấp (2 năm - 4 kỳ)
+  // Ẩn/hiện tùy chọn Năm học thứ 3 và Năm học thứ 4 theo số học kỳ thực tế của lớp
   const optY3 = viewSel.querySelector('option[value="YEAR3"]');
   if (optY3) optY3.style.display = numYears >= 3 ? "" : "none";
   if (viewSel.value === "YEAR3" && numYears < 3) viewSel.value = "ALL";
+
+  const optY4 = viewSel.querySelector('option[value="YEAR4"]');
+  if (optY4) optY4.style.display = numYears >= 4 ? "" : "none";
+  if (viewSel.value === "YEAR4" && numYears < 4) viewSel.value = "ALL";
 
   const mode = viewSel.value;
   let yearsToShow = [];
   if (mode === "YEAR1") yearsToShow = [1];
   else if (mode === "YEAR2") yearsToShow = [2];
   else if (mode === "YEAR3") yearsToShow = [3];
+  else if (mode === "YEAR4") yearsToShow = [4];
   else {
     for (let y = 1; y <= numYears; y++) yearsToShow.push(y);
   }
