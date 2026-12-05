@@ -3605,7 +3605,6 @@ function printExamEligibilityOfficial() {
 
   let duDkCount = 0;
   let khongDuDkCount = 0;
-  let chuaXetCount = 0;
 
   let bodyRows = "";
   cls.students.forEach((st, idx) => {
@@ -3616,28 +3615,45 @@ function printExamEligibilityOfficial() {
     const tbcStr = tbcVal !== null ? tbcVal.toFixed(1) : "-";
     const stNote = (st.note || "").trim();
 
-    let dkStr = "Chưa xét";
-    let lyDoStr = "Chưa đủ cột điểm TX/ĐK";
-    if (tbcVal !== null) {
-      if (isNotEligible) {
-        khongDuDkCount++;
-        dkStr = "Không đủ ĐK thi";
-        lyDoStr = tbcVal < 5.0 ? "Điểm TBC < 5,0" : (stNote || "Nghỉ quá giờ / Vi phạm quy chế");
-      } else {
-        duDkCount++;
-        dkStr = "Đủ ĐK thi";
-        lyDoStr = stNote;
+    const txVals = (g.tx || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
+    const dkVals = (g.dk || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
+    const hasTx = txVals.length > 0;
+    const hasDk = dkVals.length > 0;
+    const avgTx = hasTx ? (txVals.reduce((a, b) => a + b, 0) / txVals.length) : null;
+    const avgDk = hasDk ? (dkVals.reduce((a, b) => a + b, 0) / dkVals.length) : null;
+
+    let dkStr = "Đủ ĐK thi";
+    let lyDoStr = stNote;
+
+    if (!hasTx || !hasDk || isNotEligible || (tbcVal !== null && tbcVal < 5.0)) {
+      khongDuDkCount++;
+      dkStr = "Không đủ ĐK thi";
+      const reasons = [];
+
+      if (!hasTx && !hasDk) {
+        reasons.push("Chưa có điểm TX, ĐK");
+      } else if (!hasTx) {
+        reasons.push("Chưa có điểm TX");
+        if (avgDk !== null && avgDk < 5.0) reasons.push("Điểm ĐK dưới TB");
+      } else if (!hasDk) {
+        reasons.push("Chưa có điểm ĐK");
+        if (avgTx !== null && avgTx < 5.0) reasons.push("Điểm TX dưới TB");
+      } else if (tbcVal !== null && tbcVal < 5.0) {
+        const txLow = avgTx !== null && avgTx < 5.0;
+        const dkLow = avgDk !== null && avgDk < 5.0;
+        if (txLow && dkLow) reasons.push("Điểm TX, ĐK dưới TB");
+        else if (dkLow) reasons.push("Điểm ĐK dưới TB");
+        else if (txLow) reasons.push("Điểm TX dưới TB");
+        else reasons.push("Điểm TX, ĐK dưới TB");
+      } else if (isNotEligible) {
+        reasons.push(stNote || "Nghỉ quá giờ / Vi phạm quy chế");
       }
+
+      lyDoStr = reasons.join("; ");
     } else {
-      if (isNotEligible) {
-        khongDuDkCount++;
-        dkStr = "Không đủ ĐK thi";
-        lyDoStr = stNote || "Nghỉ quá giờ / Vi phạm quy chế";
-      } else {
-        chuaXetCount++;
-        dkStr = "Chưa xét";
-        lyDoStr = "Chưa đủ cột điểm TX/ĐK";
-      }
+      duDkCount++;
+      dkStr = "Đủ ĐK thi";
+      lyDoStr = stNote;
     }
 
     bodyRows += `<tr>
@@ -3727,8 +3743,7 @@ function printExamEligibilityOfficial() {
           <td>-</td>
           <td colspan="2" style="text-align:left; padding-left:8px;">
             Đủ điều kiện thi: <strong>${duDkCount}</strong> SV &nbsp;|&nbsp;
-            Không đủ điều kiện thi: <strong>${khongDuDkCount}</strong> SV &nbsp;|&nbsp;
-            Chưa xét: <strong>${chuaXetCount}</strong> SV
+            Không đủ điều kiện thi: <strong>${khongDuDkCount}</strong> SV
           </td>
         </tr>
       </tbody>
