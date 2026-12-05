@@ -369,6 +369,7 @@
               <button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;" onclick="removeCol('dk')" title="Xóa cột ĐK cuối cùng (giữ tối thiểu 1 cột)">🗑️ Xóa cột ĐK</button>
               <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
+              <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi (có chữ ký GV nhập, Khoa, Phòng ĐT, BGH)">🖨️ In Bảng ĐK Dự thi (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xls)</button>
             </div>
@@ -2154,7 +2155,7 @@ function renderScoreTable() {
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
-  const totalTableCols = 12 + txCount + dkCount;
+  const totalTableCols = 13 + txCount + dkCount;
 
   let h1 = `<tr>
     <th rowspan="2">STT</th>
@@ -2162,6 +2163,7 @@ function renderScoreTable() {
     <th rowspan="2">Họ và tên</th>
     <th colspan="${txCount}">Điểm Thường xuyên (Hs1)</th>
     <th colspan="${dkCount}">Điểm Định kỳ (Hs2)</th>
+    <th rowspan="2">Điểm TBC<br>(TX & ĐK)</th>
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
@@ -2218,10 +2220,16 @@ function renderScoreTable() {
       rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + i})" onchange="updateGrade('${st.id}','dk',${i},this.value)" /></td>`;
     }
 
+    const tbcTxDkVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
+    const tbcTxDkDisplay = tbcTxDkVal !== null ? tbcTxDkVal.toFixed(1) : "-";
+    const tbcTxDkStyle = tbcTxDkVal === null
+      ? "color:#64748b;"
+      : (tbcTxDkVal >= 5.0 ? "background:#f0fdf4;color:#15803d;font-weight:700;" : "background:#fef2f2;color:#b91c1c;font-weight:700;");
     rows += `
+      <td style="${tbcTxDkStyle}" title="Điểm trung bình cộng các cột TX (Hs1) & ĐK (Hs2) — căn cứ xét điều kiện dự thi"><strong>${tbcTxDkDisplay}</strong></td>
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
-      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
-      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
+      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
+      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
@@ -2238,7 +2246,7 @@ function renderScoreTable() {
 
   // Dòng tổng cộng đếm tự động số lượt Thi lại, Học lại và Đủ ĐK thi / Không đủ ĐK thi ở cuối bảng
   const totalDuDK = Math.max(0, cls.students.length - totalKhongDuDK);
-  const labelSpan = 3 + txCount + dkCount + 6;
+  const labelSpan = 3 + txCount + dkCount + 7;
   rows += `<tr style="background:#f1f5f9;font-weight:bold;">
     <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG (THI LẠI / HỌC LẠI / ĐỦ ĐK - KHÔNG ĐỦ ĐK THI):</td>
     <td style="color:#b45309;font-weight:700;">${totalThiLai} lượt</td>
@@ -2333,6 +2341,7 @@ function getScoreSlotDescriptors(sub) {
   const slots = [];
   for (let i = 0; i < txCount; i++) slots.push({ field: "tx", index: i, label: `TX${i + 1}` });
   for (let i = 0; i < dkCount; i++) slots.push({ field: "dk", index: i, label: `ĐK${i + 1}` });
+  slots.push({ field: "tbc_txdk", index: 0, label: "Điểm TBC (TX & ĐK) [Tự động]" });
   slots.push({ field: "thi1", index: 0, label: "Thi L1" });
   slots.push({ field: "thi2", index: 0, label: "Thi L2" });
   return slots;
@@ -3584,6 +3593,171 @@ function getFormattedTodayVN() {
   return `Hưng Yên, ngày ${dd} tháng ${mm} năm ${yyyy}`;
 }
 
+function printExamEligibilityOfficial() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần lập Bảng điều kiện thi!");
+  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!perm.allowed && !(currentSession && currentSession.role === "TEACHER")) {
+    // Cho phép giảng viên được phân công hoặc cán bộ xem/in bảng điều kiện thi đã nhập
+  }
+  const sem = document.getElementById("selSemester").value;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const signerName = formatSignerNameForBoard(currentTeacher);
+
+  let duDkCount = 0;
+  let khongDuDkCount = 0;
+  let chuaXetCount = 0;
+
+  let bodyRows = "";
+  cls.students.forEach((st, idx) => {
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
+    const res = calcSubjectResult(g);
+    const isNotEligible = isStudentNotEligibleExam(g);
+    const tbcVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
+    const tbcStr = tbcVal !== null ? tbcVal.toFixed(1) : "-";
+
+    let dkStr = "Chưa có điểm QT";
+    let lyDoStr = "Chưa nhập đủ cột điểm TX/ĐK";
+    if (tbcVal !== null) {
+      if (isNotEligible) {
+        khongDuDkCount++;
+        dkStr = "KHÔNG ĐỦ ĐK THI";
+        lyDoStr = tbcVal < 5.0 ? `Điểm TBC (TX & ĐK) = ${tbcStr} (< 5,0)` : "Không đủ điều kiện dự thi";
+      } else {
+        duDkCount++;
+        dkStr = "ĐỦ ĐK THI";
+        lyDoStr = `Điểm TBC (TX & ĐK) = ${tbcStr} (>= 5,0)`;
+      }
+    } else {
+      chuaXetCount++;
+      if (isNotEligible) {
+        khongDuDkCount++;
+        dkStr = "KHÔNG ĐỦ ĐK THI";
+        lyDoStr = "Đánh dấu không đủ điều kiện dự thi";
+      }
+    }
+
+    bodyRows += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${st.id}</strong></td>
+      <td class="text-left">${st.name}</td>
+      <td>${st.dob || ""}</td>
+      <td><strong>${tbcStr}</strong></td>
+      <td><strong>${dkStr}</strong></td>
+      <td class="text-left">${lyDoStr}</td>
+    </tr>`;
+  });
+
+  if (!bodyRows) {
+    bodyRows = `<tr><td colspan="7">Lớp chưa có danh sách sinh viên.</td></tr>`;
+  }
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng điều kiện dự thi học phần ${sub.code} - ${cls.code}</title>
+  <style>
+    @page { size: A4 portrait; margin: 15mm 15mm 15mm 20mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
+      margin: 0; padding: 0; width: 100%; font-size: 11pt;
+    }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5pt; }
+    .data-table th, .data-table td {
+      border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle;
+    }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:44%; text-align:center;">
+          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../ĐKT-CĐHY</div>
+        </td>
+        <td style="width:56%; text-align:center;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center; margin:10px 0 8px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG XÉT ĐIỀU KIỆN DỰ THI KẾT THÚC HỌC PHẦN / MÔ-ĐUN</div>
+      <div style="font-size:11pt; margin-top:4px;">
+        <strong>Học phần / Mô-đun:</strong> ${sub.code} - ${sub.name} &nbsp;|&nbsp;
+        <strong>Số TC:</strong> ${sub.tc} &nbsp;|&nbsp;
+        <strong>Học kỳ:</strong> ${sem}
+      </div>
+      <div style="font-size:11pt; margin-top:2px;">
+        <strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp;
+        <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp;
+        <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:38px;">STT</th>
+          <th style="width:96px;">Mã SV</th>
+          <th>Họ và tên</th>
+          <th style="width:82px;">Ngày sinh</th>
+          <th style="width:74px;">Điểm TBC<br>(TX & ĐK)</th>
+          <th style="width:118px;">Điều kiện dự thi</th>
+          <th>Căn cứ / Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${bodyRows}
+        <tr style="background:#f2f2f2; font-weight:bold;">
+          <td colspan="4" style="text-align:right; padding-right:8px;">TỔNG HỢP CUỐI DÒNG (SĨ SỐ: ${cls.students.length} SV):</td>
+          <td>-</td>
+          <td colspan="2" style="text-align:left; padding-left:8px;">
+            Đủ điều kiện thi: <strong>${duDkCount}</strong> SV &nbsp;|&nbsp;
+            Không đủ điều kiện thi: <strong>${khongDuDkCount}</strong> SV &nbsp;|&nbsp;
+            Chưa xét: <strong>${chuaXetCount}</strong> SV
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="sign-table" style="margin-top:16px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:10.5pt;">
+          <strong>GIÁO VIÊN NHẬP</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${signerName}</strong>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10.5pt;">
+          <strong>TRƯỞNG KHOA</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10.5pt;">
+          <strong>PHÒNG ĐÀO TẠO</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10.5pt;">
+          <strong>BAN GIÁM HIỆU</strong><br>
+          <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+        </td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
 function printSubjectOfficial() {
   const cls = getActiveClass();
   const sub = getSelectedSubject();
@@ -3848,15 +4022,17 @@ function openTranscript(stId) {
   if (!st) return;
   const stat = computeStudentGpa(cls, stId, "ALL");
   const cData = computeStudentConduct(cls, stId);
-  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const defSems = cls.system === "Cao đẳng" ? 6 : 4;
+  const actualSems = cls.numSemesters || defSems;
+  const durationYears = cls.system === "Cao đẳng" ? 3 : 2;
+  const endYear = (cls.startYear || 2026) + durationYears;
   const signerName = formatSignerNameForBoard(currentTeacher);
 
-  // Tính tổng tín chỉ các môn tích lũy và môn điều kiện trong toàn khóa
   const nonCondSubjects = cls.subjects.filter(s => !s.isCondition);
   const condSubjects = cls.subjects.filter(s => s.isCondition);
   const totalProgramTc = nonCondSubjects.reduce((acc, s) => acc + Number(s.tc), 0);
+  const totalProgramHours = cls.subjects.reduce((acc, s) => acc + Number(s.hours || 0), 0);
 
-  // Đếm số môn đạt / chưa đạt
   let passedSubCount = 0, failedSubCount = 0, missingSubCount = 0;
   cls.subjects.forEach(sub => {
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
@@ -3866,7 +4042,7 @@ function openTranscript(stId) {
     else failedSubCount++;
   });
 
-  // Phân loại tốt nghiệp theo Thông tư 79/2026/TT-BGDĐT (căn cứ xếp loại học lực toàn khóa, có xét điều kiện rèn luyện và không nợ môn/tín chỉ)
+  // Phân loại tốt nghiệp theo Thông tư 79/2026/TT-BGDĐT (áp dụng thống nhất cho trình độ Trung cấp và Cao đẳng)
   let gradClassification = "Chưa đủ điều kiện tốt nghiệp";
   if (stat.eligibleGrad) {
     if (stat.rank === "Xuất sắc") gradClassification = "Xuất sắc";
@@ -3895,8 +4071,8 @@ function openTranscript(stId) {
 
     <div style="text-align:center; margin:8px 0 10px;">
       <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỐT NGHIỆP & KẾT QUẢ HỌC TẬP TOÀN KHÓA</div>
-      <div style="font-size:10.5pt; font-style:italic; margin-top:2px;">(Ban hành theo quy chế đào tạo Thông tư số 79/2026/TT-BGDĐT)</div>
-      <div style="font-size:11pt; margin-top:2px;">Hệ đào tạo: <strong>${cls.system} Chính quy</strong> &nbsp;|&nbsp; Khóa học: <strong>${cls.cohort} (${cls.startYear}–${endYear})</strong></div>
+      <div style="font-size:10.5pt; font-style:italic; margin-top:2px;">(Áp dụng cho trình độ Trung cấp & Cao đẳng theo Thông tư số 79/2026/TT-BGDĐT)</div>
+      <div style="font-size:11pt; margin-top:2px;">Trình độ đào tạo: <strong>${cls.system} Chính quy (${actualSems} học kỳ)</strong> &nbsp;|&nbsp; Khóa học: <strong>${cls.cohort} (${cls.startYear}–${endYear})</strong></div>
     </div>
 
     <table style="width:100%; border:none !important; margin-bottom:8px; font-size:11.5pt; line-height:1.45;">
@@ -3909,7 +4085,7 @@ function openTranscript(stId) {
         <td style="border:none !important; text-align:left; padding:2px 4px;">Lớp: <strong>${cls.code}</strong></td>
       </tr>
       <tr style="border:none !important;">
-        <td colspan="2" style="border:none !important; text-align:left; padding:2px 4px;">Ngành / Nghề đào tạo: <strong>${cls.major}</strong></td>
+        <td colspan="2" style="border:none !important; text-align:left; padding:2px 4px;">Ngành / Nghề đào tạo: <strong>${cls.major}</strong> &nbsp;|&nbsp; Khối lượng chương trình: <strong>${totalProgramTc} TC (${totalProgramHours.toLocaleString()} giờ)</strong></td>
       </tr>
     </table>
 
@@ -3966,7 +4142,7 @@ function openTranscript(stId) {
   html += `</tbody></table>
 
     <div style="margin-top:10px; font-size:10.5pt;">
-      <div style="font-weight:bold; margin-bottom:4px;">II. TỔNG HỢP KẾT QUẢ HỌC TẬP & RÈN LUYỆN THEO HỌC KỲ, NĂM HỌC:</div>
+      <div style="font-weight:bold; margin-bottom:4px;">II. TỔNG HỢP KẾT QUẢ HỌC TẬP & RÈN LUYỆN THEO HỌC KỲ, NĂM HỌC (${cls.system}):</div>
       <table style="width:100%; border-collapse:collapse; font-size:10pt;">
         <thead>
           <tr>
@@ -4014,7 +4190,7 @@ function openTranscript(stId) {
     </div>
 
     <div style="margin-top:10px; border:1px solid #000; padding:8px 10px; font-size:11pt; line-height:1.55;">
-      <div style="font-weight:bold; text-transform:uppercase; margin-bottom:3px;">III. KẾT LUẬN XÉT TỐT NGHIỆP TOÀN KHÓA (THEO THÔNG TƯ SỐ 79/2026/TT-BGDĐT):</div>
+      <div style="font-weight:bold; text-transform:uppercase; margin-bottom:3px;">III. KẾT LUẬN XÉT TỐT NGHIỆP TOÀN KHÓA — HỆ ${cls.system.toUpperCase()} (THEO THÔNG TƯ SỐ 79/2026/TT-BGDĐT):</div>
       <div>- Tổng số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${totalProgramTc} tín chỉ</strong> &nbsp;|&nbsp; Tín chỉ nợ: <strong>${stat.tcFailed} TC</strong> &nbsp;|&nbsp; Môn điều kiện (${condSubjects.map(x => x.code).join(", ") || "GDTC, GDQP-AN"}): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong></div>
       <div>- Thống kê môn học/mô-đun: Đạt <strong>${passedSubCount}</strong> môn &nbsp;|&nbsp; Chưa đạt / Học lại: <strong>${failedSubCount}</strong> môn &nbsp;|&nbsp; Chưa đủ điểm: <strong>${missingSubCount}</strong> môn</div>
       <div>- Điểm trung bình chung tích lũy toàn khóa (Thang 10): <strong>${stat.tcReg > 0 ? stat.gpa10.toFixed(2) : "0.00"}</strong> &nbsp;|&nbsp; Điểm trung bình chung tích lũy (Hệ 4 - GPA): <strong>${stat.tcReg > 0 ? stat.gpa4.toFixed(2) : "0.00"}</strong></div>
@@ -4259,7 +4435,7 @@ function exportSubjectExcel() {
   const sem = document.getElementById("selSemester").value;
   const tblEl = document.getElementById("scoreTable");
   const cleanTbl = cloneCleanTableForExport(tblEl);
-  const cols = 12 + (sub.txCols || 1) + (sub.dkCols || 1);
+  const cols = 13 + (sub.txCols || 1) + (sub.dkCols || 1);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Học kỳ: <strong>${sem}</strong> | Học phần: <strong>${sub.code} - ${sub.name}</strong> (${sub.tc} TC - ${sub.hours} giờ)`;
   downloadOfficialExcel("BẢNG ĐIỂM TỔNG HỢP HỌC PHẦN / MÔ-ĐUN", subInfo, cleanTbl, `BangDiem_${cls.code}_${sub.code}.xls`, cols, true);
 }
