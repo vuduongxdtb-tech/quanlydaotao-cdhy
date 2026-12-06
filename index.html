@@ -1579,7 +1579,6 @@ function syncSessionToTeacherName() {
 function updateAccessModeBadge() {
   const badge = document.getElementById("lblAccessModeBadge");
   if (!badge) return;
-  updateAccessModeBadge();
   if (appState.isLocked) {
     badge.textContent = "🔒 Sổ điểm đang KHÓA (Chỉ xem)";
     badge.style.background = "#fee2e2";
