@@ -2355,7 +2355,7 @@ function renderScoreTable() {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   const canEditScore = perm.allowed;
   const lockBanner = !canEditScore ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">${perm.reason}</span>` : '';
-  metaBar.innerHTML = `<strong>Mã HP:</strong> ${escapeHtml(sub.code)} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em>Ghi chú ô thi: nhập số hoặc <strong>VCP</strong> (vắng có lý do), <strong>VKP / VT</strong> (vắng không lý do)</em>${lockBanner}`;
+  metaBar.innerHTML = `<strong>Mã HP:</strong> ${escapeHtml(sub.code)} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em><span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 7px;border-radius:4px;font-weight:600;">Mã vắng thi: <strong>VCP / CP</strong> (có lý do - bảo lưu QT &amp; thi bù tính lần 1) | <strong>VKP / KP / VT / BT</strong> (không lý do - 0 điểm, thi lại)</span> &nbsp;|&nbsp; <span style="background:#e0f2fe;color:#075985;border:1px solid #38bdf8;padding:2px 7px;border-radius:4px;font-weight:600;">Làm tròn 1 số lẻ trước khi quy đổi chữ (VD: 4,96 → 5,0 → D)</span></em>${lockBanner}`;
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
@@ -2371,7 +2371,7 @@ function renderScoreTable() {
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
-    <th rowspan="2">Thi CT<br>(Cải thiện)</th>
+    <th rowspan="2" style="background:#e0f2fe;color:#0369a1;border-bottom:2px solid #0284c7;">Thi CT<br>(Cải thiện)</th>
     <th rowspan="2">ĐHP<br>(Hệ 10)</th>
     <th rowspan="2">Điểm<br>Chữ</th>
     <th rowspan="2">Điểm<br>Hệ 4</th>
@@ -2434,7 +2434,7 @@ function renderScoreTable() {
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
-      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thiCT ?? "")}" placeholder="" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${st.id}','thiCT',0,this.value)" /></td>
+      <td style="background:#f0f9ff;"><input type="text" class="score-input" ${examDisabledAttr} style="${examDisabled ? '' : 'border-color:#0284c7;background:#ffffff;'}" value="${isNotEligible ? "" : (g.thiCT ?? "")}" placeholder="CT" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${st.id}','thiCT',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
