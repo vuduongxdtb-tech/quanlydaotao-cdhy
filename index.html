@@ -1479,6 +1479,7 @@ let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
 let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbyZT5203_1MeUJQrrc3wbpBzGv9c-o7gwt9c-2YiNTpK5h1RRlJztlnpI4NMwGlDaw/exec";
 let CLOUD_API_TOKEN = localStorage.getItem("CDHY_CLOUD_API_TOKEN") || "CDHY-API-2026-SECURE";
+let CLOUD_SESSION_TOKEN = localStorage.getItem("CDHY_SESSION_TOKEN") || "";
 
 function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
@@ -1510,12 +1511,9 @@ function sanitizeInputText(str, maxLen = 250) {
   return cleaned.slice(0, maxLen);
 }
 
-function changeAdminPassword() {
+async function changeAdminPassword() {
   const curPassInput = prompt("Nhập MẬT KHẨU QUẢN TRỊ HIỆN TẠI để xác thực:");
   if (curPassInput === null) return;
-  if (curPassInput !== (appState.adminPass || "CDHY@2026")) {
-    return alert("❌ Mật khẩu quản trị hiện tại không đúng! Thao tác đổi mật khẩu bị từ chối.");
-  }
   const newPass = prompt("Nhập mật khẩu Quản trị mới (tối thiểu 8 ký tự, nên gồm chữ hoa, chữ thường, số và ký tự đặc biệt):");
   if (!newPass) return;
   const trimmed = newPass.trim();
@@ -1525,6 +1523,23 @@ function changeAdminPassword() {
   const confirmPass = prompt("Nhập lại mật khẩu Quản trị mới để xác nhận:");
   if (trimmed !== confirmPass) {
     return alert("❌ Mật khẩu xác nhận không khớp!");
+  }
+  if (isCloudMode()) {
+    try {
+      const res = await apiPostCloud({
+        action: "changeAdminPass",
+        oldPass: curPassInput,
+        newPass: trimmed,
+        teacherName: currentTeacher
+      });
+      setSyncStatus(`✅ Đã đổi mật khẩu (${res.time})`, "#bbf7d0");
+      return alert("✅ Đã cập nhật mật khẩu Quản trị mới trên Google Sheets (AUTH_USERS) thành công!");
+    } catch (err) {
+      return alert("❌ " + err.message);
+    }
+  }
+  if (curPassInput !== (appState.adminPass || "CDHY@2026")) {
+    return alert("❌ Mật khẩu quản trị hiện tại không đúng!");
   }
   appState.adminPass = trimmed;
   saveState("Đổi mật khẩu Quản trị Phòng Đào tạo");
@@ -1660,7 +1675,7 @@ function onLoginRoleChange() {
 let loginFailedAttempts = 0;
 let loginLockUntil = 0;
 
-function submitLogin() {
+async function submitLogin() {
   const now = Date.now();
   if (loginLockUntil > now) {
     const remainSec = Math.ceil((loginLockUntil - now) / 1000);
@@ -1668,56 +1683,82 @@ function submitLogin() {
   }
 
   const role = document.getElementById("loginRoleSelect").value;
-  let authOk = false;
+  if (role === "GUEST") {
+    CLOUD_SESSION_TOKEN = "";
+    localStorage.removeItem("CDHY_SESSION_TOKEN");
+    currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+    syncSessionToTeacherName();
+    updateSessionUI();
+    closeModal("loginModal");
+    if (isCloudMode() && appState.strictRbac) await loadState();
+    else refreshAllTablesForPermission();
+    return alert("✅ Đã chuyển sang chế độ Khách (Chỉ xem).");
+  }
 
-  if (role === "ADMIN") {
-    const adminName = sanitizeInputText(document.getElementById("loginAdminName").value, 100) || "Phòng Đào tạo";
-    const pass = document.getElementById("loginAdminPass").value;
-    if (pass !== (appState.adminPass || "CDHY@2026")) {
+  const adminName = sanitizeInputText(document.getElementById("loginAdminName").value, 100) || "Phòng Đào tạo";
+  const userId = role === "ADMIN" ? "ADMIN" : sanitizeInputText(document.getElementById("loginTeacherQuery").value, 100);
+  const password = role === "ADMIN" ? document.getElementById("loginAdminPass").value : document.getElementById("loginTeacherPass").value;
+
+  if (role === "TEACHER" && !userId) return alert("Vui lòng nhập Mã GV hoặc Họ tên!");
+  if (!password) return alert("Vui lòng nhập mật khẩu!");
+
+  // 1. Xác thực trực tuyến qua Apps Script (AUTH_USERS SHA-256)
+  if (isCloudMode()) {
+    try {
+      setSyncStatus("⏳ Đang xác thực tài khoản...", "#fef08a");
+      const res = await apiPostCloud({
+        action: "login",
+        role: role,
+        userId: userId,
+        adminName: adminName,
+        password: password
+      });
+      CLOUD_SESSION_TOKEN = res.sessionToken || "";
+      localStorage.setItem("CDHY_SESSION_TOKEN", CLOUD_SESSION_TOKEN);
+      currentSession = res.user || { role: role, id: userId, name: role === "ADMIN" ? adminName : userId };
+      loginFailedAttempts = 0;
+      loginLockUntil = 0;
+      localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+      syncSessionToTeacherName();
+      updateSessionUI();
+      closeModal("loginModal");
+      await loadState();
+      return alert(`✅ Đăng nhập thành công: ${currentTeacher}`);
+    } catch (err) {
       loginFailedAttempts++;
       if (loginFailedAttempts >= 5) {
         loginLockUntil = Date.now() + 30000;
         loginFailedAttempts = 0;
-        return alert("❌ Sai mật khẩu Phòng Đào tạo 5 lần liên tiếp! Tạm khóa đăng nhập trong 30 giây.");
+        setSyncStatus("❌ Tạm khóa đăng nhập 30s", "#fecaca");
+        return alert("❌ Nhập sai thông tin đăng nhập 5 lần liên tiếp! Tạm khóa 30 giây.");
       }
-      return alert(`❌ Sai mật khẩu Phòng Đào tạo! (Còn ${5 - loginFailedAttempts} lần thử)`);
+      setSyncStatus("⚠️ Đăng nhập thất bại", "#fecaca");
+      return alert(`❌ ${err.message} (Còn ${5 - loginFailedAttempts} lần thử)`);
+    }
+  }
+
+  // 2. Chế độ Offline dự phòng khi không kết nối Apps Script
+  let authOk = false;
+  if (role === "ADMIN") {
+    if (password !== (appState.adminPass || "CDHY@2026")) {
+      loginFailedAttempts++;
+      return alert("❌ Sai mật khẩu Phòng Đào tạo!");
     }
     currentSession = { role: "ADMIN", id: "ADMIN", name: adminName };
     authOk = true;
-  } else if (role === "TEACHER") {
-    const q = sanitizeInputText(document.getElementById("loginTeacherQuery").value, 100);
-    const pass = document.getElementById("loginTeacherPass").value;
-    if (!q) return alert("Vui lòng nhập Mã GV hoặc Họ tên!");
-    const teachers = appState.teachers || [];
-    if (teachers.length === 0 && !appState.strictRbac) {
-      currentSession = { role: "OPEN", id: "", name: q };
-      authOk = true;
-    } else {
-      const found = teachers.find(t => t.id.toLowerCase() === q.toLowerCase() || t.name.toLowerCase() === q.toLowerCase());
-      if (!found) {
-        return alert("❌ Không tìm thấy giáo viên này trong Danh sách phân quyền! Vui lòng liên hệ Phòng Đào tạo để được cấp tài khoản.");
-      }
-      if ((found.pass || "123456") !== pass) {
-        loginFailedAttempts++;
-        if (loginFailedAttempts >= 5) {
-          loginLockUntil = Date.now() + 30000;
-          loginFailedAttempts = 0;
-          return alert("❌ Sai mật khẩu cá nhân 5 lần liên tiếp! Tạm khóa đăng nhập trong 30 giây.");
-        }
-        return alert(`❌ Sai mật khẩu cá nhân của giảng viên! (Còn ${5 - loginFailedAttempts} lần thử)`);
-      }
-      currentSession = { role: "TEACHER", id: found.id, name: found.name };
-      authOk = true;
-    }
   } else {
-    currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+    const teachers = appState.teachers || [];
+    const found = teachers.find(t => t.id.toLowerCase() === userId.toLowerCase() || t.name.toLowerCase() === userId.toLowerCase());
+    if (!found || (found.pass || "123456") !== password) {
+      loginFailedAttempts++;
+      return alert("❌ Sai tài khoản hoặc mật khẩu giảng viên!");
+    }
+    currentSession = { role: "TEACHER", id: found.id, name: found.name };
     authOk = true;
   }
-
   if (!authOk) return;
   loginFailedAttempts = 0;
-  loginLockUntil = 0;
-
   localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
   syncSessionToTeacherName();
   updateSessionUI();
@@ -1846,14 +1887,7 @@ async function toggleGradeLock() {
   alert(appState.isLocked ? "🔒 Đã KHÓA SỔ ĐIỂM toàn trường! Giảng viên bên ngoài chỉ có thể xem, không thể chỉnh sửa điểm." : "🔓 Đã MỞ KHÓA! Giảng viên có thể tiếp tục nhập và cập nhật điểm.");
 }
 
-function changeTeacherName() {
-  const name = prompt("Đổi tên Cán bộ / Giảng viên đang thao tác:", currentTeacher);
-  if (name && name.trim()) {
-    currentTeacher = name.trim();
-    localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
-    document.getElementById("btnTeacherName").textContent = "👤 " + currentTeacher;
-  }
-}
+
 
 function initDefaultData() {
   const sampleStudents = [
@@ -1891,15 +1925,27 @@ function initDefaultData() {
 
 async function apiGetCloud() {
   const sep = CLOUD_API_URL.includes("?") ? "&" : "?";
-  const url = CLOUD_API_URL + sep + "token=" + encodeURIComponent(CLOUD_API_TOKEN) + "&t=" + Date.now();
+  const url = CLOUD_API_URL + sep
+    + "token=" + encodeURIComponent(CLOUD_API_TOKEN)
+    + "&sessionToken=" + encodeURIComponent(CLOUD_SESSION_TOKEN || "")
+    + "&t=" + Date.now();
   const resp = await fetch(url, { method: "GET", redirect: "follow" });
   const json = await resp.json();
   if (!json.ok) throw new Error(json.msg || "Lỗi đọc dữ liệu API");
+  if (json.authenticated === false && CLOUD_SESSION_TOKEN) {
+    CLOUD_SESSION_TOKEN = "";
+    localStorage.removeItem("CDHY_SESSION_TOKEN");
+    currentSession = { role: "GUEST", id: "", name: "Khách (Chỉ xem)" };
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+  }
   return json.data;
 }
 
 async function apiPostCloud(payload) {
-  const bodyObj = Object.assign({}, payload, { apiToken: CLOUD_API_TOKEN });
+  const bodyObj = Object.assign({}, payload, {
+    apiToken: CLOUD_API_TOKEN,
+    sessionToken: CLOUD_SESSION_TOKEN || ""
+  });
   const resp = await fetch(CLOUD_API_URL, {
     method: "POST",
     redirect: "follow",
@@ -5172,49 +5218,6 @@ function exportCurriculumWord() {
   const cleanTbl = cloneCleanTableForExport(document.querySelector("#tab-curriculum table"));
   const subInfo = `<strong>Lớp:</strong> ${cls.code} &nbsp;|&nbsp; <strong>Ngành / Nghề:</strong> ${cls.major} &nbsp;|&nbsp; <strong>Trình độ:</strong> ${cls.system} Chính quy &nbsp;|&nbsp; <strong>Khóa:</strong> ${cls.cohort} (${cls.startYear}–${endYear})`;
   downloadOfficialWord("CHƯƠNG TRÌNH ĐÀO TẠO & PHÂN BỔ MÔN HỌC, MÔ-ĐUN TOÀN KHÓA", subInfo, cleanTbl, `KhungCTDT_${cls.code}.doc`, "", true);
-}
-
-function exportTranscriptWord() {
-  const content = document.getElementById("printableTranscript").innerHTML;
-  const wordHtml = `
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset="UTF-8">
-<title>Phiếu báo kết quả học tập toàn khóa - Trường Cao đẳng Hưng Yên</title>
-<!--[if gte mso 9]><xml>
- <w:WordDocument>
-  <w:View>Print</w:View>
-  <w:Zoom>100</w:Zoom>
-  <w:DoNotOptimizeForBrowser/>
- </w:WordDocument>
-</xml><![endif]-->
-<style>
-  @page Section1 {
-    size: 21.0cm 29.7cm;
-    mso-page-orientation: portrait;
-    margin: 2.0cm 2.0cm 2.0cm 3.0cm;
-  }
-  div.Section1 { page: Section1; }
-  body, table, div, span {
-    font-family: "Times New Roman", Times, serif;
-    color: #000000;
-  }
-  table { border-collapse: collapse; }
-  th, td { border: 0.75pt solid #000000; padding: 3.5pt 4pt; text-align: center; font-size: 11pt; }
-  td.text-left { text-align: left; }
-</style>
-</head>
-<body><div class="Section1">${content}</div></body>
-</html>`;
-
-  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `PhieuBaoDiem_CDHY_${new Date().toISOString().slice(0,10)}.doc`;
-  a.click();
 }
 
 function exportAllJSON() {
