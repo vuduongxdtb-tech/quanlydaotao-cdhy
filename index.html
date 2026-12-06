@@ -311,6 +311,7 @@
         <h2>
           <span id="lblClassName">CĐ ĐCN-K66B</span>
           <span class="tag" id="lblSystem">Cao đẳng Chính quy (3 năm - 6 kỳ)</span>
+          <span id="lblAccessModeBadge" style="font-size:11.5px; padding:3px 9px; border-radius:12px; font-weight:700; background:#dcfce7; color:#15803d; border:1px solid #86efac;">🔓 Toàn quyền thao tác</span>
         </h2>
         <div class="class-meta">
           <span>Ngành/Nghề: <strong id="lblMajor">Điện công nghiệp</strong></span>
@@ -443,7 +444,7 @@
               <input type="text" id="searchStudent" placeholder="Tìm theo Mã SV hoặc Họ tên..." oninput="renderStudentTable()" />
             </div>
           </div>
-          <p style="font-size:12px; color:var(--muted);">Hệ thống hỗ trợ nhập không giới hạn số lượng sinh viên cho mỗi lớp. Dữ liệu tự động đồng bộ trực tuyến về Google Sheets.</p>
+          <p id="studentPermBanner" style="font-size:12px; color:var(--muted);">Hệ thống hỗ trợ nhập không giới hạn số lượng sinh viên cho mỗi lớp. Dữ liệu tự động đồng bộ trực tuyến về Google Sheets.</p>
         </div>
         <div class="table-wrap">
           <table>
@@ -1575,6 +1576,51 @@ function syncSessionToTeacherName() {
   localStorage.setItem("CDHY_TEACHER_NAME", currentTeacher);
 }
 
+function updateAccessModeBadge() {
+  const badge = document.getElementById("lblAccessModeBadge");
+  if (!badge) return;
+  updateAccessModeBadge();
+  if (appState.isLocked) {
+    badge.textContent = "🔒 Sổ điểm đang KHÓA (Chỉ xem)";
+    badge.style.background = "#fee2e2";
+    badge.style.color = "#b91c1c";
+    badge.style.borderColor = "#fca5a5";
+    return;
+  }
+  if (currentSession && currentSession.role === "ADMIN") {
+    badge.textContent = "👑 Toàn quyền Quản trị (Phòng ĐT)";
+    badge.style.background = "#dcfce7";
+    badge.style.color = "#15803d";
+    badge.style.borderColor = "#86efac";
+    return;
+  }
+  if (currentSession && currentSession.role === "GUEST") {
+    badge.textContent = "👁️ Chế độ Chỉ xem (Không sửa dữ liệu)";
+    badge.style.background = "#fef3c7";
+    badge.style.color = "#92400e";
+    badge.style.borderColor = "#fcd34d";
+    return;
+  }
+  if (appState.strictRbac) {
+    if (currentSession && currentSession.role === "TEACHER") {
+      badge.textContent = "👨‍🏫 Quyền Giảng viên (Theo phân công)";
+      badge.style.background = "#e0f2fe";
+      badge.style.color = "#0369a1";
+      badge.style.borderColor = "#7dd3fc";
+    } else {
+      badge.textContent = "👁️ Chế độ Chỉ xem (Chưa đăng nhập)";
+      badge.style.background = "#fef3c7";
+      badge.style.color = "#92400e";
+      badge.style.borderColor = "#fcd34d";
+    }
+  } else {
+    badge.textContent = "🔓 Đang mở nhập liệu (Chế độ mở)";
+    badge.style.background = "#dcfce7";
+    badge.style.color = "#15803d";
+    badge.style.borderColor = "#86efac";
+  }
+}
+
 function updateSessionUI() {
   const btn = document.getElementById("btnTeacherName");
   if (!btn) return;
@@ -1591,6 +1637,7 @@ function updateSessionUI() {
     btn.textContent = "👁️ Chế độ Xem (Nhấn Đăng nhập)";
     btn.style.background = "#b45309";
   }
+  updateAccessModeBadge();
 }
 
 function changeTeacherName() {
@@ -1732,6 +1779,7 @@ function getPermissionForStudentManage(clsId) {
 }
 
 function refreshAllTablesForPermission() {
+  updateAccessModeBadge();
   renderStudentTable();
   renderScoreTable();
   renderConductTable();
@@ -3076,6 +3124,15 @@ function renderGpaTable() {
 function renderStudentTable() {
   const cls = getActiveClass();
   if (!cls) return;
+  const stBanner = document.getElementById("studentPermBanner");
+  if (stBanner) {
+    const sPerm = getPermissionForStudentManage(cls.id);
+    if (sPerm.allowed) {
+      stBanner.innerHTML = `<span style="color:#15803d;font-weight:600;">✅ Quyền hiện tại: Được phép thêm/sửa danh sách sinh viên lớp ${escapeHtml(cls.code)}.</span> Hệ thống hỗ trợ nhập không giới hạn số lượng sinh viên và tự động đồng bộ về Google Sheets.`;
+    } else {
+      stBanner.innerHTML = `<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:700;">${sPerm.reason}</span>`;
+    }
+  }
   const q = (document.getElementById("searchStudent").value || "").toLowerCase();
   const tbody = document.getElementById("studentTbody");
 
