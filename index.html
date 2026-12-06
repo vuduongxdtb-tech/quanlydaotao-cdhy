@@ -1477,6 +1477,7 @@ let currentSession = JSON.parse(localStorage.getItem("CDHY_AUTH_SESSION") || "nu
 let currentTeacher = localStorage.getItem("CDHY_TEACHER_NAME") || "";
 
 let CLOUD_API_URL = localStorage.getItem("CDHY_CLOUD_API_URL") || "https://script.google.com/macros/s/AKfycbyZT5203_1MeUJQrrc3wbpBzGv9c-o7gwt9c-2YiNTpK5h1RRlJztlnpI4NMwGlDaw/exec";
+let CLOUD_API_TOKEN = localStorage.getItem("CDHY_CLOUD_API_TOKEN") || "CDHY-API-2026-SECURE";
 
 function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
@@ -1740,16 +1741,23 @@ function refreshAllTablesForPermission() {
 }
 
 function configureApiUrl() {
-  if (!verifyAdminPass("cấu hình đường link API đồng bộ Google Sheets")) return;
-  const url = prompt("Dán đường link Web App API (/exec) từ Google Apps Script vào đây:", CLOUD_API_URL);
-  if (url && url.trim().startsWith("https://script.google.com/")) {
-    CLOUD_API_URL = url.trim();
-    localStorage.setItem("CDHY_CLOUD_API_URL", CLOUD_API_URL);
-    alert("✅ Đã lưu đường link API mới! Hệ thống sẽ tự động kết nối và đồng bộ dữ liệu.");
-    loadState();
-  } else if (url !== null) {
-    alert("❌ Đường link không hợp lệ! Link phải bắt đầu bằng https://script.google.com/...");
+  if (!verifyAdminPass("cấu hình đường link & Khóa bảo mật API Google Sheets")) return;
+  const url = prompt("1/2. Dán đường link Web App API (/exec) từ Google Apps Script vào đây:", CLOUD_API_URL);
+  if (url === null) return;
+  if (!url.trim().startsWith("https://script.google.com/")) {
+    return alert("❌ Đường link không hợp lệ! Link phải bắt đầu bằng https://script.google.com/...");
   }
+  const token = prompt("2/2. Nhập Khóa bảo mật API Token (khớp với CDHY_API_SECRET_TOKEN trong Code.gs):", CLOUD_API_TOKEN);
+  if (token === null) return;
+  if (!token.trim()) {
+    return alert("❌ Khóa bảo mật API Token không được để trống!");
+  }
+  CLOUD_API_URL = url.trim();
+  CLOUD_API_TOKEN = token.trim();
+  localStorage.setItem("CDHY_CLOUD_API_URL", CLOUD_API_URL);
+  localStorage.setItem("CDHY_CLOUD_API_TOKEN", CLOUD_API_TOKEN);
+  alert("✅ Đã lưu Link API & Khóa bảo mật API Token! Hệ thống sẽ tự động kết nối và đồng bộ dữ liệu.");
+  loadState();
 }
 
 function verifyAdminPass(actionLabel) {
@@ -1835,18 +1843,21 @@ function initDefaultData() {
 }
 
 async function apiGetCloud() {
-  const resp = await fetch(CLOUD_API_URL + "?t=" + Date.now(), { method: "GET", redirect: "follow" });
+  const sep = CLOUD_API_URL.includes("?") ? "&" : "?";
+  const url = CLOUD_API_URL + sep + "token=" + encodeURIComponent(CLOUD_API_TOKEN) + "&t=" + Date.now();
+  const resp = await fetch(url, { method: "GET", redirect: "follow" });
   const json = await resp.json();
   if (!json.ok) throw new Error(json.msg || "Lỗi đọc dữ liệu API");
   return json.data;
 }
 
 async function apiPostCloud(payload) {
+  const bodyObj = Object.assign({}, payload, { apiToken: CLOUD_API_TOKEN });
   const resp = await fetch(CLOUD_API_URL, {
     method: "POST",
     redirect: "follow",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(bodyObj)
   });
   const json = await resp.json();
   if (!json.ok) throw new Error(json.msg || "Lỗi ghi dữ liệu API");
