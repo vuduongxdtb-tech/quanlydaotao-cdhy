@@ -555,7 +555,10 @@
               <strong>Chế độ kiểm soát truy cập toàn trường:</strong>
               <span id="rbacPolicyDesc" style="margin-left:6px; color:#1e3a8a;"></span>
             </div>
-            <button class="btn btn-warning btn-sm" onclick="toggleStrictRbacMode()" id="btnToggleStrictRbac">Chuyển chế độ phân quyền</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="changeAdminPassword()">🔑 Đổi mật khẩu Quản trị</button>
+              <button class="btn btn-warning btn-sm" onclick="toggleStrictRbacMode()" id="btnToggleStrictRbac">Chuyển chế độ phân quyền</button>
+            </div>
           </div>
         </div>
 
@@ -578,8 +581,11 @@
         </div>
       </div>
 
-      <!-- TAB 7: TÍNH GIỜ GIẢNG CHUẨN THEO QUY ĐỊNH SỐ 296/QĐ-CĐHY -->
+      <!-- TAB 7: TÍNH GIỜ GIẢNG CHUẨN THEO TT 05/2026/TT-BGDĐT & QĐ 296/QĐ-CĐHY -->
       <div id="tab-teaching-hours" class="panel">
+        <div class="no-print" style="font-size:12px; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; padding:7px 12px; border-radius:6px; margin-bottom:10px;">
+          <strong>Căn cứ áp dụng:</strong> Thông tư số <strong>05/2026/TT-BGDĐT</strong> ngày 12/02/2026 của Bộ trưởng Bộ GD&amp;ĐT và Quy định chế độ làm việc của nhà giáo ban hành kèm theo Quyết định số <strong>296/QĐ-CĐHY</strong> ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên.
+        </div>
         <div class="stats-grid no-print" id="teachingHoursStats"></div>
 
         <div class="card no-print">
@@ -957,7 +963,7 @@
           <input type="text" id="loginAdminName" value="Vũ Văn Dương" style="width:100%; margin-top:4px;" />
         </div>
         <div>
-          <label style="font-size:12px; font-weight:600;">Mật khẩu Phòng Đào tạo (Mặc định: CDHY@2026):</label>
+          <label style="font-size:12px; font-weight:600;">Mật khẩu Quản trị Phòng Đào tạo:</label>
           <input type="password" id="loginAdminPass" placeholder="Nhập mật khẩu Phòng Đào tạo..." style="width:100%; margin-top:4px;" />
         </div>
       </div>
@@ -1476,6 +1482,33 @@ function isCloudMode() {
   return (Boolean(CLOUD_API_URL) && CLOUD_API_URL.startsWith("https://script.google.com/")) || (typeof google !== "undefined" && google.script && google.script.run);
 }
 
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function changeAdminPassword() {
+  if (!verifyAdminPass("đổi mật khẩu Quản trị Phòng Đào tạo")) return;
+  const newPass = prompt("Nhập mật khẩu Quản trị mới (tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt):");
+  if (!newPass) return;
+  if (newPass.trim().length < 8) {
+    return alert("⚠️ Mật khẩu mới phải có độ dài tối thiểu 8 ký tự!");
+  }
+  const confirmPass = prompt("Nhập lại mật khẩu Quản trị mới để xác nhận:");
+  if (newPass !== confirmPass) {
+    return alert("❌ Mật khẩu xác nhận không khớp!");
+  }
+  appState.adminPass = newPass.trim();
+  saveState("Đổi mật khẩu Quản trị Phòng Đào tạo");
+  alert("✅ Đã cập nhật mật khẩu Quản trị mới thành công!");
+}
+
 function setSyncStatus(text, color = "#e0f2fe") {
   const el = document.getElementById("syncStatus");
   if (el) { el.textContent = text; el.style.color = color; }
@@ -1542,7 +1575,7 @@ function updateSessionUI() {
 function changeTeacherName() {
   const datalist = document.getElementById("teacherSuggestList");
   if (datalist) {
-    datalist.innerHTML = (appState.teachers || []).map(t => `<option value="${t.id}">${t.name} - ${t.dept || ''}</option>`).join("");
+    datalist.innerHTML = (appState.teachers || []).map(t => `<option value="${escapeHtml(t.id)}">${t.name} - ${t.dept || ''}</option>`).join("");
   }
   const roleSel = document.getElementById("loginRoleSelect");
   if (currentSession && currentSession.role === "ADMIN") roleSel.value = "ADMIN";
@@ -1670,7 +1703,7 @@ function configureApiUrl() {
 
 function verifyAdminPass(actionLabel) {
   if (currentSession && currentSession.role === "ADMIN") return true;
-  const pass = prompt(`Nhập mật khẩu Phòng Đào tạo để ${actionLabel} (Mặc định: CDHY@2026):`);
+  const pass = prompt(`Nhập mật khẩu Quản trị Phòng Đào tạo để ${actionLabel}:`);
   if (pass === null) return false;
   if (pass !== (appState.adminPass || "CDHY@2026")) {
     alert("❌ Sai mật khẩu Phòng Đào tạo! Thao tác bị từ chối.");
@@ -1694,7 +1727,7 @@ function updateLockUI() {
 }
 
 async function toggleGradeLock() {
-  const pass = prompt("Nhập mật khẩu Phòng Đào tạo để thay đổi trạng thái Khóa/Mở sổ điểm (Mặc định: CDHY@2026):");
+  const pass = prompt("Nhập mật khẩu Quản trị Phòng Đào tạo để thay đổi trạng thái Khóa/Mở sổ điểm:");
   if (pass === null) return;
   if (pass !== (appState.adminPass || "CDHY@2026")) {
     alert("❌ Sai mật khẩu Phòng Đào tạo!");
@@ -1804,7 +1837,7 @@ async function loadState() {
     }
     setSyncStatus("💻 Chế độ Offline (Máy cá nhân)");
     applyLogo();
-      updateLockUI();
+    updateLockUI();
     const targetCls = (savedActiveCls && appState.classes[savedActiveCls]) ? savedActiveCls : (appState.activeClassId || Object.keys(appState.classes)[0]);
     selectClass(targetCls);
   }
@@ -1834,7 +1867,7 @@ async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
   }
 }
 
-async function saveCurrentSubjectCloud() {
+async function saveCurrentSubjectCloud(auditDetail = "") {
   localStorage.setItem("CDHY_TRAINING_STATE_V1", JSON.stringify(appState));
   if (isCloudMode()) {
     const cls = getActiveClass();
@@ -1849,7 +1882,8 @@ async function saveCurrentSubjectCloud() {
         subjectGrades: cls.grades[sub.code] || {},
         txCols: sub.txCols || 1,
         dkCols: sub.dkCols || 1,
-        teacherName: currentTeacher
+        teacherName: currentTeacher,
+        auditDetail: auditDetail || `Cập nhật bảng điểm ${sub.code} (${cls.code})`
       });
       setSyncStatus(`✅ Đã lưu điểm (${res.time})`, "#bbf7d0");
     } catch (err) {
@@ -1949,13 +1983,22 @@ function updateClassBanner() {
 }
 
 // ==================== CALCULATIONS (CREDIT SYSTEM - 6 SCENARIOS) ====================
+function round1Decimal(num) {
+  if (num === null || num === undefined || isNaN(num)) return null;
+  return Math.round((Number(num) + Number.EPSILON) * 10) / 10;
+}
+
 function parseExamInput(raw) {
   if (raw === null || raw === undefined) return { type: "empty", num: null, display: "" };
   const s = String(raw).trim().replace(",", ".");
   if (s === "" || s === "-") return { type: "empty", num: null, display: "" };
   const upper = s.toUpperCase();
-  if (upper === "VT" || upper === "BT" || upper === "V") {
-    return { type: "absent", num: 0, display: upper };
+  // Tách vắng thi có lý do (VCP, CP) với vắng thi không lý do (VKP, KP, VT, BT, V)
+  if (upper === "VCP" || upper === "CP") {
+    return { type: "excused", num: null, display: upper };
+  }
+  if (upper === "VKP" || upper === "KP" || upper === "VT" || upper === "BT" || upper === "V") {
+    return { type: "unexcused", num: 0, display: upper };
   }
   const n = parseFloat(s);
   if (isNaN(n)) return { type: "empty", num: null, display: "" };
@@ -1965,11 +2008,9 @@ function parseExamInput(raw) {
 
 function isStudentNotEligibleExam(gradeObj) {
   if (!gradeObj) return false;
-  // Nếu GV đã tích chọn thủ công thì luôn là Không đủ ĐK thi
   if (gradeObj.banned === true) return true;
-  // Nếu GV chủ động bỏ tích thủ công (banned === false và manualUnbanned === true) thì tôn trọng lựa chọn của GV
   if (gradeObj.manualUnbanned === true) return false;
-  // Tự động xác định Không đủ ĐK thi khi Điểm QT (ĐTBKT) < 5.0 (theo Thông tư 04/2022/TT-BLĐTBXH)
+  // Không đủ điều kiện dự thi khi Điểm TBC (TX & ĐK) < 5,0 theo Thông tư số 79/2026/TT-BGDĐT
   let sumWeighted = 0, sumWeight = 0;
   (gradeObj.tx || []).forEach(v => {
     if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 1; sumWeight += 1; }
@@ -1978,19 +2019,19 @@ function isStudentNotEligibleExam(gradeObj) {
     if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 2; sumWeight += 2; }
   });
   if (sumWeight > 0) {
-    const rawDtbkt = sumWeighted / sumWeight;
-    if (rawDtbkt < 5.0) return true;
+    const dtbktRounded = round1Decimal(sumWeighted / sumWeight);
+    if (dtbktRounded < 5.0) return true;
   }
   return false;
 }
 
-// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT
-function convertScoreToLetterAndGpa4(rawFinal10) {
-  // Khóa chặt mốc cận: xét đạt trên giá trị thực trước khi làm tròn; < 5.0 (kể cả 4.99) là F (0 điểm Hệ 4)
-  if (rawFinal10 === null || rawFinal10 === undefined || isNaN(rawFinal10)) {
+// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT:
+// Làm tròn điểm học phần đến 1 chữ số thập phân RỒI MỚI quy đổi sang điểm chữ và thang điểm 4 (VD: 4,96 -> 5,0 -> D)
+function convertScoreToLetterAndGpa4(score10) {
+  if (score10 === null || score10 === undefined || isNaN(score10)) {
     return { letter: "", gpa4: null, passed: false };
   }
-  const val = Number(rawFinal10);
+  const val = round1Decimal(score10);
   if (val < 5.0) {
     return { letter: "F", gpa4: 0, passed: false };
   }
@@ -2010,6 +2051,13 @@ function classifyRankByGpa4_TT79(gpa4) {
   return "Yếu";
 }
 
+function stepDownRankTT79(rank, steps = 1) {
+  const order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình", "Yếu"];
+  const idx = order.indexOf(rank);
+  if (idx === -1 || steps <= 0) return rank;
+  return order[Math.min(order.length - 1, idx + steps)];
+}
+
 function calcSubjectResult(gradeObj) {
   if (!gradeObj) return null;
   let sumWeighted = 0, sumWeight = 0;
@@ -2021,19 +2069,20 @@ function calcSubjectResult(gradeObj) {
   });
 
   const rawDtbkt = sumWeight > 0 ? (sumWeighted / sumWeight) : null;
-  const dtbkt = rawDtbkt !== null ? Math.round(rawDtbkt * 10) / 10 : null;
+  const dtbkt = rawDtbkt !== null ? round1Decimal(rawDtbkt) : null;
   const banned = isStudentNotEligibleExam(gradeObj);
 
   const ex1 = parseExamInput(gradeObj.thi1);
   const ex2 = parseExamInput(gradeObj.thi2);
+  const exCt = parseExamInput(gradeObj.thiCT);
 
-  // Kịch bản 2: Không đủ ĐK thi (GV tích hoặc tự động tích khi Điểm QT < 5,0) => khóa ô thi, mặc định ghi "Học lại"
   if (banned) {
     return {
       dtbkt, dhp1: null, dhp2: null,
+      firstAttempt10: 0, firstAttemptGpa4: 0, firstAttemptPassed: false,
       rawFinal10: 0, final10: 0,
       letter: "F", gpa4: 0,
-      passed: false, isRetake: false,
+      passed: false, isRetake: false, isImprove: false,
       isNotEligibleExam: true,
       thiLaiText: "", hocLaiText: "Học lại",
       statusText: "Không đủ ĐK thi",
@@ -2041,18 +2090,17 @@ function calcSubjectResult(gradeObj) {
     };
   }
 
-  // Kịch bản 1: Chưa nhập điểm gì => để trống, không nhảy Học lại / Thi lại
-  if (rawDtbkt === null && ex1.type === "empty" && ex2.type === "empty") {
+  if (rawDtbkt === null && ex1.type === "empty" && ex2.type === "empty" && exCt.type === "empty") {
     return null;
   }
 
-  // Có điểm QT (>= 5,0) nhưng chưa nhập Thi L1 và Thi L2 => chờ thi
-  if (ex1.type === "empty" && ex2.type === "empty") {
+  if (ex1.type === "empty" && ex2.type === "empty" && exCt.type === "empty") {
     return {
       dtbkt, dhp1: null, dhp2: null,
+      firstAttempt10: null, firstAttemptGpa4: null, firstAttemptPassed: false,
       rawFinal10: null, final10: null,
       letter: "", gpa4: null,
-      passed: false, isRetake: false,
+      passed: false, isRetake: false, isImprove: false,
       isNotEligibleExam: false,
       thiLaiText: "", hocLaiText: "",
       statusText: "Chưa đủ điểm",
@@ -2060,80 +2108,126 @@ function calcSubjectResult(gradeObj) {
     };
   }
 
-  // Tính ĐHP L1 trên giá trị thực (Điểm QT 40% + Thi L1 60%)
-  let rawDhp1 = null;
-  if (ex1.type === "absent") {
-    rawDhp1 = 0;
+  // Tính điểm thi lần 1 (đã làm tròn 1 chữ số thập phân trước khi quy đổi điểm chữ)
+  let dhp1 = null;
+  let isExcusedAbsent1 = false;
+  if (ex1.type === "excused") {
+    // Vắng thi có lý do (VCP/CP): chưa tính 0 điểm, được dự thi bù và vẫn tính là thi lần 1
+    isExcusedAbsent1 = true;
+    dhp1 = null;
+  } else if (ex1.type === "unexcused") {
+    // Vắng thi không lý do (VKP/VT/BT): điểm 0
+    dhp1 = 0;
   } else if (ex1.type === "score") {
-    rawDhp1 = rawDtbkt !== null ? (rawDtbkt * 0.4 + ex1.num * 0.6) : ex1.num;
+    const r1 = dtbkt !== null ? (dtbkt * 0.4 + ex1.num * 0.6) : ex1.num;
+    dhp1 = round1Decimal(r1);
   }
-  const dhp1 = rawDhp1 !== null ? Math.round(rawDhp1 * 10) / 10 : null;
+
+  const conv1 = dhp1 !== null ? convertScoreToLetterAndGpa4(dhp1) : { letter: "", gpa4: null, passed: false };
 
   let thiLaiText = "";
   let hocLaiText = "";
-  let rawFinal10 = rawDhp1;
+  let final10 = dhp1;
   let dhp2 = null;
   let isRetake = false;
+  let isImprove = false;
+  let firstAttempt10 = dhp1;
+  let firstAttemptGpa4 = conv1.gpa4;
+  let firstAttemptPassed = conv1.passed;
 
-  // Theo Thông tư 79/2026/TT-BGDĐT: ngưỡng đạt môn học/mô-đun là < 5,0 (kể cả 4,99) hoặc Thi L1 bị 0 / bỏ thi (VT, BT) => "Thi lại"
-  const needRetakeExam = (ex1.type === "absent") ||
-                         (ex1.type === "score" && ex1.num === 0) ||
-                         (rawDhp1 !== null && rawDhp1 < 5.0);
-
-  if (ex2.type === "empty") {
-    if (needRetakeExam) {
-      thiLaiText = "Thi lại";
+  // Xử lý thi bù (do VCP) hoặc thi lại (do L1 trượt < 5.0 hoặc vắng không lý do)
+  if (isExcusedAbsent1) {
+    if (ex2.type === "empty") {
+      thiLaiText = "Vắng có phép (Chờ thi)";
+    } else if (ex2.type === "excused") {
+      thiLaiText = "Vắng có phép";
+      final10 = null;
+    } else if (ex2.type === "unexcused") {
+      dhp2 = 0;
+      final10 = 0;
+      firstAttempt10 = 0;
+      firstAttemptGpa4 = 0;
+      firstAttemptPassed = false;
+      hocLaiText = "Học lại";
+    } else if (ex2.type === "score") {
+      const r2 = dtbkt !== null ? (dtbkt * 0.4 + ex2.num * 0.6) : ex2.num;
+      dhp2 = round1Decimal(r2);
+      final10 = dhp2;
+      // Thi bù cho vắng có lý do vẫn được tính là điểm thi lần 1 (Điều 24 TT 79)
+      firstAttempt10 = dhp2;
+      const c2 = convertScoreToLetterAndGpa4(dhp2);
+      firstAttemptGpa4 = c2.gpa4;
+      firstAttemptPassed = c2.passed;
+      if (!c2.passed) {
+        hocLaiText = "Học lại";
+      }
     }
   } else {
-    isRetake = true;
-    thiLaiText = "Thi lại";
+    const needRetakeExam = (ex1.type === "unexcused") ||
+                           (ex1.type === "score" && ex1.num === 0) ||
+                           (dhp1 !== null && dhp1 < 5.0);
 
-    if (ex2.type === "absent" || (ex2.type === "score" && ex2.num === 0)) {
-      // Thi lại (L2) bị 0 điểm hoặc bỏ thi (VT, BT) => hủy toàn bộ KQ học lần 1 và ghi "Học lại"
-      rawFinal10 = 0;
-      dhp2 = 0;
-      hocLaiText = "Học lại";
+    if (ex2.type === "empty") {
+      if (needRetakeExam) {
+        thiLaiText = "Thi lại";
+      }
     } else {
-      const rawDhp2 = rawDtbkt !== null ? (rawDtbkt * 0.4 + ex2.num * 0.6) : ex2.num;
-      dhp2 = Math.round(rawDhp2 * 10) / 10;
-      rawFinal10 = rawDhp2;
+      isRetake = true;
+      thiLaiText = "Thi lại";
 
-      if (rawDhp2 < 5.0) {
-        // Thi lại (L2) nhưng kết quả vẫn < 5,0 (kể cả 4,99) => ghi "Thi lại" và "Học lại"
+      if (ex2.type === "unexcused" || ex2.type === "excused" || (ex2.type === "score" && ex2.num === 0)) {
+        dhp2 = 0;
+        final10 = 0;
         hocLaiText = "Học lại";
-      } else {
-        // Thi lại (L2) đạt từ 5,0 trở lên => cột Thi lại ghi "Thi lại", cột Học lại để trống
-        hocLaiText = "";
+      } else if (ex2.type === "score") {
+        const r2 = dtbkt !== null ? (dtbkt * 0.4 + ex2.num * 0.6) : ex2.num;
+        dhp2 = round1Decimal(r2);
+        final10 = dhp2;
+        if (dhp2 < 5.0) {
+          hocLaiText = "Học lại";
+        }
       }
     }
   }
 
-  if (rawFinal10 === null) {
+  // Xử lý Thi cải thiện điểm (dành cho học phần đã đạt >= 5.0; lấy kết quả cao nhất giữa lần đã đạt và lần thi cải thiện)
+  if (exCt.type === "score" && final10 !== null && final10 >= 5.0) {
+    const rCt = dtbkt !== null ? (dtbkt * 0.4 + exCt.num * 0.6) : exCt.num;
+    const dhpCt = round1Decimal(rCt);
+    if (dhpCt > final10) {
+      final10 = dhpCt;
+      isImprove = true;
+    }
+  }
+
+  if (final10 === null) {
     return {
-      dtbkt, dhp1, dhp2, rawFinal10: null, final10: null,
-      letter: "", gpa4: null, passed: false, isRetake,
+      dtbkt, dhp1, dhp2,
+      firstAttempt10, firstAttemptGpa4, firstAttemptPassed,
+      rawFinal10: null, final10: null,
+      letter: "", gpa4: null, passed: false, isRetake, isImprove,
       isNotEligibleExam: false,
-      thiLaiText, hocLaiText, statusText: "Chưa đủ điểm", isGradable: false
+      thiLaiText, hocLaiText,
+      statusText: isExcusedAbsent1 ? "Vắng có phép (Chờ thi)" : "Chưa đủ điểm",
+      isGradable: false
     };
   }
 
-  const conv = convertScoreToLetterAndGpa4(rawFinal10);
-  let final10 = Math.round(rawFinal10 * 10) / 10;
-  // Khóa chặt mốc cận: nếu trượt (< 5.0 thực tế) mà làm tròn lên 5.0 thì giữ hiển thị 4.9
-  if (!conv.passed && final10 >= 5.0) {
-    final10 = 4.9;
-  }
+  const conv = convertScoreToLetterAndGpa4(final10);
 
   return {
-    dtbkt, dhp1, dhp2, rawFinal10, final10,
-    letter: conv.letter, gpa4: conv.gpa4, passed: conv.passed, isRetake,
+    dtbkt, dhp1, dhp2,
+    firstAttempt10, firstAttemptGpa4, firstAttemptPassed,
+    rawFinal10: final10, final10,
+    letter: conv.letter, gpa4: conv.gpa4, passed: conv.passed, isRetake, isImprove,
     isNotEligibleExam: false,
     thiLaiText, hocLaiText,
-    statusText: conv.passed ? (isRetake ? "Đạt (Thi lại)" : "Đạt") : (hocLaiText ? "Học lại" : "Chờ thi lại"),
+    statusText: conv.passed
+      ? (isImprove ? "Đạt (Cải thiện)" : (isRetake ? "Đạt (Thi lại)" : "Đạt"))
+      : (hocLaiText ? "Học lại" : "Chờ thi lại"),
     isGradable: true
   };
 }
-
 // ==================== TAB 1: NHẬP ĐIỂM HỌC PHẦN ====================
 function populateSemesters() {
   const cls = getActiveClass();
@@ -2261,7 +2355,7 @@ function renderScoreTable() {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   const canEditScore = perm.allowed;
   const lockBanner = !canEditScore ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">${perm.reason}</span>` : '';
-  metaBar.innerHTML = `<strong>Mã HP:</strong> ${sub.code} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em>Ghi chú: Ô thi có thể nhập số hoặc <strong>VT</strong>, <strong>BT</strong> (vắng/bỏ thi)</em>${lockBanner}`;
+  metaBar.innerHTML = `<strong>Mã HP:</strong> ${escapeHtml(sub.code)} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em>Ghi chú ô thi: nhập số hoặc <strong>VCP</strong> (vắng có lý do), <strong>VKP / VT</strong> (vắng không lý do)</em>${lockBanner}`;
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
@@ -2277,6 +2371,7 @@ function renderScoreTable() {
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
+    <th rowspan="2">Thi CT<br>(Cải thiện)</th>
     <th rowspan="2">ĐHP<br>(Hệ 10)</th>
     <th rowspan="2">Điểm<br>Chữ</th>
     <th rowspan="2">Điểm<br>Hệ 4</th>
@@ -2317,8 +2412,8 @@ function renderScoreTable() {
 
     rows += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${st.id}</strong></td>
-      <td class="text-left">${st.name}</td>`;
+      <td><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="text-left">${escapeHtml(st.name)}</td>`;
 
     for (let i = 0; i < txCount; i++) {
       const val = g.tx[i] !== undefined ? g.tx[i] : "";
@@ -2339,6 +2434,7 @@ function renderScoreTable() {
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
+      <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thiCT ?? "")}" placeholder="" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${st.id}','thiCT',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
@@ -2348,7 +2444,7 @@ function renderScoreTable() {
   });
 
   // Dòng tổng cộng đếm tự động số lượt Thi lại và Học lại ở cuối bảng
-  const labelSpan = 3 + txCount + dkCount + 6;
+  const labelSpan = 3 + txCount + dkCount + 8;
   rows += `<tr style="background:#f1f5f9;font-weight:bold;">
     <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG LƯỢT THI LẠI / HỌC LẠI:</td>
     <td style="color:#b45309;font-weight:700;">${totalThiLai} lượt</td>
@@ -2384,7 +2480,7 @@ function normalizeExamCellValue(rawVal) {
   const s = String(rawVal).trim().replace(",", ".");
   if (s === "" || s === "-") return "";
   const upper = s.toUpperCase();
-  if (upper === "VT" || upper === "BT" || upper === "V") return upper;
+  if (["VCP", "CP", "VKP", "KP", "VT", "BT", "V"].includes(upper)) return upper;
   const n = parseFloat(s);
   if (isNaN(n)) return "";
   return Math.max(0, Math.min(10, n));
@@ -2397,28 +2493,42 @@ function updateGrade(stId, field, index, rawVal) {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) { alert(perm.reason); renderScoreTable(); return; }
   if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
-  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", banned: false };
+  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", banned: false };
+
+  const gRef = cls.grades[sub.code][stId];
+  let oldVal = "";
+  let newVal = "";
+  let fieldLabel = field;
 
   if (field === "tx" || field === "dk") {
+    oldVal = gRef[field][index] ?? "";
     const val = rawVal === "" ? "" : Math.max(0, Math.min(10, parseFloat(String(rawVal).replace(",", "."))));
-    cls.grades[sub.code][stId][field][index] = isNaN(val) ? "" : val;
-    // Khi GV thay đổi điểm QT, đồng bộ lại trạng thái tự động của cột Không đủ ĐK thi
-    delete cls.grades[sub.code][stId].manualUnbanned;
-    const autoNotEligible = isStudentNotEligibleExam({ ...cls.grades[sub.code][stId], banned: false });
-    cls.grades[sub.code][stId].banned = autoNotEligible;
+    newVal = isNaN(val) ? "" : val;
+    gRef[field][index] = newVal;
+    fieldLabel = `${field.toUpperCase()}${index + 1}`;
+    delete gRef.manualUnbanned;
+    const autoNotEligible = isStudentNotEligibleExam({ ...gRef, banned: false });
+    gRef.banned = autoNotEligible;
     if (autoNotEligible) {
-      cls.grades[sub.code][stId].thi1 = "";
-      cls.grades[sub.code][stId].thi2 = "";
+      gRef.thi1 = "";
+      gRef.thi2 = "";
+      gRef.thiCT = "";
     }
   } else {
-    if (isStudentNotEligibleExam(cls.grades[sub.code][stId])) {
-      alert("⚠️ Sinh viên đang được đánh dấu Không đủ ĐK thi. Bỏ tích cột Không đủ ĐK thi trước khi nhập điểm thi!");
+    if (isStudentNotEligibleExam(gRef)) {
+      alert("⚠️ Sinh viên đang được đánh dấu Không đủ ĐK thi (Điểm TBC < 5,0).");
       renderScoreTable();
       return;
     }
-    cls.grades[sub.code][stId][field] = normalizeExamCellValue(rawVal);
+    oldVal = gRef[field] ?? "";
+    newVal = normalizeExamCellValue(rawVal);
+    gRef[field] = newVal;
+    fieldLabel = field === "thi1" ? "Thi L1" : (field === "thi2" ? "Thi L2" : "Thi Cải thiện");
   }
-  saveCurrentSubjectCloud();
+  const stObj = (cls.students || []).find(s => s.id === stId);
+  const stName = stObj ? stObj.name : stId;
+  const auditMsg = `[${cls.code} - ${sub.code}] SV ${stId} (${stName}): sửa ${fieldLabel} từ "${oldVal}" -> "${newVal}"`;
+  saveCurrentSubjectCloud(auditMsg);
   renderScoreTable();
   renderGpaTable();
 }
@@ -2428,7 +2538,7 @@ function parseVnScore(raw, maxVal = 10, allowExamCode = false) {
   const cleaned = String(raw).trim().replace(",", ".");
   if (cleaned === "" || cleaned === "-") return null;
   const upper = cleaned.toUpperCase();
-  if (upper === "V" || upper === "VT" || upper === "BT") {
+  if (["VCP", "CP", "VKP", "KP", "V", "VT", "BT"].includes(upper)) {
     return allowExamCode ? upper : null;
   }
   const num = parseFloat(cleaned);
@@ -2445,6 +2555,7 @@ function getScoreSlotDescriptors(sub) {
   slots.push({ field: "tbc_txdk", index: 0, label: "Điểm TBC (TX & ĐK) [Tự động]" });
   slots.push({ field: "thi1", index: 0, label: "Thi L1" });
   slots.push({ field: "thi2", index: 0, label: "Thi L2" });
+  slots.push({ field: "thiCT", index: 0, label: "Thi CT (Cải thiện)" });
   return slots;
 }
 
@@ -2476,7 +2587,7 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
     scoreCells.forEach((cellVal, cOffset) => {
       const slot = slots[startSlotIdx + cOffset];
       if (!slot) return;
-      const isExam = slot.field === "thi1" || slot.field === "thi2";
+      const isExam = slot.field === "thi1" || slot.field === "thi2" || slot.field === "thiCT";
       if (isExam && isStudentNotEligibleExam(gObj)) return;
       const parsed = parseVnScore(cellVal, 10, isExam);
       if (parsed !== null) {
@@ -2515,7 +2626,7 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
     cells.forEach((cVal, cOffset) => {
       const slot = slots[startSlotIdx + cOffset];
       if (!slot) return;
-      const isExam = slot.field === "thi1" || slot.field === "thi2";
+      const isExam = slot.field === "thi1" || slot.field === "thi2" || slot.field === "thiCT";
       if (isExam && isStudentNotEligibleExam(gObj)) return;
       const parsed = parseVnScore(cVal, 10, isExam);
       if (parsed !== null) {
@@ -2762,9 +2873,9 @@ function renderGpaTable() {
 
     html += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${st.id}</strong></td>
-      <td class="text-left">${st.name}</td>
-      <td>${st.dob || ""}</td>
+      <td><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="text-left">${escapeHtml(st.name)}</td>
+      <td>${escapeHtml(st.dob || "")}</td>
       <td>${stat.tcReg}</td>
       <td><strong style="color:#15803d;">${stat.tcPassed}</strong> / ${stat.requiredGradTc}</td>
       <td style="color:${stat.tcFailed > 0 ? '#dc2626' : '#64748b'};font-weight:600;">${stat.tcFailed}</td>
@@ -2812,16 +2923,16 @@ function renderStudentTable() {
 
   tbody.innerHTML = filtered.map((st, i) => `<tr>
     <td>${i + 1}</td>
-    <td><input type="text" value="${st.id}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
-    <td class="text-left"><input type="text" value="${st.name}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
-    <td><input type="text" value="${st.dob || ''}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
+    <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
+    <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
+    <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
     <td>
       <select onchange="editStudent('${st.id}','gender',this.value)">
         <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
         <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
       </select>
     </td>
-    <td><input type="text" value="${st.note || ''}" style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
+    <td><input type="text" value="${escapeHtml(st.note || '')}" style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
     <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button></td>
   </tr>`).join("");
 }
@@ -2922,8 +3033,8 @@ function renderCurriculumTable() {
     const safeCode = s.code.replace(/'/g, "\'");
     return `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${s.code}</strong></td>
-      <td class="text-left">${s.name}</td>
+      <td><strong>${escapeHtml(s.code)}</strong></td>
+      <td class="text-left">${escapeHtml(s.name)}</td>
       <td>Học kỳ ${s.semester}</td>
       <td><strong>${s.tc}</strong></td>
       <td>${s.hours}</td>
@@ -3340,8 +3451,8 @@ function renderConductTable() {
 
     rows += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${st.id}</strong></td>
-      <td class="text-left">${st.name}</td>`;
+      <td><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="text-left">${escapeHtml(st.name)}</td>`;
 
     yearsToShow.forEach(y => {
       const s1 = y * 2 - 1;
@@ -3474,14 +3585,14 @@ function renderRbacTable() {
       : `<span style="color:#94a3b8;font-size:11.5px;">Chưa gán</span>`;
 
     const teachBadges = (t.teaching || []).length > 0
-      ? t.teaching.map(x => `<div style="font-size:11.5px;text-align:left;padding:1px 0;">• <strong>${x.classId}</strong>: ${x.subjectCode} - ${x.subjectName || ''}</div>`).join("")
+      ? t.teaching.map(x => `<div style="font-size:11.5px;text-align:left;padding:1px 0;">• <strong>${escapeHtml(x.classId)}</strong>: ${escapeHtml(x.subjectCode)} - ${escapeHtml(x.subjectName || '')}</div>`).join("")
       : `<span style="color:#94a3b8;font-size:11.5px;">Chưa gán môn dạy</span>`;
 
     return `<tr>
       <td>${idx + 1}</td>
-      <td><input type="text" value="${t.id}" ${!isAdmin ? "disabled" : ""} style="width:95px;font-weight:bold;" onchange="editTeacherAccount('${t.id}','id',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${t.name}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','name',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${t.dept || ''}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','dept',this.value)" /></td>
+      <td><input type="text" value="${escapeHtml(t.id)}" ${!isAdmin ? "disabled" : ""} style="width:95px;font-weight:bold;" onchange="editTeacherAccount('${t.id}','id',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(t.name)}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','name',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(t.dept || '')}" ${!isAdmin ? "disabled" : ""} style="width:100%;" onchange="editTeacherAccount('${t.id}','dept',this.value)" /></td>
       <td><input type="text" value="${isAdmin ? (t.pass || '123456') : '••••••'}" ${!isAdmin ? "disabled" : ""} style="width:95px;text-align:center;" onchange="editTeacherAccount('${t.id}','pass',this.value)" /></td>
       <td>${hrBadges}</td>
       <td>${teachBadges}</td>
@@ -3766,8 +3877,8 @@ function printExamEligibilityOfficial() {
 
     bodyRows += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${st.id}</strong></td>
-      <td class="text-left">${st.name}</td>
+      <td><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="text-left">${escapeHtml(st.name)}</td>
       <td>${st.dob || ""}</td>
       <td><strong>${tbcStr}</strong></td>
       <td><strong>${dkStr}</strong></td>
@@ -3898,6 +4009,7 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
+    <th rowspan="2">Thi CT<br>(Cải thiện)</th>
     <th rowspan="2">ĐHP<br>(Hệ 10)</th>
     <th rowspan="2">Điểm<br>Chữ</th>
     <th rowspan="2">Điểm<br>Hệ 4</th>
@@ -3935,8 +4047,8 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
 
     bodyHtml += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${st.id}</strong></td>
-      <td class="text-left">${st.name}</td>`;
+      <td><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="text-left">${escapeHtml(st.name)}</td>`;
 
     for (let i = 0; i < txCount; i++) {
       const v = (g.tx && g.tx[i] !== undefined && g.tx[i] !== "") ? g.tx[i] : "";
@@ -3950,12 +4062,14 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     const tbcStr = hasAnyQt ? res.dtbkt.toFixed(1) : "-";
     const thi1Str = isNotEligible ? "KĐĐK" : (g.thi1 ?? "");
     const thi2Str = isNotEligible ? "" : (g.thi2 ?? "");
+    const thiCtStr = isNotEligible ? "" : (g.thiCT ?? "");
 
     bodyHtml += `
       <td><strong>${tbcStr}</strong></td>
       <td><strong>${hasAnyQt ? res.dtbkt.toFixed(1) : "-"}</strong></td>
       <td>${thi1Str}</td>
       <td>${thi2Str}</td>
+      <td>${thiCtStr}</td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td><strong>${res && res.letter ? res.letter : "-"}</strong></td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
@@ -3966,7 +4080,7 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
   });
 
   if (cls.students.length === 0) {
-    bodyHtml += `<tr><td colspan="${13 + txCount + dkCount}">Lớp chưa có danh sách sinh viên.</td></tr>`;
+    bodyHtml += `<tr><td colspan="${14 + txCount + dkCount}">Lớp chưa có danh sách sinh viên.</td></tr>`;
   }
   bodyHtml += `</tbody>`;
 
@@ -4313,9 +4427,13 @@ function openTranscript(stId) {
   cls.subjects.forEach((sub, idx) => {
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
     const res = calcSubjectResult(g);
+    const thiParts = [];
+    if (g && g.thi1 !== "" && g.thi1 !== null && g.thi1 !== undefined) thiParts.push(g.thi1);
+    if (g && g.thi2 !== "" && g.thi2 !== null && g.thi2 !== undefined) thiParts.push(g.thi2);
+    if (g && g.thiCT !== "" && g.thiCT !== null && g.thiCT !== undefined) thiParts.push(`CT:${g.thiCT}`);
     const thiStr = (g && isStudentNotEligibleExam(g))
       ? 'Không đủ ĐK thi'
-      : (g ? (g.thi2 !== "" && g.thi2 !== null && g.thi2 !== undefined ? `${g.thi1 ?? '-'} / ${g.thi2}` : (g.thi1 ?? '-')) : '-');
+      : (thiParts.length > 0 ? thiParts.join(' / ') : '-');
 
     let ketQuaStr = "-";
     if (!res || !res.isGradable || res.final10 === null) {
@@ -4636,7 +4754,7 @@ function exportSubjectExcel() {
   if (!sub) return;
   const sem = document.getElementById("selSemester").value;
   const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
-  const cols = 13 + (sub.txCols || 1) + (sub.dkCols || 1);
+  const cols = 14 + (sub.txCols || 1) + (sub.dkCols || 1);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Học kỳ: <strong>${sem}</strong> | Học phần: <strong>${sub.code} - ${sub.name}</strong> (${sub.tc} TC - ${sub.hours} giờ)`;
   downloadOfficialExcel("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, board.tableHtml, `BangDiem_${cls.code}_${sub.code}.xls`, cols, true);
 }
@@ -5321,11 +5439,11 @@ function renderTeachingHoursTable() {
     const calc = getTeachingRowHours(r);
     return `<tr>
       <td>${idx + 1}</td>
-      <td class="text-left"><input type="text" value="${r.teacherName || ''}" style="width:100%;" onchange="updateTeachingHourField('${r.id}','teacherName',this.value)" /></td>
-      <td><input type="text" value="${r.classCode || ''}" style="width:95px;font-weight:600;" onchange="updateTeachingHourField('${r.id}','classCode',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(r.teacherName || '')}" style="width:100%;" onchange="updateTeachingHourField('${r.id}','teacherName',this.value)" /></td>
+      <td><input type="text" value="${escapeHtml(r.classCode || '')}" style="width:95px;font-weight:600;" onchange="updateTeachingHourField('${r.id}','classCode',this.value)" /></td>
       <td><input type="number" min="0" max="500" class="score-input" value="${r.studentCount ?? 0}" onchange="updateTeachingHourField('${r.id}','studentCount',this.value)" /></td>
       <td><input type="number" min="1" max="12" class="score-input" style="width:42px;" value="${r.semester ?? 1}" onchange="updateTeachingHourField('${r.id}','semester',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${r.subjectLabel || ''}" placeholder="Mã & tên học phần / nhiệm vụ..." style="width:100%;" onchange="updateTeachingHourField('${r.id}','subjectLabel',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(r.subjectLabel || '')}" placeholder="Mã & tên học phần / nhiệm vụ..." style="width:100%;" onchange="updateTeachingHourField('${r.id}','subjectLabel',this.value)" /></td>
       <td><input type="number" step="0.5" min="0" class="score-input" value="${r.ltHours ?? 0}" onchange="updateTeachingHourField('${r.id}','ltHours',this.value)" /></td>
       <td><input type="number" step="0.5" min="0" class="score-input" value="${r.thHours ?? 0}" onchange="updateTeachingHourField('${r.id}','thHours',this.value)" /></td>
       <td><input type="number" step="0.05" min="0.5" max="2.0" class="score-input" value="${r.coef ?? 1.0}" onchange="updateTeachingHourField('${r.id}','coef',this.value)" /></td>
@@ -5440,7 +5558,7 @@ function printTeachingHoursOfficial() {
     </table>
     <div style="text-align:center; margin:10px 0 8px;">
       <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO</div>
-      <div style="font-size:11.5pt; margin-top:4px;"><em>(Áp dụng theo Quy định ban hành kèm theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026)</em></div>
+      <div style="font-size:11.5pt; margin-top:4px;"><em>(Áp dụng theo Thông tư số 05/2026/TT-BGDĐT và Quyết định số 296/QĐ-CĐHY ngày 30/10/2026)</em></div>
       <div style="font-size:11.5pt; margin-top:2px;"><strong>Phạm vi:</strong> ${cohTxt} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${semTxt} &nbsp;|&nbsp; <strong>Định mức thực hiện:</strong> ${qInfo.adjustedQuota.toFixed(1)} giờ chuẩn (Trực tiếp tối thiểu 70%: ${qInfo.minDirectTeaching.toFixed(1)}h)</div>
     </div>
     ${tblHtml}
@@ -5463,7 +5581,7 @@ function exportTeachingHoursWord() {
   const cohTxt = document.getElementById("selHoursCohort") ? document.getElementById("selHoursCohort").selectedOptions[0].textContent : "Tất cả các khóa";
   const semTxt = document.getElementById("selHoursSemester") ? document.getElementById("selHoursSemester").selectedOptions[0].textContent : "Cả năm học";
   const tblHtml = buildOfficialTeachingHoursHtml();
-  downloadOfficialWord("BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO", `<strong>Phạm vi:</strong> ${cohTxt} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${semTxt} &nbsp;|&nbsp; <strong>Định mức thực hiện (QĐ 296/QĐ-CĐHY):</strong> ${qInfo.adjustedQuota.toFixed(1)} giờ chuẩn`, tblHtml, "BangTinhGioGiang_CDHY.doc", "", true);
+  downloadOfficialWord("BẢNG TÍNH GIỜ GIẢNG CHUẨN CỦA NHÀ GIÁO", `<strong>Phạm vi:</strong> ${cohTxt} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${semTxt} &nbsp;|&nbsp; <strong>Định mức thực hiện (TT 05/2026/TT-BGDĐT &amp; QĐ 296/QĐ-CĐHY):</strong> ${qInfo.adjustedQuota.toFixed(1)} giờ chuẩn`, tblHtml, "BangTinhGioGiang_CDHY.doc", "", true);
 }
 
 function exportTeachingHoursExcel() {
