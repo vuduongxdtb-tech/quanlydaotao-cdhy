@@ -415,11 +415,11 @@
                 <th>TC ĐK</th>
                 <th>TC Đạt (Tích lũy)</th>
                 <th>TC Nợ</th>
-                <th>ĐTB Tích lũy (Hệ 10)</th>
-                <th>ĐTB Tích lũy (Hệ 4 - GPA)</th>
-                <th>Xếp loại Học lực</th>
-                <th>Môn Điều kiện (GDTC, QP-AN)</th>
-                <th>ĐRL / Xếp loại RL</th>
+                <th>ĐTB Tích lũy<br>(Hệ 10 / Hệ 4)</th>
+                <th>ĐTB Học bổng<br>(Thi L1 - Đ.24)</th>
+                <th>Xếp loại Học lực<br>(Sau xét hạ bậc)</th>
+                <th>Môn ĐK &amp;<br>Thực tập</th>
+                <th>ĐRL / Kỷ luật</th>
                 <th>Trạng thái Xét Tốt nghiệp</th>
                 <th class="no-print">Phiếu điểm</th>
               </tr>
@@ -2789,11 +2789,38 @@ function isSubjectInScope(subSem, scopeVal) {
   return s === Number(scopeVal);
 }
 
+function isInternshipSubject(sub) {
+  const n = (sub.name || "").toLowerCase();
+  return n.includes("thực tập");
+}
+
+function getStudentDisciplineStatus(cls, stId) {
+  if (!cls.discipline) cls.discipline = {};
+  return cls.discipline[stId] || "NONE"; // NONE | CANH_CAO | DINH_CHI
+}
+
+function setStudentDisciplineStatus(stId, statusVal) {
+  const cls = getActiveClass();
+  if (!cls) return;
+  if (!verifyAdminPass("cập nhật trạng thái kỷ luật sinh viên")) {
+    renderGpaTable();
+    return;
+  }
+  if (!cls.discipline) cls.discipline = {};
+  cls.discipline[stId] = statusVal;
+  saveState(`Cập nhật kỷ luật SV ${stId} (${cls.code}): ${statusVal}`);
+  renderGpaTable();
+}
+
 function computeStudentGpa(cls, stId, scopeSem = "ALL") {
   let tcReg = 0, tcPassed = 0, tcFailed = 0;
   let sum10 = 0, sum4 = 0, tcForGpa = 0;
+  let sumSchol10 = 0, sumSchol4 = 0, tcSchol = 0;
   let condTotal = 0, condPassed = 0;
+  let internTotal = 0, internPassed = 0;
   let scopeTotalTc = 0;
+  let hasRetakeOrRelearn = false;
+  let tcRetakeOrRelearn = 0;
 
   cls.subjects.forEach(sub => {
     if (!isSubjectInScope(sub.semester, scopeSem)) return;
@@ -2809,8 +2836,26 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
     const tc = Number(sub.tc);
     scopeTotalTc += tc;
 
+    if (isInternshipSubject(sub)) {
+      internTotal++;
+      if (res && res.passed) internPassed++;
+    }
+
     if (res && res.isGradable && res.final10 !== null) {
       tcReg += tc;
+
+      // ĐTB xét học bổng tính theo điểm thi lần 1 (Điều 24 TT 79/2026/TT-BGDĐT)
+      if (res.firstAttempt10 !== null && res.firstAttemptGpa4 !== null) {
+        sumSchol10 += res.firstAttempt10 * tc;
+        sumSchol4 += res.firstAttemptGpa4 * tc;
+        tcSchol += tc;
+      }
+
+      if (res.isRetake || res.hocLaiText === "Học lại" || !res.firstAttemptPassed) {
+        hasRetakeOrRelearn = true;
+        tcRetakeOrRelearn += tc;
+      }
+
       if (res.passed) {
         tcPassed += tc;
         sum10 += res.final10 * tc;
@@ -2829,10 +2874,33 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
 
   const gpa10 = tcForGpa > 0 ? (sum10 / tcForGpa) : 0;
   const gpa4 = tcForGpa > 0 ? (sum4 / tcForGpa) : 0;
+  const schol10 = tcSchol > 0 ? (sumSchol10 / tcSchol) : 0;
+  const schol4 = tcSchol > 0 ? (sumSchol4 / tcSchol) : 0;
 
+  const discipline = getStudentDisciplineStatus(cls, stId);
+  const isDisciplined = discipline === "CANH_CAO" || discipline === "DINH_CHI";
+  const isSuspended = discipline === "DINH_CHI";
+
+  const requiredGradTc = scopeSem === "ALL"
+    ? cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0)
+    : scopeTotalTc;
+
+  const relearnOver10Pct = requiredGradTc > 0 && ((tcRetakeOrRelearn / requiredGradTc) > 0.10);
+
+  let rawRank = "Chưa xếp loại";
   let rank = "Chưa xếp loại";
+  let downgradeReasons = [];
+
   if (tcForGpa > 0) {
-    rank = classifyRankByGpa4_TT79(gpa4);
+    rawRank = classifyRankByGpa4_TT79(gpa4);
+    rank = rawRank;
+    // Hạ 1 mức xếp loại khi bị kỷ luật, thi lại, hoặc học lại quá 10% tín chỉ
+    if (isDisciplined || hasRetakeOrRelearn || relearnOver10Pct) {
+      rank = stepDownRankTT79(rawRank, 1);
+      if (isDisciplined) downgradeReasons.push("Kỷ luật");
+      if (hasRetakeOrRelearn) downgradeReasons.push("Thi lại/Học lại");
+      if (relearnOver10Pct) downgradeReasons.push(">10% TC học lại");
+    }
   }
 
   const cSummary = computeStudentConduct(cls, stId);
@@ -2849,12 +2917,18 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
     conductText = (sObj && sObj.score !== null) ? `<strong>${sObj.score}</strong> (${sObj.rank})` : "-";
   }
 
-  const requiredGradTc = scopeSem === "ALL"
-    ? cls.subjects.filter(s => !s.isCondition).reduce((a, b) => a + Number(b.tc), 0)
-    : scopeTotalTc;
-  const eligibleGrad = (tcPassed >= requiredGradTc) && (condPassed >= condTotal) && (gpa4 >= 2.00) && (requiredGradTc > 0);
+  // Điều kiện tốt nghiệp: Đủ TC tích lũy + GPA >= 2.00 + Đạt môn điều kiện + Thực tập đạt + Không đình chỉ học tập
+  const internOk = internPassed >= internTotal;
+  const eligibleGrad = (tcPassed >= requiredGradTc) && (condPassed >= condTotal) && internOk && !isSuspended && (gpa4 >= 2.00) && (requiredGradTc > 0);
 
-  return { tcReg, tcPassed, tcFailed, gpa10, gpa4, rank, condPassed, condTotal, eligibleGrad, requiredGradTc, conductText };
+  return {
+    tcReg, tcPassed, tcFailed,
+    gpa10, gpa4, schol10, schol4,
+    rawRank, rank, downgradeReasons,
+    condPassed, condTotal, internPassed, internTotal, internOk,
+    discipline, isSuspended,
+    eligibleGrad, requiredGradTc, conductText
+  };
 }
 
 function renderGpaTable() {
@@ -2876,8 +2950,12 @@ function renderGpaTable() {
   cls.students.forEach((st, idx) => {
     const stat = computeStudentGpa(cls, st.id, scope);
     if (stat.eligibleGrad) eligibleCount++;
-    if (stat.tcFailed > 0 || (stat.tcReg > 0 && stat.gpa4 < 2.0)) warningCount++;
+    if (stat.tcFailed > 0 || (stat.tcReg > 0 && stat.gpa4 < 2.0) || stat.isSuspended) warningCount++;
     if (stat.tcReg > 0) { avgGpa4 += stat.gpa4; gradedSt++; }
+
+    const rankNote = stat.downgradeReasons.length > 0
+      ? `<div style="font-size:10.5px;color:#b45309;font-weight:600;">(Hạ 1 bậc: ${stat.downgradeReasons.join(", ")})</div>`
+      : "";
 
     html += `<tr>
       <td>${idx + 1}</td>
@@ -2887,16 +2965,32 @@ function renderGpaTable() {
       <td>${stat.tcReg}</td>
       <td><strong style="color:#15803d;">${stat.tcPassed}</strong> / ${stat.requiredGradTc}</td>
       <td style="color:${stat.tcFailed > 0 ? '#dc2626' : '#64748b'};font-weight:600;">${stat.tcFailed}</td>
-      <td><strong>${stat.gpa10.toFixed(2)}</strong></td>
-      <td><strong style="color:#0f4c81;">${stat.gpa4.toFixed(2)}</strong></td>
-      <td><strong>${stat.rank}</strong></td>
-      <td>${stat.condPassed}/${stat.condTotal} đạt</td>
-      <td>${stat.conductText}</td>
+      <td><strong>${stat.gpa10.toFixed(2)}</strong> / <strong style="color:#0f4c81;">${stat.gpa4.toFixed(2)}</strong></td>
+      <td style="background:#f0f9ff;" title="ĐTB xét học bổng tính theo điểm thi lần 1 (Điều 24 TT 79/2026/TT-BGDĐT)"><strong>${stat.schol10.toFixed(2)}</strong> / <span style="color:#0369a1;font-weight:700;">${stat.schol4.toFixed(2)}</span></td>
+      <td><strong>${stat.rank}</strong>${rankNote}</td>
+      <td>ĐK: ${stat.condPassed}/${stat.condTotal}<br>TT: ${stat.internPassed}/${stat.internTotal}</td>
+      <td>
+        <div>${stat.conductText}</div>
+        <select class="no-print" style="font-size:11px;padding:2px 4px;margin-top:3px;" onchange="setStudentDisciplineStatus('${st.id}', this.value)">
+          <option value="NONE" ${stat.discipline === "NONE" ? "selected" : ""}>Không kỷ luật</option>
+          <option value="CANH_CAO" ${stat.discipline === "CANH_CAO" ? "selected" : ""}>Kỷ luật Cảnh cáo</option>
+          <option value="DINH_CHI" ${stat.discipline === "DINH_CHI" ? "selected" : ""}>Đình chỉ học tập</option>
+        </select>
+      </td>
       <td>${(() => {
+        if (stat.isSuspended) {
+          return '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:10px;font-weight:700;">Đình chỉ học tập (Chưa đủ ĐK)</span>';
+        }
         if (scope === "ALL") {
-          return stat.eligibleGrad
-            ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>'
-            : '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Đang tích lũy</span>';
+          if (stat.eligibleGrad) {
+            return '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đủ ĐK Tốt nghiệp</span>';
+          }
+          const lack = [];
+          if (stat.tcPassed < stat.requiredGradTc) lack.push("Thiếu TC");
+          if (stat.condPassed < stat.condTotal) lack.push("Chưa đạt môn ĐK");
+          if (!stat.internOk) lack.push("Chưa đạt Thực tập");
+          if (stat.gpa4 < 2.0) lack.push("GPA < 2.0");
+          return `<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:600;">Chưa đủ ĐK (${lack.join(", ") || "Đang học"})</span>`;
         }
         if (stat.tcReg === 0) return '<span style="color:#94a3b8;">Chưa có điểm</span>';
         return (stat.tcFailed === 0 && stat.gpa4 >= 2.0)
@@ -2911,7 +3005,7 @@ function renderGpaTable() {
   statsDiv.innerHTML = `
     <div class="stat-card"><h4>Tổng số Sinh viên</h4><div class="val">${cls.students.length} SV</div></div>
     <div class="stat-card" style="border-left-color:#16a34a;"><h4>${scope === 'ALL' ? 'Đủ ĐK Tốt nghiệp' : 'Đạt 100% Tín chỉ'}</h4><div class="val">${eligibleCount} SV</div></div>
-    <div class="stat-card" style="border-left-color:#dc2626;"><h4>Nợ tín chỉ / Cảnh báo</h4><div class="val">${warningCount} SV</div></div>
+    <div class="stat-card" style="border-left-color:#dc2626;"><h4>Nợ TC / Đình chỉ / Cảnh báo</h4><div class="val">${warningCount} SV</div></div>
     <div class="stat-card" style="border-left-color:#d97706;"><h4>GPA Trung bình Lớp (Hệ 4)</h4><div class="val">${gradedSt > 0 ? (avgGpa4 / gradedSt).toFixed(2) : "0.00"}</div></div>
   `;
 }
