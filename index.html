@@ -2435,10 +2435,18 @@ function renderScoreTable() {
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${st.id}','thi1',0,this.value)" /></td>
       <td><input type="text" class="score-input" ${examDisabledAttr} value="${isNotEligible ? "" : (g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${st.id}','thi2',0,this.value)" /></td>
       <td style="background:#f0f9ff;"><input type="text" class="score-input" ${examDisabledAttr} style="${examDisabled ? '' : 'border-color:#0284c7;background:#ffffff;'}" value="${isNotEligible ? "" : (g.thiCT ?? "")}" placeholder="CT" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${st.id}','thiCT',0,this.value)" /></td>
-      <td class="${res && res.isRetake ? 'underline-retake' : ''}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
+      <td class="${res && res.isRetake ? 'underline-retake' : ''}" title="${res && res.isRetake ? 'Điểm có thi lại (gạch chân 2 nét)' : (res && res.isImprove ? 'Điểm đã áp dụng Thi cải thiện' : 'Điểm học phần')}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
-      <td style="color:#b45309;font-weight:700;">${res && res.thiLaiText ? res.thiLaiText : ""}</td>
+      <td style="${(() => {
+        if (!res || !res.thiLaiText) return '';
+        if (res.thiLaiText.includes('Vắng có phép')) return 'background:#e0f2fe;color:#0369a1;font-weight:700;';
+        return 'background:#fef3c7;color:#b45309;font-weight:700;';
+      })()}" title="${(() => {
+        if (!res || !res.thiLaiText) return '';
+        if (res.thiLaiText.includes('Vắng có phép')) return 'Vắng có phép (VCP/CP): bảo lưu điểm QT, thi bù tính lần 1';
+        return 'Vắng không lý do (VKP/KP/VT/BT) hoặc điểm L1 < 5.0: tính 0 điểm / thi lại';
+      })()}">${res && res.thiLaiText ? res.thiLaiText : ""}</td>
       <td style="color:#dc2626;font-weight:700;${res && res.hocLaiText ? 'background:#fee2e2;' : ''}">${res && res.hocLaiText ? res.hocLaiText : ""}</td>
     </tr>`;
   });
