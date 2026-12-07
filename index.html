@@ -1329,6 +1329,45 @@
   </div>
 </div>
 
+<!-- MODAL CHUYỂN HSSV BẢO LƯU QUAY TRỞ LẠI ĐÚNG LỚP NGÀNH NGHỀ -->
+<div class="modal-backdrop" id="transferStudentModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header" style="background:#0369a1;">
+      <h3>↪️ Chuyển HSSV Quay Trở Lại / Chuyển Lớp Đúng Ngành Nghề</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('transferStudentModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:11px;">
+      <div id="transferStudentInfo" style="background:#f0f9ff; border:1px solid #bae6fd; padding:8px 12px; border-radius:6px; font-size:12.5px; color:#0c4a6e;"></div>
+
+      <div>
+        <label style="font-size:12px; font-weight:700;">1. Chọn lớp đích (đúng ngành/nghề, khóa học tiếp nhận HSSV):</label>
+        <select id="transferTargetClassSel" style="width:100%; margin-top:4px;"></select>
+      </div>
+
+      <div>
+        <label style="font-size:12px; font-weight:700;">2. Trạng thái học tập của HSSV khi vào lớp mới:</label>
+        <select id="transferNewStatusSel" style="width:100%; margin-top:4px;">
+          <option value="DANG_HOC">Đang học (HSSV bảo lưu quay trở lại học tiếp)</option>
+          <option value="BAO_LUU">Bảo lưu</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="font-size:12px; font-weight:700;">3. Ghi chú quyết định tiếp nhận / bảo lưu (tùy chọn):</label>
+        <input type="text" id="transferNoteInput" placeholder="VD: Học lại từ HK3 theo QĐ tiếp nhận số .../QĐ-CĐHY" style="width:100%; margin-top:4px;" />
+      </div>
+
+      <div style="font-size:12px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:5px; line-height:1.4;">
+        <strong>Cơ chế tự động:</strong> Hệ thống sẽ chuyển hồ sơ HSSV sang lớp đích, mang theo toàn bộ điểm học phần và điểm rèn luyện đã tích lũy ở lớp cũ (nếu mã học phần trùng nhau), đồng thời xóa khỏi danh sách lớp nguồn để tránh trùng sĩ số.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('transferStudentModal')">Hủy</button>
+      <button class="btn btn-primary" onclick="executeTransferStudent()">✅ Xác nhận Chuyển lớp</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ==================== DỮ LIỆU GỐC K66B (PHỤ LỤC I, II, III, IV - CĐHY) ====================
 const RAW_K66B_DATA = {
@@ -3514,7 +3553,10 @@ function renderStudentTable() {
         </select>
       </td>
       <td><input type="text" value="${escapeHtml(st.note || '')}" placeholder="Số QĐ bảo lưu / nghỉ học..." style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
-      <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button></td>
+      <td class="no-print" style="white-space:nowrap;">
+        <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${st.id}')" title="Chuyển HSSV (đặc biệt SV bảo lưu quay lại học) sang đúng lớp ngành/nghề mục tiêu">↪️ Chuyển lớp</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button>
+      </td>
     </tr>`;
   }).join("");
 }
@@ -4325,8 +4367,7 @@ function parseHomeroomFromText(rawHr) {
   const s = String(rawHr).trim();
   if (!s || ["-", "không", "không có", "chưa có", "trống"].includes(s.toLowerCase())) return [];
   const allClassCodes = Object.keys(appState.classes || {});
-  const tokens = s.split(/[,;/
-]+/).map(x => x.trim()).filter(Boolean);
+  const tokens = s.split(/[,;/\n]+/).map(x => x.trim()).filter(Boolean);
   const res = [];
   tokens.forEach(tok => {
     const matched = allClassCodes.find(c => c.toLowerCase() === tok.toLowerCase());
@@ -4343,8 +4384,7 @@ function parseTeachingFromText(rawTeach) {
     return [];
   }
   const allClasses = Object.values(appState.classes || {});
-  const chunks = s.split(/[;
-]+/).map(x => x.trim()).filter(Boolean);
+  const chunks = s.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
   const items = [];
 
   chunks.forEach(ch => {
@@ -7032,6 +7072,111 @@ function processBulkCurriculumPaste() {
   renderCurriculumTable();
   renderGpaTable();
   alert(`✅ Đã nạp thành công ${parsedSubjects.length} học phần / mô-đun vào khung chương trình của lớp ${cls.code}!`);
+}
+
+// ==================== CHUYỂN HSSV BẢO LƯU QUAY TRỞ LẠI ĐÚNG LỚP NGÀNH NGHỀ ====================
+let transferringStudentId = null;
+
+function openTransferStudentModal(stId) {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const sPerm = getPermissionForStudentManage(cls.id);
+  if (!sPerm.allowed) return alert(sPerm.reason);
+
+  const st = (cls.students || []).find(s => s.id === stId);
+  if (!st) return;
+
+  transferringStudentId = stId;
+  document.getElementById("transferStudentInfo").innerHTML =
+    `HSSV: <strong>${escapeHtml(st.name)}</strong> (Mã SV: <strong>${escapeHtml(st.id)}</strong>) &nbsp;|&nbsp; Lớp hiện tại: <strong>${escapeHtml(cls.code)}</strong> (${escapeHtml(cls.major)}) &nbsp;|&nbsp; Trạng thái hiện tại: <strong>${getStudentStatusLabel(getStudentStudyStatus(st))}</strong>`;
+
+  const targetSel = document.getElementById("transferTargetClassSel");
+  const otherClasses = Object.values(appState.classes || {}).filter(c => c.id !== cls.id);
+  if (otherClasses.length === 0) {
+    return alert("⚠️ Hiện chưa có lớp nào khác trên hệ thống để chuyển sang! Thầy hãy tạo thêm lớp hoặc khởi tạo khóa mới trước.");
+  }
+
+  targetSel.innerHTML = otherClasses.map(c =>
+    `<option value="${escapeAttr(c.id)}">${escapeHtml(c.code)} — ${escapeHtml(c.major)} (Khóa ${escapeHtml(c.cohort || "")})</option>`
+  ).join("");
+
+  document.getElementById("transferNewStatusSel").value = "DANG_HOC";
+  document.getElementById("transferNoteInput").value = st.note || "";
+  document.getElementById("transferStudentModal").classList.add("show");
+}
+
+function executeTransferStudent() {
+  const srcCls = getActiveClass();
+  if (!srcCls || !transferringStudentId) return;
+  const sPerm = getPermissionForStudentManage(srcCls.id);
+  if (!sPerm.allowed) return alert(sPerm.reason);
+
+  const targetClsId = document.getElementById("transferTargetClassSel").value;
+  const destCls = appState.classes && appState.classes[targetClsId];
+  if (!destCls) return alert("⚠️ Không tìm thấy lớp đích được chọn!");
+
+  const stIdx = (srcCls.students || []).findIndex(s => s.id === transferringStudentId);
+  if (stIdx === -1) return alert("⚠️ Không tìm thấy sinh viên trong lớp hiện tại!");
+
+  const stObj = srcCls.students[stIdx];
+  const newStatus = document.getElementById("transferNewStatusSel").value || "DANG_HOC";
+  const customNote = document.getElementById("transferNoteInput").value.trim();
+
+  if (!Array.isArray(destCls.students)) destCls.students = [];
+  if (destCls.students.some(s => s.id.toLowerCase() === stObj.id.toLowerCase())) {
+    return alert(`⚠️ Mã sinh viên "${stObj.id}" đã tồn tại trong lớp đích "${destCls.code}"!`);
+  }
+
+  // Chuyển bảng điểm học phần của sinh viên sang lớp đích
+  if (!destCls.grades) destCls.grades = {};
+  Object.keys(srcCls.grades || {}).forEach(subCode => {
+    const gMap = srcCls.grades[subCode];
+    if (gMap && gMap[stObj.id]) {
+      if (!destCls.grades[subCode]) destCls.grades[subCode] = {};
+      destCls.grades[subCode][stObj.id] = JSON.parse(JSON.stringify(gMap[stObj.id]));
+      delete gMap[stObj.id];
+    }
+  });
+
+  // Chuyển điểm rèn luyện của sinh viên sang lớp đích
+  if (srcCls.conduct && srcCls.conduct[stObj.id]) {
+    if (!destCls.conduct) destCls.conduct = {};
+    destCls.conduct[stObj.id] = JSON.parse(JSON.stringify(srcCls.conduct[stObj.id]));
+    delete srcCls.conduct[stObj.id];
+  }
+
+  // Chuyển trạng thái kỷ luật nếu có
+  if (srcCls.discipline && srcCls.discipline[stObj.id]) {
+    if (!destCls.discipline) destCls.discipline = {};
+    destCls.discipline[stObj.id] = srcCls.discipline[stObj.id];
+    delete srcCls.discipline[stObj.id];
+  }
+
+  // Xóa khỏi lớp cũ & thêm vào lớp đích với trạng thái mới
+  srcCls.students.splice(stIdx, 1);
+  const movedStudent = {
+    ...stObj,
+    status: newStatus,
+    note: customNote || `Chuyển từ ${srcCls.code}`
+  };
+  destCls.students.push(movedStudent);
+
+  saveState(`Chuyển SV ${stObj.id} (${stObj.name}) từ lớp ${srcCls.code} sang lớp ${destCls.code} [${getStudentStatusLabel(newStatus)}]`);
+  closeModal("transferStudentModal");
+  transferringStudentId = null;
+
+  updateClassBanner();
+  renderStudentTable();
+  renderScoreTable();
+  renderGpaTable();
+  renderConductTable();
+
+  const goTarget = confirm(`✅ Đã chuyển thành công HSSV "${stObj.name}" (${stObj.id}) sang lớp "${destCls.code}" (${destCls.major})!
+
+Thầy có muốn chuyển ngay sang xem lớp "${destCls.code}" không?`);
+  if (goTarget) {
+    selectClass(destCls.id);
+  }
 }
 
 // Khởi chạy hệ thống
