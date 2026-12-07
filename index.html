@@ -372,6 +372,7 @@
               <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
               <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi (có chữ ký GV nhập, Khoa, Phòng ĐT, BGH)">🖨️ In Bảng ĐK Dự thi (A4)</button>
+              <button class="btn btn-danger btn-sm" onclick="openRetakeSummaryModal()" title="Tổng hợp danh sách học sinh học lại của các lớp kèm đầy đủ môn học lại và nguyên nhân">📋 DS Học lại các lớp</button>
               <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xls)</button>
             </div>
@@ -1135,6 +1136,73 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('auditLogModal')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TỔNG HỢP DANH SÁCH HỌC SINH HỌC LẠI CỦA CÁC LỚP -->
+<div class="modal-backdrop" id="retakeSummaryModal">
+  <div class="modal" style="max-width:1100px; width:96%;">
+    <div class="modal-header" style="background:#b91c1c;">
+      <h3>📋 Danh sách Tổng hợp Học sinh / Sinh viên Học lại các lớp (Kèm môn học lại &amp; nguyên nhân)</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('retakeSummaryModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#fef2f2; padding:8px 12px; border:1px solid #fecaca; border-radius:6px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="font-size:12px; font-weight:700; color:#7f1d1d;">Phạm vi lớp:</label>
+          <select id="retakeFilterClass" onchange="renderRetakeSummaryTable()" style="min-width:190px;">
+            <option value="ALL">Tất cả các lớp toàn trường</option>
+          </select>
+          <label style="font-size:12px; font-weight:700; color:#7f1d1d;">Khóa:</label>
+          <select id="retakeFilterCohort" onchange="renderRetakeSummaryTable()">
+            <option value="ALL">Tất cả khóa</option>
+          </select>
+          <label style="font-size:12px; font-weight:700; color:#7f1d1d;">Học kỳ:</label>
+          <select id="retakeFilterSem" onchange="renderRetakeSummaryTable()">
+            <option value="ALL">Tất cả học kỳ</option>
+            <option value="1">Học kỳ 1</option>
+            <option value="2">Học kỳ 2</option>
+            <option value="3">Học kỳ 3</option>
+            <option value="4">Học kỳ 4</option>
+            <option value="5">Học kỳ 5</option>
+            <option value="6">Học kỳ 6</option>
+          </select>
+          <input type="text" id="retakeSearchInput" placeholder="Tìm Mã SV, Họ tên, Môn học..." style="width:210px;" oninput="renderRetakeSummaryTable()" />
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="printRetakeSummaryOfficial()">🖨️ In DS Học lại (A4)</button>
+          <button class="btn btn-outline btn-sm" onclick="exportRetakeSummaryWord()">📝 Xuất Word (.doc)</button>
+          <button class="btn btn-success btn-sm" onclick="exportRetakeSummaryExcel()">📥 Xuất Excel (.xls)</button>
+        </div>
+      </div>
+
+      <div id="retakeSummaryStatsBar" style="font-size:12.5px; color:#1e293b; background:#f8fafc; border:1px solid #cbd5e1; padding:7px 12px; border-radius:6px;"></div>
+
+      <div class="table-wrap" style="max-height:58vh; overflow-y:auto;">
+        <table id="retakeSummaryTable">
+          <thead>
+            <tr>
+              <th style="width:40px;">STT</th>
+              <th style="width:115px;">Lớp</th>
+              <th style="width:105px;">Mã HSSV</th>
+              <th style="min-width:155px;">Họ và tên</th>
+              <th style="width:92px;">Ngày sinh</th>
+              <th style="width:72px;">Mã HP/MĐ</th>
+              <th style="min-width:175px;">Tên môn học / mô-đun học lại</th>
+              <th style="width:46px;">Số TC</th>
+              <th style="width:42px;">HK</th>
+              <th style="width:95px;">Điểm chi tiết<br>(TBC / L1 / L2)</th>
+              <th style="width:62px;">ĐHP<br>(Hệ 10)</th>
+              <th style="min-width:190px;">Nguyên nhân học lại</th>
+            </tr>
+          </thead>
+          <tbody id="retakeSummaryTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('retakeSummaryModal')">Đóng</button>
     </div>
   </div>
 </div>
@@ -6000,6 +6068,277 @@ function filterAuditLogsUI() {
       <td class="text-left" style="${detailStyle}">${escapeHtml(item.detail)}</td>
     </tr>`;
   }).join("");
+}
+
+// ==================== TỔNG HỢP DANH SÁCH HỌC SINH HỌC LẠI CÁC LỚP ====================
+function analyzeRetakeReasonDetail(g, res) {
+  if (!g || !res || res.hocLaiText !== "Học lại") return null;
+
+  const tbcStr = res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-";
+  const ex1 = parseExamInput(g.thi1);
+  const ex2 = parseExamInput(g.thi2);
+  const l1Str = ex1.type === "empty" ? "-" : (ex1.type === "score" ? (res.dhp1 !== null ? res.dhp1.toFixed(1) : ex1.display) : ex1.display);
+  const l2Str = ex2.type === "empty" ? "-" : (ex2.type === "score" ? (res.dhp2 !== null ? res.dhp2.toFixed(1) : ex2.display) : ex2.display);
+
+  const reasons = [];
+  if (res.isNotEligibleExam) {
+    if (res.dtbkt !== null && res.dtbkt < 5.0) {
+      reasons.push(`Không đủ ĐK dự thi do Điểm TBC (TX & ĐK) = ${tbcStr} < 5,0`);
+    } else {
+      reasons.push("Không đủ ĐK dự thi (Nghỉ quá giờ / Vi phạm quy chế)");
+    }
+  } else {
+    if (ex1.type === "unexcused") {
+      reasons.push(`Thi L1 vắng không lý do (${ex1.display} = 0đ)`);
+    } else if (ex1.type === "score" && res.dhp1 !== null && res.dhp1 < 5.0) {
+      reasons.push(`Thi L1 không đạt (ĐHP L1 = ${res.dhp1.toFixed(1)} < 5,0)`);
+    }
+
+    if (ex2.type === "unexcused") {
+      reasons.push(`Thi lại (L2) vắng không lý do (${ex2.display} = 0đ)`);
+    } else if (ex2.type === "excused") {
+      reasons.push(`Thi lại (L2) vắng mặt (${ex2.display})`);
+    } else if (ex2.type === "score" && res.dhp2 !== null && res.dhp2 < 5.0) {
+      reasons.push(`Thi lại (L2) không đạt (ĐHP L2 = ${res.dhp2.toFixed(1)} < 5,0)`);
+    }
+  }
+
+  if (reasons.length === 0) {
+    reasons.push(`Điểm tổng kết học phần = ${res.final10 !== null ? res.final10.toFixed(1) : "0.0"} < 5,0 (Điểm F)`);
+  }
+
+  return {
+    scoreDetail: `${tbcStr} / ${l1Str} / ${l2Str}`,
+    final10Str: res.final10 !== null ? res.final10.toFixed(1) : "0.0",
+    reasonText: reasons.join("; ")
+  };
+}
+
+function collectAllRetakeRecords() {
+  const records = [];
+  Object.values(appState.classes || {}).forEach(cls => {
+    (cls.students || []).forEach(st => {
+      (cls.subjects || []).forEach(sub => {
+        const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
+        if (!g) return;
+        const res = calcSubjectResult(g);
+        if (res && res.hocLaiText === "Học lại") {
+          const info = analyzeRetakeReasonDetail(g, res);
+          records.push({
+            classId: cls.id,
+            classCode: cls.code,
+            major: cls.major || "",
+            system: cls.system || "",
+            cohort: cls.cohort || "",
+            studentId: st.id,
+            studentName: st.name,
+            dob: st.dob || "",
+            subCode: sub.code,
+            subName: sub.name,
+            tc: sub.tc,
+            semester: sub.semester,
+            scoreDetail: info ? info.scoreDetail : "-",
+            final10Str: info ? info.final10Str : "0.0",
+            reasonText: info ? info.reasonText : "Không đạt (< 5,0)"
+          });
+        }
+      });
+    });
+  });
+  return records;
+}
+
+function openRetakeSummaryModal() {
+  const clsSel = document.getElementById("retakeFilterClass");
+  const cohSel = document.getElementById("retakeFilterCohort");
+  const classes = Object.values(appState.classes || {});
+  const cohorts = [...new Set(classes.map(c => c.cohort).filter(Boolean))];
+
+  clsSel.innerHTML = `<option value="ALL">Tất cả các lớp (${classes.length} lớp)</option>` +
+    classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code)} - ${escapeHtml(c.major)}</option>`).join("");
+  cohSel.innerHTML = `<option value="ALL">Tất cả khóa</option>` +
+    cohorts.map(k => `<option value="${escapeHtml(k)}">Khóa ${escapeHtml(k)}</option>`).join("");
+
+  document.getElementById("retakeSearchInput").value = "";
+  renderRetakeSummaryTable();
+  document.getElementById("retakeSummaryModal").classList.add("show");
+}
+
+function getFilteredRetakeRecords() {
+  const clsVal = document.getElementById("retakeFilterClass").value;
+  const cohVal = document.getElementById("retakeFilterCohort").value;
+  const semVal = document.getElementById("retakeFilterSem").value;
+  const q = (document.getElementById("retakeSearchInput").value || "").trim().toLowerCase();
+
+  return collectAllRetakeRecords().filter(r => {
+    if (clsVal !== "ALL" && r.classId !== clsVal) return false;
+    if (cohVal !== "ALL" && r.cohort !== cohVal) return false;
+    if (semVal !== "ALL" && String(r.semester) !== String(semVal)) return false;
+    if (q) {
+      const hay = `${r.classCode} ${r.studentId} ${r.studentName} ${r.subCode} ${r.subName} ${r.reasonText}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderRetakeSummaryTable() {
+  const tbody = document.getElementById("retakeSummaryTbody");
+  const statsBar = document.getElementById("retakeSummaryStatsBar");
+  const rows = getFilteredRetakeRecords();
+
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const uniqueClasses = new Set(rows.map(r => r.classId)).size;
+  const totalTcRetake = rows.reduce((acc, r) => acc + (Number(r.tc) || 0), 0);
+
+  statsBar.innerHTML = `<strong>Tổng hợp kết quả lọc:</strong> Có <strong style="color:#b91c1c;">${rows.length}</strong> lượt môn học lại của <strong style="color:#0f4c81;">${uniqueStudents}</strong> học sinh/sinh viên thuộc <strong>${uniqueClasses}</strong> lớp (Tổng khối lượng học lại: <strong>${totalTcRetake} TC</strong>).`;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12">Không có học sinh / sinh viên nào thuộc diện phải học lại trong phạm vi đang chọn.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, idx) => `<tr>
+    <td>${idx + 1}</td>
+    <td><strong>${escapeHtml(r.classCode)}</strong></td>
+    <td><strong>${escapeHtml(r.studentId)}</strong></td>
+    <td class="text-left">${escapeHtml(r.studentName)}</td>
+    <td>${escapeHtml(r.dob)}</td>
+    <td><strong>${escapeHtml(r.subCode)}</strong></td>
+    <td class="text-left">${escapeHtml(r.subName)}</td>
+    <td>${r.tc}</td>
+    <td>HK${r.semester}</td>
+    <td>${escapeHtml(r.scoreDetail)}</td>
+    <td style="color:#dc2626;font-weight:700;background:#fee2e2;">${escapeHtml(r.final10Str)}</td>
+    <td class="text-left" style="color:#991b1b;font-weight:600;">${escapeHtml(r.reasonText)}</td>
+  </tr>`).join("");
+}
+
+function buildRetakeSummaryOfficialTableHtml(rows) {
+  let body = "";
+  rows.forEach((r, idx) => {
+    body += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${escapeHtml(r.classCode)}</strong></td>
+      <td><strong>${escapeHtml(r.studentId)}</strong></td>
+      <td class="text-left">${escapeHtml(r.studentName)}</td>
+      <td>${escapeHtml(r.dob)}</td>
+      <td><strong>${escapeHtml(r.subCode)}</strong></td>
+      <td class="text-left">${escapeHtml(r.subName)}</td>
+      <td>${r.tc}</td>
+      <td>HK${r.semester}</td>
+      <td>${escapeHtml(r.scoreDetail)}</td>
+      <td><strong>${escapeHtml(r.final10Str)}</strong></td>
+      <td class="text-left">${escapeHtml(r.reasonText)}</td>
+    </tr>`;
+  });
+  if (!body) {
+    body = `<tr><td colspan="12">Không có dữ liệu học sinh học lại.</td></tr>`;
+  }
+  return `<table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:32px;">STT</th>
+        <th style="width:88px;">Lớp</th>
+        <th style="width:85px;">Mã HSSV</th>
+        <th style="width:140px;">Họ và tên</th>
+        <th style="width:72px;">Ngày sinh</th>
+        <th style="width:58px;">Mã HP</th>
+        <th style="width:155px;">Tên môn học / mô-đun học lại</th>
+        <th style="width:38px;">TC</th>
+        <th style="width:36px;">HK</th>
+        <th style="width:82px;">Điểm chi tiết<br>(TBC/L1/L2)</th>
+        <th style="width:48px;">ĐHP</th>
+        <th>Nguyên nhân học lại</th>
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+function printRetakeSummaryOfficial() {
+  const rows = getFilteredRetakeRecords();
+  const clsTxt = document.getElementById("retakeFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("retakeFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("retakeFilterSem").selectedOptions[0].textContent;
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const totalTcRetake = rows.reduce((acc, r) => acc + (Number(r.tc) || 0), 0);
+  const tblHtml = buildRetakeSummaryOfficialTableHtml(rows);
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Danh sách tổng hợp học sinh học lại các lớp - Trường Cao đẳng Hưng Yên</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 11pt; }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10pt; }
+    .data-table th, .data-table td { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../DSHL-CĐHY</div>
+        </td>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="text-align:center; margin:8px 0 6px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN PHẢI HỌC LẠI</div>
+      <div style="font-size:11.5pt; margin-top:4px;"><strong>Phạm vi:</strong> ${escapeHtml(clsTxt)} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(cohTxt)} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${escapeHtml(semTxt)}</div>
+    </div>
+    ${tblHtml}
+    <div style="margin-top:8px; font-size:10.5pt;"><strong>Tổng hợp chung:</strong> Tổng số lượt môn học lại: <strong>${rows.length}</strong> lượt của <strong>${uniqueStudents}</strong> HSSV (Tổng số tín chỉ học lại: <strong>${totalTcRetake} TC</strong>).</div>
+    <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>NGƯỜI LẬP BẢNG</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br><strong>${formatSignerNameForBoard(currentTeacher)}</strong></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>TRƯỞNG KHOA / BỘ MÔN</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>PHÒNG ĐÀO TẠO</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>BAN GIÁM HIỆU</strong><br><em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em></td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function exportRetakeSummaryWord() {
+  const rows = getFilteredRetakeRecords();
+  const clsTxt = document.getElementById("retakeFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("retakeFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("retakeFilterSem").selectedOptions[0].textContent;
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const totalTcRetake = rows.reduce((acc, r) => acc + (Number(r.tc) || 0), 0);
+  const tblHtml = buildRetakeSummaryOfficialTableHtml(rows);
+
+  const subInfo = `<strong>Phạm vi:</strong> ${escapeHtml(clsTxt)} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(cohTxt)} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${escapeHtml(semTxt)}`;
+  const summaryHtml = `<strong>Tổng hợp chung:</strong> Tổng số lượt môn học lại: <strong>${rows.length}</strong> lượt của <strong>${uniqueStudents}</strong> HSSV (Tổng số tín chỉ học lại: <strong>${totalTcRetake} TC</strong>).`;
+  downloadOfficialWord("DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN PHẢI HỌC LẠI", subInfo, tblHtml, `DanhSach_HocLai_CacLop_CDHY_${new Date().toISOString().slice(0,10)}.doc`, summaryHtml, true);
+}
+
+function exportRetakeSummaryExcel() {
+  const rows = getFilteredRetakeRecords();
+  const clsTxt = document.getElementById("retakeFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("retakeFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("retakeFilterSem").selectedOptions[0].textContent;
+  const tblHtml = buildRetakeSummaryOfficialTableHtml(rows);
+  const subInfo = `Phạm vi: <strong>${escapeHtml(clsTxt)}</strong> | Khóa: <strong>${escapeHtml(cohTxt)}</strong> | Học kỳ: <strong>${escapeHtml(semTxt)}</strong>`;
+  downloadOfficialExcel("DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN PHẢI HỌC LẠI", subInfo, tblHtml, `DanhSach_HocLai_CacLop_CDHY_${new Date().toISOString().slice(0,10)}.xls`, 12, true);
 }
 
 // Khởi chạy hệ thống
