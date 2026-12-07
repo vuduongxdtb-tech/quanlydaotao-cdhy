@@ -1769,6 +1769,16 @@ function escapeHtml(str) {
     .replace(/`/g, "&#96;");
 }
 
+function escapeJs(str) {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/"/g, "&quot;")
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r");
+}
+
 function escapeAttr(str) {
   return escapeHtml(str).replace(/\n/g, "&#10;").replace(/\r/g, "&#13;");
 }
@@ -2354,12 +2364,8 @@ async function saveCurrentSubjectCloud(auditDetail = "") {
 
 function applyLogo() {
   const box = document.getElementById("logoContainer");
-  const printSlot = document.getElementById("printLogoSlot");
-  if (appState.logoDataUrl) {
-    if (box) box.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
-    if (printSlot) printSlot.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
-  } else if (box && printSlot) {
-    printSlot.innerHTML = box.innerHTML;
+  if (appState.logoDataUrl && box) {
+    box.innerHTML = `<img src="${appState.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />`;
   }
 }
 
@@ -3438,7 +3444,7 @@ function renderGpaTable() {
       <td>ĐK: ${stat.condPassed}/${stat.condTotal}<br>TT: ${stat.internPassed}/${stat.internTotal}</td>
       <td>
         <div>${stat.conductText}</div>
-        <select class="no-print" style="font-size:11px;padding:2px 4px;margin-top:3px;" onchange="setStudentDisciplineStatus('${st.id}', this.value)">
+        <select class="no-print" style="font-size:11px;padding:2px 4px;margin-top:3px;" onchange="setStudentDisciplineStatus('${escapeJs(st.id)}', this.value)">
           <option value="NONE" ${stat.discipline === "NONE" ? "selected" : ""}>Không kỷ luật</option>
           <option value="CANH_CAO" ${stat.discipline === "CANH_CAO" ? "selected" : ""}>Kỷ luật Cảnh cáo</option>
           <option value="DINH_CHI" ${stat.discipline === "DINH_CHI" ? "selected" : ""}>Đình chỉ học tập</option>
@@ -3471,7 +3477,7 @@ function renderGpaTable() {
           ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:10px;font-weight:700;">Đạt (Không nợ TC)</span>'
           : '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:10px;font-weight:600;">Còn nợ / Cảnh báo</span>';
       })()}</td>
-      <td class="no-print"><button class="btn btn-outline btn-sm" onclick="openTranscript('${st.id}')">📄 Xem phiếu</button></td>
+      <td class="no-print"><button class="btn btn-outline btn-sm" onclick="openTranscript('${escapeJs(st.id)}')">📄 Xem phiếu</button></td>
     </tr>`;
   });
 
@@ -3539,27 +3545,27 @@ function renderStudentTable() {
       : (curSt === "BAO_LUU" ? "background:#fef3c7;color:#b45309;font-weight:700;border-color:#fcd34d;" : "background:#f0fdf4;color:#15803d;font-weight:600;border-color:#86efac;");
     return `<tr style="${rowStyle}">
       <td>${i + 1}</td>
-      <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
-      <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
+      <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${escapeJs(st.id)}','id',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','name',this.value)" /></td>
+      <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${escapeJs(st.id)}','dob',this.value)" /></td>
       <td>
-        <select onchange="editStudent('${st.id}','gender',this.value)">
+        <select onchange="editStudent('${escapeJs(st.id)}','gender',this.value)">
           <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
           <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
         </select>
       </td>
-      <td class="text-left"><input type="text" value="${escapeHtml(birthVal)}" placeholder="Nơi sinh..." style="width:100%;" onchange="editStudent('${st.id}','birthplace',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..." style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(birthVal)}" placeholder="Nơi sinh..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','birthplace',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','note',this.value)" /></td>
       <td class="no-print" style="white-space:nowrap;">
-        <select style="${selStyle}" onchange="editStudent('${st.id}','status',this.value)">
+        <select style="${selStyle}" onchange="editStudent('${escapeJs(st.id)}','status',this.value)">
           <option value="DANG_HOC" ${curSt === 'DANG_HOC' ? 'selected' : ''}>Đang học</option>
           <option value="BAO_LUU" ${curSt === 'BAO_LUU' ? 'selected' : ''}>Bảo lưu</option>
           <option value="NGHI_HOC" ${curSt === 'NGHI_HOC' ? 'selected' : ''}>Đã nghỉ học</option>
         </select>
       </td>
       <td class="no-print" style="white-space:nowrap;">
-        <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${st.id}')" title="Chuyển HSSV (đặc biệt SV bảo lưu quay lại học) sang đúng lớp ngành/nghề mục tiêu">↪️ Chuyển lớp</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${escapeJs(st.id)}')" title="Chuyển HSSV (đặc biệt SV bảo lưu quay lại học) sang đúng lớp ngành/nghề mục tiêu">↪️ Chuyển lớp</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${escapeJs(st.id)}')">Xóa</button>
       </td>
     </tr>`;
   }).join("");
