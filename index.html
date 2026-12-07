@@ -444,6 +444,12 @@
               <button class="btn btn-success btn-sm" onclick="exportStudentsExcel()">📥 Xuất DS Lớp (Excel)</button>
             </div>
             <div class="toolbar-group">
+              <select id="filterStudentStatus" onchange="renderStudentTable()" title="Lọc danh sách theo trạng thái học tập">
+                <option value="ALL">Tất cả trạng thái SV</option>
+                <option value="DANG_HOC">Đang học</option>
+                <option value="BAO_LUU">Bảo lưu</option>
+                <option value="NGHI_HOC">Đã nghỉ học / Thôi học</option>
+              </select>
               <input type="text" id="searchStudent" placeholder="Tìm theo Mã SV hoặc Họ tên..." oninput="renderStudentTable()" />
             </div>
           </div>
@@ -458,7 +464,8 @@
                 <th>Họ và tên</th>
                 <th style="width:120px;">Ngày sinh</th>
                 <th style="width:85px;">Giới tính</th>
-                <th>Nơi sinh / Ghi chú</th>
+                <th style="width:145px;">Trạng thái học tập</th>
+                <th>Nơi sinh / Ghi chú QĐ</th>
                 <th class="no-print" style="width:70px;">Thao tác</th>
               </tr>
             </thead>
@@ -2067,9 +2074,11 @@ function getPermissionForStudentManage(clsId) {
   }
   if (currentSession && currentSession.role === "TEACHER") {
     const t = (appState.teachers || []).find(x => x.id === currentSession.id);
-    if (t && (t.homeroom || []).includes(clsId)) return { allowed: true, reason: "" };
+    if (t && ((t.homeroom || []).includes(clsId) || (t.dept || "").toLowerCase().includes("công tác hssv"))) {
+      return { allowed: true, reason: "" };
+    }
   }
-  return { allowed: false, reason: `⛔ Chỉ Phòng Đào tạo hoặc Giáo viên Chủ nhiệm lớp ${clsId} mới có quyền chỉnh sửa danh sách sinh viên!` };
+  return { allowed: false, reason: `⛔ Chỉ Phòng Đào tạo, Phòng Công tác HSSV hoặc Giáo viên Chủ nhiệm lớp ${clsId} mới có quyền chỉnh sửa danh sách & trạng thái sinh viên!` };
 }
 
 function refreshAllTablesForPermission() {
@@ -2811,20 +2820,27 @@ function renderScoreTable() {
   let totalKhongDuDK = 0;
 
   cls.students.forEach((st, idx) => {
+    const stStatus = getStudentStudyStatus(st);
+    const isInactiveSt = (stStatus === "BAO_LUU" || stStatus === "NGHI_HOC");
     const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
     const res = calcSubjectResult(g);
     const isNotEligible = isStudentNotEligibleExam(g);
-    if (res && res.thiLaiText === "Thi lại") totalThiLai++;
-    if (res && res.hocLaiText === "Học lại") totalHocLai++;
-    if (isNotEligible) totalKhongDuDK++;
+    if (!isInactiveSt) {
+      if (res && res.thiLaiText === "Thi lại") totalThiLai++;
+      if (res && res.hocLaiText === "Học lại") totalHocLai++;
+      if (isNotEligible) totalKhongDuDK++;
+    }
 
-    const examDisabled = !canEditScore || isNotEligible;
+    const examDisabled = !canEditScore || isNotEligible || isInactiveSt;
     const examDisabledAttr = examDisabled ? "disabled style='background:#e2e8f0;color:#64748b;cursor:not-allowed;'" : "";
+    const statusBadge = stStatus === "BAO_LUU"
+      ? ` <span style="background:#fef3c7;color:#b45309;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;">[Bảo lưu]</span>`
+      : (stStatus === "NGHI_HOC" ? ` <span style="background:#fee2e2;color:#b91c1c;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;">[Đã nghỉ học]</span>` : "");
 
-    rows += `<tr>
+    rows += `<tr style="${isInactiveSt ? 'opacity:0.75;background:#f8fafc;' : ''}">
       <td>${idx + 1}</td>
       <td><strong>${escapeHtml(st.id)}</strong></td>
-      <td class="text-left">${escapeHtml(st.name)}</td>`;
+      <td class="text-left">${escapeHtml(st.name)}${statusBadge}</td>`;
 
     for (let i = 0; i < txCount; i++) {
       const val = g.tx[i] !== undefined ? g.tx[i] : "";
@@ -3389,6 +3405,13 @@ function renderGpaTable() {
         </select>
       </td>
       <td>${(() => {
+        const stStudyStatus = getStudentStudyStatus(st);
+        if (stStudyStatus === "NGHI_HOC") {
+          return '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:10px;font-weight:700;">Đã nghỉ học / Thôi học</span>';
+        }
+        if (stStudyStatus === "BAO_LUU") {
+          return '<span style="background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:10px;font-weight:700;">Đang bảo lưu kết quả</span>';
+        }
         if (stat.isSuspended) {
           return '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:10px;font-weight:700;">Đình chỉ học tập (Chưa đủ ĐK)</span>';
         }
@@ -3422,41 +3445,78 @@ function renderGpaTable() {
 }
 
 // ==================== TAB 3: QUẢN LÝ SINH VIÊN ====================
+function getStudentStudyStatus(st) {
+  return (st && st.status) ? st.status : "DANG_HOC";
+}
+
+function getStudentStatusLabel(statusCode) {
+  if (statusCode === "BAO_LUU") return "Bảo lưu";
+  if (statusCode === "NGHI_HOC") return "Đã nghỉ học";
+  return "Đang học";
+}
+
 function renderStudentTable() {
   const cls = getActiveClass();
   if (!cls) return;
   const stBanner = document.getElementById("studentPermBanner");
   if (stBanner) {
     const sPerm = getPermissionForStudentManage(cls.id);
+    const totalAll = (cls.students || []).length;
+    const cntActive = (cls.students || []).filter(s => getStudentStudyStatus(s) === "DANG_HOC").length;
+    const cntBaoLuu = (cls.students || []).filter(s => getStudentStudyStatus(s) === "BAO_LUU").length;
+    const cntNghi = (cls.students || []).filter(s => getStudentStudyStatus(s) === "NGHI_HOC").length;
+    const summaryCounts = `<strong>Thống kê sĩ số:</strong> Tổng: <strong>${totalAll}</strong> SV (Đang học: <strong style="color:#15803d;">${cntActive}</strong> | Bảo lưu: <strong style="color:#b45309;">${cntBaoLuu}</strong> | Đã nghỉ học: <strong style="color:#b91c1c;">${cntNghi}</strong>).`;
     if (sPerm.allowed) {
-      stBanner.innerHTML = `<span style="color:#15803d;font-weight:600;">✅ Quyền hiện tại: Được phép thêm/sửa danh sách sinh viên lớp ${escapeHtml(cls.code)}.</span> Hệ thống hỗ trợ nhập không giới hạn số lượng sinh viên và tự động đồng bộ về Google Sheets.`;
+      stBanner.innerHTML = `<span style="color:#15803d;font-weight:600;">✅ Quyền hiện tại: Được phép cập nhật danh sách &amp; trạng thái học tập lớp ${escapeHtml(cls.code)}.</span> &nbsp;|&nbsp; ${summaryCounts}`;
     } else {
-      stBanner.innerHTML = `<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:700;">${sPerm.reason}</span>`;
+      stBanner.innerHTML = `<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:700;">${sPerm.reason}</span> &nbsp;|&nbsp; ${summaryCounts}`;
     }
   }
   const q = (document.getElementById("searchStudent").value || "").toLowerCase();
+  const statusFilter = (document.getElementById("filterStudentStatus") && document.getElementById("filterStudentStatus").value) || "ALL";
   const tbody = document.getElementById("studentTbody");
 
-  const filtered = cls.students.filter(s => s.id.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+  const filtered = cls.students.filter(s => {
+    const matchText = s.id.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || (s.note || "").toLowerCase().includes(q);
+    if (!matchText) return false;
+    if (statusFilter !== "ALL" && getStudentStudyStatus(s) !== statusFilter) return false;
+    return true;
+  });
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7">Chưa có sinh viên nào. Nhấn <strong>"+ Thêm 1 Sinh viên"</strong> hoặc <strong>"Dán danh sách từ Excel"</strong>.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8">Không có sinh viên nào phù hợp điều kiện lọc. Nhấn <strong>"+ Thêm 1 Sinh viên"</strong> hoặc <strong>"Dán danh sách từ Excel"</strong>.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = filtered.map((st, i) => `<tr>
-    <td>${i + 1}</td>
-    <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
-    <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
-    <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
-    <td>
-      <select onchange="editStudent('${st.id}','gender',this.value)">
-        <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
-        <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
-      </select>
-    </td>
-    <td><input type="text" value="${escapeHtml(st.note || '')}" style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
-    <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button></td>
-  </tr>`).join("");
+  tbody.innerHTML = filtered.map((st, i) => {
+    const curSt = getStudentStudyStatus(st);
+    const rowStyle = curSt === "NGHI_HOC"
+      ? "background:#fef2f2;color:#991b1b;"
+      : (curSt === "BAO_LUU" ? "background:#fffbeb;color:#92400e;" : "");
+    const selStyle = curSt === "NGHI_HOC"
+      ? "background:#fee2e2;color:#b91c1c;font-weight:700;border-color:#fca5a5;"
+      : (curSt === "BAO_LUU" ? "background:#fef3c7;color:#b45309;font-weight:700;border-color:#fcd34d;" : "background:#f0fdf4;color:#15803d;font-weight:600;border-color:#86efac;");
+    return `<tr style="${rowStyle}">
+      <td>${i + 1}</td>
+      <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${st.id}','id',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${st.id}','name',this.value)" /></td>
+      <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${st.id}','dob',this.value)" /></td>
+      <td>
+        <select onchange="editStudent('${st.id}','gender',this.value)">
+          <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
+          <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
+        </select>
+      </td>
+      <td>
+        <select style="${selStyle}" onchange="editStudent('${st.id}','status',this.value)">
+          <option value="DANG_HOC" ${curSt === 'DANG_HOC' ? 'selected' : ''}>Đang học</option>
+          <option value="BAO_LUU" ${curSt === 'BAO_LUU' ? 'selected' : ''}>Bảo lưu</option>
+          <option value="NGHI_HOC" ${curSt === 'NGHI_HOC' ? 'selected' : ''}>Đã nghỉ học</option>
+        </select>
+      </td>
+      <td><input type="text" value="${escapeHtml(st.note || '')}" placeholder="Số QĐ bảo lưu / nghỉ học..." style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
+      <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button></td>
+    </tr>`;
+  }).join("");
 }
 
 function addStudentRow() {
@@ -3470,6 +3530,7 @@ function addStudentRow() {
     name: "Sinh viên mới " + nextNum,
     dob: "01/01/2008",
     gender: "Nam",
+    status: "DANG_HOC",
     note: ""
   });
   saveState("Thêm 1 sinh viên mới vào lớp " + cls.code);
@@ -3494,9 +3555,13 @@ function editStudent(oldId, field, newVal) {
     });
   }
   st[field] = newVal;
-  saveState("Cập nhật hồ sơ SV " + st.id);
+  const statusNote = field === "status" ? ` (${getStudentStatusLabel(newVal)})` : "";
+  saveState(`Cập nhật hồ sơ SV ${st.id}${statusNote} - Lớp ${cls.code}`);
+  updateClassBanner();
+  renderStudentTable();
   renderScoreTable();
   renderGpaTable();
+  renderConductTable();
 }
 
 function deleteStudent(stId) {
@@ -4255,12 +4320,70 @@ function openBulkTeacherModal() {
   document.getElementById("bulkTeacherModal").classList.add("show");
 }
 
+function parseHomeroomFromText(rawHr) {
+  if (!rawHr) return [];
+  const s = String(rawHr).trim();
+  if (!s || ["-", "không", "không có", "chưa có", "trống"].includes(s.toLowerCase())) return [];
+  const allClassCodes = Object.keys(appState.classes || {});
+  const tokens = s.split(/[,;/
+]+/).map(x => x.trim()).filter(Boolean);
+  const res = [];
+  tokens.forEach(tok => {
+    const matched = allClassCodes.find(c => c.toLowerCase() === tok.toLowerCase());
+    const finalCode = matched || tok;
+    if (!res.includes(finalCode)) res.push(finalCode);
+  });
+  return res;
+}
+
+function parseTeachingFromText(rawTeach) {
+  if (!rawTeach) return [];
+  const s = String(rawTeach).trim();
+  if (!s || ["-", "không", "không có", "chưa có", "quản trị / cán bộ phòng đào tạo", "cán bộ phòng khảo thí - đbcl", "cán bộ phòng công tác hssv"].includes(s.toLowerCase())) {
+    return [];
+  }
+  const allClasses = Object.values(appState.classes || {});
+  const chunks = s.split(/[;
+]+/).map(x => x.trim()).filter(Boolean);
+  const items = [];
+
+  chunks.forEach(ch => {
+    // Hỗ trợ định dạng: "CĐ CNOT1 - K66B (Tin học)" hoặc "CĐ ĐCN-K66B: MH 01 - Giáo dục chính trị"
+    let clsMatch = null;
+    for (const c of allClasses) {
+      const normCls = c.code.replace(/\s+/g, " ").trim().toLowerCase();
+      const normCh = ch.replace(/\s+/g, " ").trim().toLowerCase();
+      if (normCh.startsWith(normCls) || normCh.includes(normCls)) {
+        clsMatch = c;
+        break;
+      }
+    }
+    const parenMatch = ch.match(/\(([^)]+)\)/);
+    const subPart = parenMatch ? parenMatch[1].trim() : (ch.includes(":") ? ch.split(":")[1].trim() : "");
+    const clsId = clsMatch ? clsMatch.id : (ch.split("(")[0].split(":")[0].trim() || "CHUNG");
+    let subCode = subPart || "MON";
+    let subName = subPart || ch;
+    if (clsMatch && subPart) {
+      const foundSub = (clsMatch.subjects || []).find(
+        sb => sb.code.toLowerCase() === subPart.toLowerCase() || sb.name.toLowerCase() === subPart.toLowerCase() || subPart.toLowerCase().includes(sb.name.toLowerCase())
+      );
+      if (foundSub) {
+        subCode = foundSub.code;
+        subName = foundSub.name;
+      }
+    }
+    if (!items.some(it => it.classId === clsId && it.subjectName === subName)) {
+      items.push({ classId: clsId, subjectCode: subCode, subjectName: subName });
+    }
+  });
+  return items;
+}
+
 function processBulkTeacherPaste() {
   const raw = document.getElementById("bulkTeacherPasteArea").value.trim();
   if (!raw) return alert("⚠️ Vui lòng dán danh sách giáo viên từ Excel vào khung trống trước khi bấm Nạp!");
   if (!appState.teachers) appState.teachers = [];
 
-  // Nếu chỉ có 1 dòng mẫu mặc định "GV001 - Giảng viên 001" chưa phân công, tự động thay thế khi nạp danh sách thật
   if (
     appState.teachers.length === 1 &&
     appState.teachers[0].id === "GV001" &&
@@ -4276,15 +4399,15 @@ function processBulkTeacherPaste() {
   let updated = 0;
 
   lines.forEach((line, i) => {
-    // Hỗ trợ tách bằng ký tự Tab (từ Excel) hoặc dấu chấm phẩy / nhiều khoảng trắng liên tiếp
     let parts = line.includes("\t") ? line.split("\t") : line.split(/\s{2,}|;/);
     if (parts.length >= 2) {
       const id = (parts[0] || "").trim() || `GV${String(appState.teachers.length + i + 1).padStart(3, "0")}`;
       const name = (parts[1] || "").trim();
       const dept = (parts[2] || "").trim();
       const pass = (parts[3] || "123456").trim() || "123456";
+      const hrList = parts[4] ? parseHomeroomFromText(parts[4]) : null;
+      const teachList = parts[5] ? parseTeachingFromText(parts[5]) : null;
 
-      // Bỏ qua nếu người dùng vô tình bôi đen cả dòng tiêu đề "Mã GV | Họ và tên"
       if (id.toLowerCase() === "mã gv" || name.toLowerCase() === "họ và tên") return;
       if (!name) return;
 
@@ -4293,9 +4416,18 @@ function processBulkTeacherPaste() {
         existing.name = name;
         if (dept) existing.dept = dept;
         if (pass) existing.pass = pass;
+        if (hrList && hrList.length > 0) existing.homeroom = hrList;
+        if (teachList && teachList.length > 0) existing.teaching = teachList;
         updated++;
       } else {
-        appState.teachers.push({ id, name, dept, pass, homeroom: [], teaching: [] });
+        appState.teachers.push({
+          id,
+          name,
+          dept,
+          pass,
+          homeroom: hrList || [],
+          teaching: teachList || []
+        });
         added++;
       }
     }
@@ -5394,7 +5526,7 @@ function exportStudentsExcel() {
   const tblEl = document.querySelector("#tab-students table");
   const cleanTbl = cloneCleanTableForExport(tblEl);
   const subInfo = `Lớp: <strong>${cls.code}</strong> - Ngành: <strong>${cls.major}</strong> | Trình độ: <strong>${cls.system}</strong> | Sĩ số: <strong>${cls.students.length} SV</strong>`;
-  downloadOfficialExcel("DANH SÁCH SINH VIÊN LỚP " + cls.code, subInfo, cleanTbl, `DanhSachSV_${cls.code}.xls`, 6, true);
+  downloadOfficialExcel("DANH SÁCH SINH VIÊN LỚP " + cls.code, subInfo, cleanTbl, `DanhSachSV_${cls.code}.xls`, 7, true);
 }
 
 // ==================== XUẤT WORD (.DOC) CHUẨN THỂ THỨC HÀNH CHÍNH NĐ 30/2020/NĐ-CP ====================
@@ -6286,6 +6418,7 @@ function collectAllSecondExamRecords() {
   const records = [];
   Object.values(appState.classes || {}).forEach(cls => {
     (cls.students || []).forEach(st => {
+      if (getStudentStudyStatus(st) !== "DANG_HOC") return;
       (cls.subjects || []).forEach(sub => {
         const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
         if (!g) return;
@@ -6572,6 +6705,7 @@ function collectAllRetakeRecords() {
   const records = [];
   Object.values(appState.classes || {}).forEach(cls => {
     (cls.students || []).forEach(st => {
+      if (getStudentStudyStatus(st) !== "DANG_HOC") return;
       (cls.subjects || []).forEach(sub => {
         const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
         if (!g) return;
