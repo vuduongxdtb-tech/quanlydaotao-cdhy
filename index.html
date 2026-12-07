@@ -363,6 +363,7 @@
               <select id="selSemester" onchange="onSemesterChange()"></select>
               <label><strong>Học phần / Mô-đun:</strong></label>
               <select id="selSubject" onchange="renderScoreTable()" style="min-width:260px;"></select>
+              <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;" onclick="moveSelectedSubjectToNextSemester()" title="Chuyển học phần/mô-đun đang chọn sang Học kỳ kế tiếp (khi kỳ này chưa tổ chức học)">⏭️ Đẩy sang kỳ sau</button>
             </div>
             <div class="toolbar-group">
               <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Thêm cột TX</button>
@@ -3511,14 +3512,22 @@ let editingSubjectOriginalCode = null;
 function renderCurriculumTable() {
   const cls = getActiveClass();
   if (!cls) return;
+  const maxSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
   const tbody = document.getElementById("curriculumTbody");
   tbody.innerHTML = cls.subjects.map((s, idx) => {
-    const safeCode = s.code.replace(/'/g, "\'");
+    const safeCode = s.code.replace(/'/g, "\\'");
+    const curSem = Number(s.semester) || 1;
+    const prevBtn = curSem > 1
+      ? `<button class="btn btn-outline btn-sm" style="padding:2px 6px;margin-right:3px;" onclick="shiftSubjectSemester('${safeCode}', -1)" title="Chuyển lùi về Học kỳ ${curSem - 1}">⬅️</button>`
+      : "";
+    const nextBtn = curSem < maxSem
+      ? `<button class="btn btn-outline btn-sm" style="padding:2px 6px;margin-left:3px;border-color:#0284c7;color:#0369a1;" onclick="shiftSubjectSemester('${safeCode}', 1)" title="Đẩy môn này sang Học kỳ ${curSem + 1}">➡️ Kỳ sau</button>`
+      : "";
     return `<tr>
       <td>${idx + 1}</td>
       <td><strong>${escapeHtml(s.code)}</strong></td>
       <td class="text-left">${escapeHtml(s.name)}</td>
-      <td>Học kỳ ${s.semester}</td>
+      <td style="white-space:nowrap;">${prevBtn}<strong>Học kỳ ${curSem}</strong>${nextBtn}</td>
       <td><strong>${s.tc}</strong></td>
       <td>${s.hours}</td>
       <td>${s.lt}</td>
@@ -3531,6 +3540,55 @@ function renderCurriculumTable() {
       </td>
     </tr>`;
   }).join("");
+}
+
+function shiftSubjectSemester(subCode, delta) {
+  const cls = getActiveClass();
+  if (!cls) return;
+  if (!verifyAdminPass(`điều chỉnh học kỳ giảng dạy của môn ${subCode}`)) return;
+  const sub = (cls.subjects || []).find(s => s.code === subCode);
+  if (!sub) return;
+
+  const maxSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const oldSem = Number(sub.semester) || 1;
+  const newSem = oldSem + delta;
+
+  if (newSem < 1) {
+    return alert("⚠️ Môn học đang ở Học kỳ 1, không thể lùi thêm!");
+  }
+  if (newSem > maxSem) {
+    return alert(`⚠️ Môn học đang ở Học kỳ cuối cùng (HK${maxSem}). Nếu lớp kéo dài thêm kỳ, Thầy bấm "✏️ Sửa lớp" để tăng số học kỳ trước.`);
+  }
+
+  sub.semester = newSem;
+  saveState(`Chuyển học phần ${sub.code} (${sub.name}) từ HK${oldSem} sang HK${newSem} - Lớp ${cls.code}`);
+  onSemesterChange();
+  renderCurriculumTable();
+  renderGpaTable();
+}
+
+function moveSelectedSubjectToNextSemester() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("⚠️ Vui lòng chọn Học phần / Mô-đun cần đẩy sang kỳ sau!");
+  const maxSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  const oldSem = Number(sub.semester) || 1;
+  if (oldSem >= maxSem) {
+    return alert(`⚠️ Học phần ${sub.code} (${sub.name}) đang ở học kỳ cuối cùng (HK${maxSem}) của lớp!`);
+  }
+  if (!confirm(`Xác nhận chuyển học phần "${sub.code} - ${sub.name}" từ Học kỳ ${oldSem} sang Học kỳ ${oldSem + 1} (giữ nguyên toàn bộ điểm số nếu có)?`)) return;
+  shiftSubjectSemester(sub.code, 1);
+  // Tự động chuyển bộ lọc sang học kỳ mới và chọn đúng môn vừa chuyển để Thầy thấy ngay
+  const selSem = document.getElementById("selSemester");
+  if (selSem) {
+    selSem.value = String(oldSem + 1);
+    onSemesterChange();
+    const selSub = document.getElementById("selSubject");
+    if (selSub) {
+      selSub.value = sub.code;
+      renderScoreTable();
+    }
+  }
 }
 
 function openAddSubjectModal() {
