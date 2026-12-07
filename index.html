@@ -462,11 +462,12 @@
                 <th style="width:45px;">STT</th>
                 <th style="width:130px;">Mã Sinh viên</th>
                 <th>Họ và tên</th>
-                <th style="width:120px;">Ngày sinh</th>
-                <th style="width:85px;">Giới tính</th>
-                <th style="width:145px;">Trạng thái học tập</th>
-                <th>Nơi sinh / Ghi chú QĐ</th>
-                <th class="no-print" style="width:70px;">Thao tác</th>
+                <th style="width:115px;">Ngày sinh</th>
+                <th style="width:80px;">Giới tính</th>
+                <th>Nơi sinh</th>
+                <th>Ghi chú</th>
+                <th class="no-print" style="width:140px;">Trạng thái học tập</th>
+                <th class="no-print" style="width:155px;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="studentTbody"></tbody>
@@ -3522,12 +3523,14 @@ function renderStudentTable() {
     return true;
   });
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8">Không có sinh viên nào phù hợp điều kiện lọc. Nhấn <strong>"+ Thêm 1 Sinh viên"</strong> hoặc <strong>"Dán danh sách từ Excel"</strong>.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9">Không có sinh viên nào phù hợp điều kiện lọc. Nhấn <strong>"+ Thêm 1 Sinh viên"</strong> hoặc <strong>"Dán danh sách từ Excel"</strong>.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered.map((st, i) => {
     const curSt = getStudentStudyStatus(st);
+    const birthVal = st.birthplace !== undefined ? st.birthplace : (st.note || "");
+    const noteVal = st.note !== undefined ? st.note : "";
     const rowStyle = curSt === "NGHI_HOC"
       ? "background:#fef2f2;color:#991b1b;"
       : (curSt === "BAO_LUU" ? "background:#fffbeb;color:#92400e;" : "");
@@ -3545,14 +3548,15 @@ function renderStudentTable() {
           <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
         </select>
       </td>
-      <td>
+      <td class="text-left"><input type="text" value="${escapeHtml(birthVal)}" placeholder="Nơi sinh..." style="width:100%;" onchange="editStudent('${st.id}','birthplace',this.value)" /></td>
+      <td class="text-left"><input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..." style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
+      <td class="no-print" style="white-space:nowrap;">
         <select style="${selStyle}" onchange="editStudent('${st.id}','status',this.value)">
           <option value="DANG_HOC" ${curSt === 'DANG_HOC' ? 'selected' : ''}>Đang học</option>
           <option value="BAO_LUU" ${curSt === 'BAO_LUU' ? 'selected' : ''}>Bảo lưu</option>
           <option value="NGHI_HOC" ${curSt === 'NGHI_HOC' ? 'selected' : ''}>Đã nghỉ học</option>
         </select>
       </td>
-      <td><input type="text" value="${escapeHtml(st.note || '')}" placeholder="Số QĐ bảo lưu / nghỉ học..." style="width:100%;" onchange="editStudent('${st.id}','note',this.value)" /></td>
       <td class="no-print" style="white-space:nowrap;">
         <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${st.id}')" title="Chuyển HSSV (đặc biệt SV bảo lưu quay lại học) sang đúng lớp ngành/nghề mục tiêu">↪️ Chuyển lớp</button>
         <button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">Xóa</button>
@@ -3572,6 +3576,7 @@ function addStudentRow() {
     name: "Sinh viên mới " + nextNum,
     dob: "01/01/2008",
     gender: "Nam",
+    birthplace: "",
     status: "DANG_HOC",
     note: ""
   });
@@ -3636,9 +3641,10 @@ function processBulkPaste() {
       const name = parts[1].trim();
       const dob = (parts[2] || "").trim();
       const gender = (parts[3] || "Nam").trim();
-      const note = (parts[4] || "").trim();
+      const birthplace = (parts[4] || "").trim();
+      const note = (parts[5] || "").trim();
       if (name) {
-        cls.students.push({ id, name, dob, gender, note });
+        cls.students.push({ id, name, dob, gender, birthplace, status: "DANG_HOC", note });
         added++;
       }
     }
@@ -5387,6 +5393,20 @@ function exportTranscriptWord() {
 
 function cloneCleanTableForExport(tableEl) {
   const clone = tableEl.cloneNode(true);
+  // Xóa các cột có đánh dấu no-print theo chỉ số cột trên từng hàng (th / td)
+  clone.querySelectorAll("tr").forEach(tr => {
+    const cells = Array.from(tr.children);
+    const removeIndices = [];
+    cells.forEach((cell, idx) => {
+      if (cell.classList && cell.classList.contains("no-print")) {
+        removeIndices.push(idx);
+      }
+    });
+    for (let i = removeIndices.length - 1; i >= 0; i--) {
+      const targetIdx = removeIndices[i];
+      if (cells[targetIdx]) cells[targetIdx].remove();
+    }
+  });
   clone.querySelectorAll(".no-print").forEach(el => el.remove());
   clone.querySelectorAll("input").forEach(inp => {
     const span = document.createElement("span");
