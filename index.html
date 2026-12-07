@@ -372,6 +372,7 @@
               <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
               <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi (có chữ ký GV nhập, Khoa, Phòng ĐT, BGH)">🖨️ In Bảng ĐK Dự thi (A4)</button>
+              <button class="btn btn-warning btn-sm" style="background:#d97706;color:#fff;" onclick="openSecondExamSummaryModal()" title="Tổng hợp danh sách học sinh/sinh viên thi lại (Lần 2) của các lớp kèm môn thi lại và nguyên nhân">📋 DS Thi lại (Lần 2)</button>
               <button class="btn btn-danger btn-sm" onclick="openRetakeSummaryModal()" title="Tổng hợp danh sách học sinh học lại của các lớp kèm đầy đủ môn học lại và nguyên nhân">📋 DS Học lại các lớp</button>
               <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xls)</button>
@@ -1136,6 +1137,79 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('auditLogModal')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TỔNG HỢP DANH SÁCH HỌC SINH THI LẠI (LẦN 2) CỦA CÁC LỚP -->
+<div class="modal-backdrop" id="secondExamSummaryModal">
+  <div class="modal" style="max-width:1100px; width:96%;">
+    <div class="modal-header" style="background:#b45309;">
+      <h3>📋 Danh sách Tổng hợp Học sinh / Sinh viên Thi lại (Lần 2) các lớp (Kèm môn thi lại &amp; nguyên nhân)</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('secondExamSummaryModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#fffbeb; padding:8px 12px; border:1px solid #fde68a; border-radius:6px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="font-size:12px; font-weight:700; color:#78350f;">Phạm vi lớp:</label>
+          <select id="secExamFilterClass" onchange="renderSecondExamSummaryTable()" style="min-width:190px;">
+            <option value="ALL">Tất cả các lớp toàn trường</option>
+          </select>
+          <label style="font-size:12px; font-weight:700; color:#78350f;">Khóa:</label>
+          <select id="secExamFilterCohort" onchange="renderSecondExamSummaryTable()">
+            <option value="ALL">Tất cả khóa</option>
+          </select>
+          <label style="font-size:12px; font-weight:700; color:#78350f;">Học kỳ:</label>
+          <select id="secExamFilterSem" onchange="renderSecondExamSummaryTable()">
+            <option value="ALL">Tất cả học kỳ</option>
+            <option value="1">Học kỳ 1</option>
+            <option value="2">Học kỳ 2</option>
+            <option value="3">Học kỳ 3</option>
+            <option value="4">Học kỳ 4</option>
+            <option value="5">Học kỳ 5</option>
+            <option value="6">Học kỳ 6</option>
+          </select>
+          <label style="font-size:12px; font-weight:700; color:#78350f;">Trạng thái Thi L2:</label>
+          <select id="secExamFilterStatus" onchange="renderSecondExamSummaryTable()">
+            <option value="ALL">Tất cả lượt Thi lại (Chờ thi &amp; Đã thi L2)</option>
+            <option value="PENDING">Chờ thi lại (Chưa có điểm Thi L2)</option>
+            <option value="DONE">Đã có điểm Thi L2</option>
+          </select>
+          <input type="text" id="secExamSearchInput" placeholder="Tìm Mã SV, Họ tên, Môn thi..." style="width:200px;" oninput="renderSecondExamSummaryTable()" />
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="printSecondExamSummaryOfficial()">🖨️ In DS Thi lại (A4)</button>
+          <button class="btn btn-outline btn-sm" onclick="exportSecondExamSummaryWord()">📝 Xuất Word (.doc)</button>
+          <button class="btn btn-success btn-sm" onclick="exportSecondExamSummaryExcel()">📥 Xuất Excel (.xls)</button>
+        </div>
+      </div>
+
+      <div id="secExamSummaryStatsBar" style="font-size:12.5px; color:#1e293b; background:#f8fafc; border:1px solid #cbd5e1; padding:7px 12px; border-radius:6px;"></div>
+
+      <div class="table-wrap" style="max-height:58vh; overflow-y:auto;">
+        <table id="secExamSummaryTable">
+          <thead>
+            <tr>
+              <th style="width:40px;">STT</th>
+              <th style="width:110px;">Lớp</th>
+              <th style="width:100px;">Mã HSSV</th>
+              <th style="min-width:150px;">Họ và tên</th>
+              <th style="width:90px;">Ngày sinh</th>
+              <th style="width:70px;">Mã HP/MĐ</th>
+              <th style="min-width:170px;">Tên môn học / mô-đun thi lại</th>
+              <th style="width:44px;">TC</th>
+              <th style="width:42px;">HK</th>
+              <th style="width:105px;">Điểm chi tiết<br>(QT / Thi L1 / Thi L2)</th>
+              <th style="width:95px;">Kết quả L2</th>
+              <th style="min-width:185px;">Nguyên nhân thi lại (Lần 2)</th>
+            </tr>
+          </thead>
+          <tbody id="secExamSummaryTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('secondExamSummaryModal')">Đóng</button>
     </div>
   </div>
 </div>
@@ -6069,6 +6143,288 @@ function filterAuditLogsUI() {
     </tr>`;
   }).join("");
 }
+
+// ==================== TỔNG HỢP DANH SÁCH HỌC SINH THI LẠI (LẦN 2) CÁC LỚP ====================
+function analyzeSecondExamDetail(g, res) {
+  if (!g || !res || res.thiLaiText !== "Thi lại") return null;
+
+  const qtStr = res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-";
+  const ex1 = parseExamInput(g.thi1);
+  const ex2 = parseExamInput(g.thi2);
+  const l1Str = ex1.type === "empty" ? "-" : (ex1.type === "score" ? `${ex1.display} (ĐHP: ${res.dhp1 !== null ? res.dhp1.toFixed(1) : "-"})` : ex1.display);
+  const l2Str = ex2.type === "empty" ? "Chưa thi" : (ex2.type === "score" ? `${ex2.display} (ĐHP: ${res.dhp2 !== null ? res.dhp2.toFixed(1) : "-"})` : ex2.display);
+
+  const reasons = [];
+  if (ex1.type === "unexcused") {
+    reasons.push(`Vắng thi Lần 1 không lý do (${ex1.display} = 0 điểm)`);
+  } else if (ex1.type === "score" && ex1.num === 0) {
+    reasons.push(`Điểm thi Lần 1 = 0 điểm`);
+  } else if (res.dhp1 !== null && res.dhp1 < 5.0) {
+    reasons.push(`Điểm học phần Lần 1 = ${res.dhp1.toFixed(1)} < 5,0 (Không đạt)`);
+  } else {
+    reasons.push("Không đạt ở lần thi thứ nhất (< 5,0)");
+  }
+
+  let l2Status = "Chờ thi lại (L2)";
+  let isPending = true;
+  if (ex2.type !== "empty") {
+    isPending = false;
+    if (res.passed) {
+      l2Status = `Đạt sau thi lại (${res.final10 !== null ? res.final10.toFixed(1) : "-"})`;
+    } else {
+      l2Status = `Chưa đạt L2 (${res.final10 !== null ? res.final10.toFixed(1) : "0.0"} - Học lại)`;
+    }
+  }
+
+  return {
+    scoreDetail: `QT: ${qtStr} | L1: ${l1Str} | L2: ${l2Str}`,
+    l2Status,
+    isPending,
+    reasonText: reasons.join("; ")
+  };
+}
+
+function collectAllSecondExamRecords() {
+  const records = [];
+  Object.values(appState.classes || {}).forEach(cls => {
+    (cls.students || []).forEach(st => {
+      (cls.subjects || []).forEach(sub => {
+        const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
+        if (!g) return;
+        const res = calcSubjectResult(g);
+        if (res && res.thiLaiText === "Thi lại") {
+          const info = analyzeSecondExamDetail(g, res);
+          records.push({
+            classId: cls.id,
+            classCode: cls.code,
+            major: cls.major || "",
+            system: cls.system || "",
+            cohort: cls.cohort || "",
+            studentId: st.id,
+            studentName: st.name,
+            dob: st.dob || "",
+            subCode: sub.code,
+            subName: sub.name,
+            tc: sub.tc,
+            semester: sub.semester,
+            scoreDetail: info ? info.scoreDetail : "-",
+            l2Status: info ? info.l2Status : "Chờ thi lại",
+            isPending: info ? info.isPending : true,
+            reasonText: info ? info.reasonText : "Điểm học phần Lần 1 < 5,0"
+          });
+        }
+      });
+    });
+  });
+  return records;
+}
+
+function openSecondExamSummaryModal() {
+  const clsSel = document.getElementById("secExamFilterClass");
+  const cohSel = document.getElementById("secExamFilterCohort");
+  const classes = Object.values(appState.classes || {});
+  const cohorts = [...new Set(classes.map(c => c.cohort).filter(Boolean))];
+
+  clsSel.innerHTML = `<option value="ALL">Tất cả các lớp (${classes.length} lớp)</option>` +
+    classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code)} - ${escapeHtml(c.major)}</option>`).join("");
+  cohSel.innerHTML = `<option value="ALL">Tất cả khóa</option>` +
+    cohorts.map(k => `<option value="${escapeHtml(k)}">Khóa ${escapeHtml(k)}</option>`).join("");
+
+  document.getElementById("secExamFilterStatus").value = "ALL";
+  document.getElementById("secExamSearchInput").value = "";
+  renderSecondExamSummaryTable();
+  document.getElementById("secondExamSummaryModal").classList.add("show");
+}
+
+function getFilteredSecondExamRecords() {
+  const clsVal = document.getElementById("secExamFilterClass").value;
+  const cohVal = document.getElementById("secExamFilterCohort").value;
+  const semVal = document.getElementById("secExamFilterSem").value;
+  const stVal = document.getElementById("secExamFilterStatus").value;
+  const q = (document.getElementById("secExamSearchInput").value || "").trim().toLowerCase();
+
+  return collectAllSecondExamRecords().filter(r => {
+    if (clsVal !== "ALL" && r.classId !== clsVal) return false;
+    if (cohVal !== "ALL" && r.cohort !== cohVal) return false;
+    if (semVal !== "ALL" && String(r.semester) !== String(semVal)) return false;
+    if (stVal === "PENDING" && !r.isPending) return false;
+    if (stVal === "DONE" && r.isPending) return false;
+    if (q) {
+      const hay = `${r.classCode} ${r.studentId} ${r.studentName} ${r.subCode} ${r.subName} ${r.reasonText} ${r.l2Status}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderSecondExamSummaryTable() {
+  const tbody = document.getElementById("secExamSummaryTbody");
+  const statsBar = document.getElementById("secExamSummaryStatsBar");
+  const rows = getFilteredSecondExamRecords();
+
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const uniqueClasses = new Set(rows.map(r => r.classId)).size;
+  const pendingCount = rows.filter(r => r.isPending).length;
+  const doneCount = rows.length - pendingCount;
+
+  statsBar.innerHTML = `<strong>Tổng hợp kết quả lọc:</strong> Có <strong style="color:#b45309;">${rows.length}</strong> lượt thi lại (Lần 2) của <strong style="color:#0f4c81;">${uniqueStudents}</strong> HSSV thuộc <strong>${uniqueClasses}</strong> lớp &nbsp;|&nbsp; Chờ thi L2: <strong style="color:#d97706;">${pendingCount}</strong> lượt &nbsp;|&nbsp; Đã có điểm L2: <strong style="color:#15803d;">${doneCount}</strong> lượt.`;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12">Không có học sinh / sinh viên nào thuộc diện thi lại (Lần 2) trong phạm vi đang chọn.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, idx) => {
+    const statusStyle = r.isPending
+      ? "background:#fef3c7;color:#b45309;font-weight:700;"
+      : (r.l2Status.startsWith("Đạt") ? "background:#dcfce7;color:#15803d;font-weight:700;" : "background:#fee2e2;color:#b91c1c;font-weight:700;");
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${escapeHtml(r.classCode)}</strong></td>
+      <td><strong>${escapeHtml(r.studentId)}</strong></td>
+      <td class="text-left">${escapeHtml(r.studentName)}</td>
+      <td>${escapeHtml(r.dob)}</td>
+      <td><strong>${escapeHtml(r.subCode)}</strong></td>
+      <td class="text-left">${escapeHtml(r.subName)}</td>
+      <td>${r.tc}</td>
+      <td>HK${r.semester}</td>
+      <td class="text-left" style="font-size:11.5px;">${escapeHtml(r.scoreDetail)}</td>
+      <td style="${statusStyle}">${escapeHtml(r.l2Status)}</td>
+      <td class="text-left" style="color:#92400e;font-weight:600;">${escapeHtml(r.reasonText)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function buildSecondExamSummaryOfficialTableHtml(rows) {
+  let body = "";
+  rows.forEach((r, idx) => {
+    body += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${escapeHtml(r.classCode)}</strong></td>
+      <td><strong>${escapeHtml(r.studentId)}</strong></td>
+      <td class="text-left">${escapeHtml(r.studentName)}</td>
+      <td>${escapeHtml(r.dob)}</td>
+      <td><strong>${escapeHtml(r.subCode)}</strong></td>
+      <td class="text-left">${escapeHtml(r.subName)}</td>
+      <td>${r.tc}</td>
+      <td>HK${r.semester}</td>
+      <td class="text-left">${escapeHtml(r.scoreDetail)}</td>
+      <td><strong>${escapeHtml(r.l2Status)}</strong></td>
+      <td class="text-left">${escapeHtml(r.reasonText)}</td>
+    </tr>`;
+  });
+  if (!body) {
+    body = `<tr><td colspan="12">Không có dữ liệu học sinh thi lại (Lần 2).</td></tr>`;
+  }
+  return `<table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:32px;">STT</th>
+        <th style="width:86px;">Lớp</th>
+        <th style="width:84px;">Mã HSSV</th>
+        <th style="width:138px;">Họ và tên</th>
+        <th style="width:70px;">Ngày sinh</th>
+        <th style="width:56px;">Mã HP</th>
+        <th style="width:150px;">Tên môn học / mô-đun thi lại</th>
+        <th style="width:36px;">TC</th>
+        <th style="width:36px;">HK</th>
+        <th style="width:105px;">Điểm chi tiết<br>(QT / L1 / L2)</th>
+        <th style="width:86px;">Kết quả L2</th>
+        <th>Nguyên nhân thi lại (Lần 2)</th>
+      </tr>
+    </thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+function printSecondExamSummaryOfficial() {
+  const rows = getFilteredSecondExamRecords();
+  const clsTxt = document.getElementById("secExamFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("secExamFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("secExamFilterSem").selectedOptions[0].textContent;
+  const stTxt = document.getElementById("secExamFilterStatus").selectedOptions[0].textContent;
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const pendingCount = rows.filter(r => r.isPending).length;
+  const tblHtml = buildSecondExamSummaryOfficialTableHtml(rows);
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Danh sách tổng hợp học sinh thi lại (Lần 2) - Trường Cao đẳng Hưng Yên</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 11pt; }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 9.8pt; }
+    .data-table th, .data-table td { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:42%; text-align:center;">
+          <div style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../DSTL-CĐHY</div>
+        </td>
+        <td style="width:58%; text-align:center;">
+          <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="text-align:center; margin:8px 0 6px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN THI LẠI (LẦN 2)</div>
+      <div style="font-size:11pt; margin-top:4px;"><strong>Phạm vi:</strong> ${escapeHtml(clsTxt)} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(cohTxt)} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${escapeHtml(semTxt)} &nbsp;|&nbsp; <strong>Lọc:</strong> ${escapeHtml(stTxt)}</div>
+    </div>
+    ${tblHtml}
+    <div style="margin-top:8px; font-size:10.5pt;"><strong>Tổng hợp chung:</strong> Tổng số lượt thi lại (Lần 2): <strong>${rows.length}</strong> lượt của <strong>${uniqueStudents}</strong> HSSV (Chờ thi L2: <strong>${pendingCount}</strong> lượt; Đã có điểm L2: <strong>${rows.length - pendingCount}</strong> lượt).</div>
+    <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>NGƯỜI LẬP BẢNG</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br><strong>${formatSignerNameForBoard(currentTeacher)}</strong></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>TRƯỞNG KHOA / BỘ MÔN</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>PHÒNG ĐÀO TẠO</strong><br><em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em></td>
+        <td style="width:25%; text-align:center; font-size:11pt;"><strong>BAN GIÁM HIỆU</strong><br><em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em></td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function exportSecondExamSummaryWord() {
+  const rows = getFilteredSecondExamRecords();
+  const clsTxt = document.getElementById("secExamFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("secExamFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("secExamFilterSem").selectedOptions[0].textContent;
+  const stTxt = document.getElementById("secExamFilterStatus").selectedOptions[0].textContent;
+  const uniqueStudents = new Set(rows.map(r => `${r.classId}__${r.studentId}`)).size;
+  const pendingCount = rows.filter(r => r.isPending).length;
+  const tblHtml = buildSecondExamSummaryOfficialTableHtml(rows);
+
+  const subInfo = `<strong>Phạm vi:</strong> ${escapeHtml(clsTxt)} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(cohTxt)} &nbsp;|&nbsp; <strong>Học kỳ:</strong> ${escapeHtml(semTxt)} &nbsp;|&nbsp; <strong>Trạng thái:</strong> ${escapeHtml(stTxt)}`;
+  const summaryHtml = `<strong>Tổng hợp chung:</strong> Tổng số lượt thi lại (Lần 2): <strong>${rows.length}</strong> lượt của <strong>${uniqueStudents}</strong> HSSV (Chờ thi L2: <strong>${pendingCount}</strong> lượt; Đã có điểm L2: <strong>${rows.length - pendingCount}</strong> lượt).`;
+  downloadOfficialWord("DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN THI LẠI (LẦN 2)", subInfo, tblHtml, `DanhSach_ThiLai_Lan2_CDHY_${new Date().toISOString().slice(0,10)}.doc`, summaryHtml, true);
+}
+
+function exportSecondExamSummaryExcel() {
+  const rows = getFilteredSecondExamRecords();
+  const clsTxt = document.getElementById("secExamFilterClass").selectedOptions[0].textContent;
+  const cohTxt = document.getElementById("secExamFilterCohort").selectedOptions[0].textContent;
+  const semTxt = document.getElementById("secExamFilterSem").selectedOptions[0].textContent;
+  const stTxt = document.getElementById("secExamFilterStatus").selectedOptions[0].textContent;
+  const tblHtml = buildSecondExamSummaryOfficialTableHtml(rows);
+  const subInfo = `Phạm vi: <strong>${escapeHtml(clsTxt)}</strong> | Khóa: <strong>${escapeHtml(cohTxt)}</strong> | Học kỳ: <strong>${escapeHtml(semTxt)}</strong> | Trạng thái: <strong>${escapeHtml(stTxt)}</strong>`;
+  downloadOfficialExcel("DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN THI LẠI (LẦN 2)", subInfo, tblHtml, `DanhSach_ThiLai_Lan2_CDHY_${new Date().toISOString().slice(0,10)}.xls`, 12, true);
+}
+
 
 // ==================== TỔNG HỢP DANH SÁCH HỌC SINH HỌC LẠI CÁC LỚP ====================
 function analyzeRetakeReasonDetail(g, res) {
