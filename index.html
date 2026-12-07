@@ -513,6 +513,7 @@
             </div>
             <div class="toolbar-group">
               <button class="btn btn-primary btn-sm" onclick="openAddSubjectModal()">+ Thêm Học phần / Mô-đun</button>
+              <button class="btn btn-warning btn-sm" onclick="openBulkCurriculumModal()" title="Dán toàn bộ danh sách môn học/mô-đun của một ngành nghề khác từ Excel hoặc Word">📋 Dán khung CT từ Excel/Word</button>
               <button class="btn btn-outline btn-sm" onclick="exportCurriculumWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportCurriculumExcel()">📥 Xuất Excel (.xls)</button>
             </div>
@@ -1278,6 +1279,45 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('retakeSummaryModal')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÁN TOÀN BỘ KHUNG CHƯƠNG TRÌNH NGHỀ KHÁC TỪ EXCEL / WORD -->
+<div class="modal-backdrop" id="bulkCurriculumModal">
+  <div class="modal" style="max-width:860px;">
+    <div class="modal-header">
+      <h3>📋 Nhập nhanh Khung Chương trình Ngành / Nghề từ Excel / Word</h3>
+      <button class="btn btn-sm btn-light" onclick="closeModal('bulkCurriculumModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+      <div id="bulkCurTargetInfo" style="background:#eff6ff; padding:8px 12px; border-radius:6px; font-size:12.5px; color:#1e3a8a;"></div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:12px; font-weight:600;">Cách nạp vào khung chương trình:</label>
+          <select id="bulkCurImportMode" style="width:100%; margin-top:4px;">
+            <option value="APPEND">1. Nạp nối tiếp vào cuối khung chương trình hiện tại (Giữ môn cũ)</option>
+            <option value="REPLACE">2. Thay thế toàn bộ khung chương trình của lớp bằng nghề mới dán</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:600;">Học kỳ mặc định (nếu cột Học kỳ để trống):</label>
+          <input type="number" id="bulkCurDefaultSem" value="1" min="1" max="12" style="width:100%; margin-top:4px;" />
+        </div>
+      </div>
+
+      <div style="font-size:12px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:5px; line-height:1.45;">
+        <strong>Thứ tự các cột copy từ Excel / Word (cách nhau bằng Tab):</strong><br>
+        <code>Mã MH/MĐ [Tab] Tên môn học, mô-đun [Tab] Học kỳ [Tab] Số Tín chỉ [Tab] Tổng giờ [Tab] Lý thuyết [Tab] Thực hành [Tab] Môn ĐK (Có/Không)</code><br>
+        <em>(Nếu cột Tổng giờ để trống, hệ thống tự tính = LT + TH + KT; nếu cột Môn ĐK ghi "Có" / "ĐK" / "1" / "True" thì tự đánh dấu là Môn điều kiện).</em>
+      </div>
+
+      <textarea id="bulkCurriculumPasteArea" rows="11" style="width:100%; font-family:monospace;" placeholder="MH 01&#9;Giáo dục chính trị&#9;1&#9;5&#9;75&#9;41&#9;29&#9;Không&#10;MH 03&#9;Giáo dục thể chất&#9;1&#9;2&#9;60&#9;5&#9;51&#9;Có&#10;MĐ 10&#9;Lập trình web&#9;2&#9;3&#9;75&#9;20&#9;50&#9;Không"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkCurriculumModal')">Đóng</button>
+      <button class="btn btn-success" onclick="processBulkCurriculumPaste()">✅ Nạp Khung Chương trình</button>
     </div>
   </div>
 </div>
@@ -6753,6 +6793,111 @@ function exportRetakeSummaryExcel() {
   const tblHtml = buildRetakeSummaryOfficialTableHtml(rows);
   const subInfo = `Phạm vi: <strong>${escapeHtml(clsTxt)}</strong> | Khóa: <strong>${escapeHtml(cohTxt)}</strong> | Học kỳ: <strong>${escapeHtml(semTxt)}</strong>`;
   downloadOfficialExcel("DANH SÁCH TỔNG HỢP HỌC SINH, SINH VIÊN PHẢI HỌC LẠI", subInfo, tblHtml, `DanhSach_HocLai_CacLop_CDHY_${new Date().toISOString().slice(0,10)}.xls`, 12, true);
+}
+
+// ==================== DÁN NHANH TOÀN BỘ KHUNG CHƯƠNG TRÌNH TỪ EXCEL / WORD ====================
+function openBulkCurriculumModal() {
+  if (!verifyAdminPass("nhập khung chương trình từ Excel / Word")) return;
+  const cls = getActiveClass();
+  if (!cls) return;
+  document.getElementById("bulkCurTargetInfo").innerHTML = `Lớp đang chọn: <strong>${escapeHtml(cls.code)}</strong> &nbsp;|&nbsp; Ngành / Nghề hiện tại: <strong>${escapeHtml(cls.major)}</strong> &nbsp;|&nbsp; Số môn hiện có: <strong>${(cls.subjects || []).length}</strong>`;
+  document.getElementById("bulkCurriculumModal").classList.add("show");
+}
+
+function parseBooleanConditionFlag(raw) {
+  if (!raw) return false;
+  const s = String(raw).trim().toLowerCase();
+  return ["có", "co", "yes", "true", "1", "đk", "dk", "môn điều kiện", "dieu kien"].includes(s);
+}
+
+function processBulkCurriculumPaste() {
+  if (!verifyAdminPass("lưu khung chương trình mới")) return;
+  const cls = getActiveClass();
+  if (!cls) return;
+
+  const raw = document.getElementById("bulkCurriculumPasteArea").value.replace(/\r/g, "").trim();
+  if (!raw) return alert("⚠️ Vui lòng dán danh sách môn học / mô-đun từ Excel hoặc Word vào khung trống!");
+
+  const importMode = document.getElementById("bulkCurImportMode").value;
+  const defaultSem = Math.max(1, Math.min(12, parseInt(document.getElementById("bulkCurDefaultSem").value, 10) || 1));
+  const lines = raw.split("\n").filter(l => l.trim() !== "");
+
+  const parsedSubjects = [];
+  lines.forEach((line, idx) => {
+    const parts = line.includes("\t") ? line.split("\t") : line.split(/\s{2,}|;/);
+    const col0 = (parts[0] || "").trim();
+    const col1 = (parts[1] || "").trim();
+
+    // Bỏ qua dòng tiêu đề nếu người dùng vô tình bôi đen cả tiêu đề cột
+    if (!col0 && !col1) return;
+    if (["mã mh/mđ", "mã môn", "mã hp/mđ", "mã mh"].includes(col0.toLowerCase()) ||
+        ["tên môn học", "tên môn học, mô-đun", "tên học phần"].includes(col1.toLowerCase())) {
+      return;
+    }
+
+    const code = col0 || `MH ${String(parsedSubjects.length + 1).padStart(2, "0")}`;
+    const name = col1 || `Học phần ${parsedSubjects.length + 1}`;
+    const semRaw = parseInt((parts[2] || "").replace(/[^\d]/g, ""), 10);
+    const semester = (!isNaN(semRaw) && semRaw >= 1 && semRaw <= 12) ? semRaw : defaultSem;
+
+    const tcNum = parseFloat(String(parts[3] || "2").replace(",", "."));
+    const tc = !isNaN(tcNum) && tcNum > 0 ? tcNum : 2;
+
+    const ltNum = parseFloat(String(parts[5] || "15").replace(",", "."));
+    const lt = !isNaN(ltNum) && ltNum >= 0 ? ltNum : 0;
+
+    const thNum = parseFloat(String(parts[6] || "30").replace(",", "."));
+    const th = !isNaN(thNum) && thNum >= 0 ? thNum : 0;
+
+    const hoursRaw = parseFloat(String(parts[4] || "").replace(",", "."));
+    const hours = (!isNaN(hoursRaw) && hoursRaw > 0) ? hoursRaw : (lt + th);
+    const kt = Math.max(0, Math.round((hours - lt - th) * 10) / 10);
+    const isCondition = parseBooleanConditionFlag(parts[7] || "");
+
+    parsedSubjects.push({
+      code,
+      name,
+      semester,
+      tc,
+      hours,
+      lt,
+      th,
+      kt,
+      isCondition,
+      txCols: tc >= 3 ? 2 : 1,
+      dkCols: tc >= 3 ? 2 : 1
+    });
+  });
+
+  if (parsedSubjects.length === 0) {
+    return alert("⚠️ Không nhận diện được dòng môn học nào hợp lệ! Hãy kiểm tra lại thứ tự cột copy từ Excel/Word.");
+  }
+
+  if (importMode === "REPLACE") {
+    const ok = confirm(`⚠️ Xác nhận THAY THẾ toàn bộ khung chương trình hiện tại của lớp "${cls.code}" bằng ${parsedSubjects.length} môn học/mô-đun vừa dán?`);
+    if (!ok) return;
+    cls.subjects = parsedSubjects;
+  } else {
+    if (!Array.isArray(cls.subjects)) cls.subjects = [];
+    parsedSubjects.forEach(item => {
+      // Nếu trùng mã môn đã có trong lớp thì tự thêm hậu tố _2 để không đè mất môn cũ
+      let finalCode = item.code;
+      if (cls.subjects.some(s => s.code.toLowerCase() === finalCode.toLowerCase())) {
+        finalCode = `${item.code}_BS`;
+      }
+      cls.subjects.push({ ...item, code: finalCode });
+    });
+  }
+
+  saveState(`Nạp ${parsedSubjects.length} môn học/mô-đun (${importMode === "REPLACE" ? "Thay thế" : "Bổ sung"}) vào khung chương trình lớp ${cls.code}`);
+  closeModal("bulkCurriculumModal");
+  document.getElementById("bulkCurriculumPasteArea").value = "";
+  updateClassBanner();
+  renderTree();
+  onSemesterChange();
+  renderCurriculumTable();
+  renderGpaTable();
+  alert(`✅ Đã nạp thành công ${parsedSubjects.length} học phần / mô-đun vào khung chương trình của lớp ${cls.code}!`);
 }
 
 // Khởi chạy hệ thống
