@@ -1546,6 +1546,35 @@ async function changeAdminPassword() {
   alert("✅ Đã cập nhật mật khẩu Quản trị mới thành công!");
 }
 
+function getClientDeviceAuditInfo() {
+  const nav = window.navigator || {};
+  const ua = nav.userAgent || "";
+  let os = "Thiết bị không xác định";
+  if (/Windows NT 10/i.test(ua)) os = "Windows 10/11";
+  else if (/Windows/i.test(ua)) os = "Windows";
+  else if (/iPhone/i.test(ua)) os = "iPhone (iOS)";
+  else if (/iPad/i.test(ua)) os = "iPad (iPadOS)";
+  else if (/Android/i.test(ua)) os = "Android";
+  else if (/Mac OS X/i.test(ua)) os = "macOS";
+
+  let browser = "Trình duyệt";
+  if (/Edg\//i.test(ua)) browser = "Edge";
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Chrome";
+  else if (/Firefox\//i.test(ua)) browser = "Firefox";
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Safari";
+
+  const scr = (window.screen && window.screen.width && window.screen.height)
+    ? `${window.screen.width}x${window.screen.height}` : "";
+  let devTag = localStorage.getItem("CDHY_DEVICE_TAG");
+  if (!devTag) {
+    devTag = "DEV-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+    localStorage.setItem("CDHY_DEVICE_TAG", devTag);
+  }
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString("vi-VN") + " " + now.toLocaleDateString("vi-VN");
+  return `[Máy: ${devTag} | ${os} - ${browser}${scr ? " (" + scr + ")" : ""} | Lúc: ${timeStr}]`;
+}
+
 function setSyncStatus(text, color = "#e0f2fe") {
   const el = document.getElementById("syncStatus");
   if (el) { el.textContent = text; el.style.color = color; }
@@ -2008,12 +2037,14 @@ async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
     setSyncStatus("⏳ Đang lưu lên Google Sheets...", "#fef08a");
     const cls = getActiveClass();
     try {
+      const isCriticalAction = /(xóa|khôi phục|khóa|phân quyền|mật khẩu)/i.test(actionDesc);
+      const enrichedDesc = isCriticalAction ? `${actionDesc} ${getClientDeviceAuditInfo()}` : actionDesc;
       const res = await apiPostCloud({
         action: "saveFull",
         jsonStr: JSON.stringify(appState),
         teacherName: currentTeacher,
         classCode: cls ? cls.code : "",
-        actionDesc: actionDesc
+        actionDesc: enrichedDesc
       });
       setSyncStatus(`✅ Đã lưu (${res.time})`, "#bbf7d0");
     } catch (err) {
@@ -3247,8 +3278,10 @@ function deleteStudent(stId) {
   if (!verifyAdminPass("xóa sinh viên khỏi lớp")) return;
   if (!confirm("Xác nhận xóa vĩnh viễn sinh viên này và toàn bộ điểm liên quan khỏi lớp?")) return;
   const cls = getActiveClass();
+  const stObj = (cls.students || []).find(s => s.id === stId);
+  const stFullName = stObj ? stObj.name : "";
   cls.students = cls.students.filter(s => s.id !== stId);
-  saveState("Xóa SV " + stId + " khỏi lớp " + cls.code);
+  saveState(`XÓA SINH VIÊN: ${stId} - ${stFullName} khỏi lớp ${cls.code}`);
   updateClassBanner();
   renderStudentTable();
   renderScoreTable();
@@ -3400,8 +3433,10 @@ function deleteSubject(code) {
   if (!verifyAdminPass(`xóa học phần ${code} khỏi khung chương trình`)) return;
   if (!confirm(`Xác nhận xóa học phần ${code} khỏi chương trình của lớp?`)) return;
   const cls = getActiveClass();
+  const subObj = (cls.subjects || []).find(s => s.code === code);
+  const subName = subObj ? subObj.name : "";
   cls.subjects = cls.subjects.filter(s => s.code !== code);
-  saveState(`Xóa học phần ${code} khỏi lớp ${cls.code}`);
+  saveState(`XÓA HỌC PHẦN: ${code} - ${subName} khỏi lớp ${cls.code}`);
   updateClassBanner();
   renderTree();
   onSemesterChange();
@@ -3566,10 +3601,11 @@ function deleteClass(clsId) {
   if (!confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn XÓA VĨNH VIỄN lớp "${cls.code}" (${cls.major}) cùng toàn bộ ${cls.students.length} sinh viên và điểm số của lớp này không?`)) return;
 
   const deletedName = cls.code;
+  const stCnt = (cls.students || []).length;
   delete appState.classes[targetId];
   const remainingIds = Object.keys(appState.classes);
   const nextActive = (appState.activeClassId === targetId) ? remainingIds[0] : appState.activeClassId;
-  saveState(`Xóa lớp đào tạo ${deletedName}`);
+  saveState(`XÓA LỚP ĐÀO TẠO: ${deletedName} (${cls.major}, ${stCnt} SV)`);
   selectClass(nextActive);
   alert(`✅ Đã xóa lớp "${deletedName}" khỏi hệ thống.`);
 }
@@ -3925,8 +3961,10 @@ function editTeacherAccount(oldId, field, newVal) {
 function deleteTeacherAccount(tId) {
   if (!verifyAdminPass(`xóa tài khoản giáo viên ${tId}`)) return;
   if (!confirm(`Xác nhận xóa tài khoản và toàn bộ phân công của giáo viên ${tId}?`)) return;
+  const tObj = (appState.teachers || []).find(x => x.id === tId);
+  const tName = tObj ? tObj.name : "";
   appState.teachers = (appState.teachers || []).filter(x => x.id !== tId);
-  saveState(`Xóa tài khoản giáo viên ${tId}`);
+  saveState(`XÓA TÀI KHOẢN GV: ${tId} - ${tName}`);
   renderRbacTable();
 }
 
@@ -5599,9 +5637,12 @@ function updateTeachingHourField(rowId, field, rawVal) {
 }
 
 function deleteTeachingHourRow(rowId) {
+  if (!verifyAdminPass("xóa dòng tính giờ giảng")) return;
   ensureTeachingHoursState();
+  const rowObj = (appState.teachingHourRows || []).find(r => r.id === rowId);
+  const rowDesc = rowObj ? `${rowObj.teacherName || ""} - ${rowObj.classCode || ""} (${rowObj.subjectLabel || ""})` : rowId;
   appState.teachingHourRows = (appState.teachingHourRows || []).filter(r => r.id !== rowId);
-  saveState("Xóa dòng tính giờ giảng");
+  saveState(`XÓA DÒNG GIỜ GIẢNG: ${rowDesc}`);
   populateHoursFilters();
   renderTeachingHoursTable();
 }
