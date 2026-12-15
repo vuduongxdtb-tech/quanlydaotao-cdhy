@@ -374,6 +374,9 @@
               <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
               <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi (có chữ ký GV nhập, Khoa, Phòng ĐT, BGH)">🖨️ In Bảng ĐK Dự thi (A4)</button>
+              <button class="btn btn-outline btn-sm" onclick="exportExamEligibilityWord()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Word (.doc)">📝 Xuất Word ĐK Thi (.doc)</button>
+              <button class="btn btn-success btn-sm" onclick="exportExamEligibilityExcel()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Excel (.xls)">📥 Xuất Excel ĐK Thi (.xls)</button>
+
               <button class="btn btn-warning btn-sm" style="background:#d97706;color:#fff;" onclick="openSecondExamSummaryModal()" title="Tổng hợp danh sách học sinh/sinh viên thi lại (Lần 2) của các lớp kèm môn thi lại và nguyên nhân">📋 DS Thi lại (Lần 2)</button>
               <button class="btn btn-danger btn-sm" onclick="openRetakeSummaryModal()" title="Tổng hợp danh sách học sinh học lại của các lớp kèm đầy đủ môn học lại và nguyên nhân">📋 DS Học lại các lớp</button>
               <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.doc)</button>
@@ -2477,7 +2480,7 @@ function isStudentNotEligibleExam(gradeObj) {
   if (!gradeObj) return false;
   if (gradeObj.banned === true) return true;
   if (gradeObj.manualUnbanned === true) return false;
-  // Không đủ điều kiện dự thi khi Điểm TBC (TX & ĐK) < 5,0 theo Thông tư số 79/2026/TT-BGDĐT
+  // Không đủ điều kiện dự thi khi Điểm TBC (TX & ĐK) < 5,0 hoặc Tỷ lệ tham dự học tập < 80%
   let sumWeighted = 0, sumWeight = 0;
   (gradeObj.tx || []).forEach(v => {
     if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 1; sumWeight += 1; }
@@ -2489,10 +2492,72 @@ function isStudentNotEligibleExam(gradeObj) {
     const dtbktRounded = round1Decimal(sumWeighted / sumWeight);
     if (dtbktRounded < 5.0) return true;
   }
+  const attRaw = gradeObj.attendRate;
+  if (attRaw !== undefined && attRaw !== null && attRaw !== "" && !isNaN(attRaw)) {
+    if (Number(attRaw) < 80) return true;
+  }
   return false;
 }
 
-// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT:
+function getExamEligibilityDetail(gradeObj) {
+  const g = gradeObj || { tx: [], dk: [], attendRate: "", banned: false };
+  const res = calcSubjectResult(g);
+  const isNotEligible = isStudentNotEligibleExam(g);
+  const tbcVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
+  const txVals = (g.tx || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
+  const dkVals = (g.dk || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
+  const hasTx = txVals.length > 0;
+  const hasDk = dkVals.length > 0;
+  const avgTx = hasTx ? (txVals.reduce((a, b) => a + b, 0) / txVals.length) : null;
+  const avgDk = hasDk ? (dkVals.reduce((a, b) => a + b, 0) / dkVals.length) : null;
+  const attVal = (g.attendRate !== undefined && g.attendRate !== null && g.attendRate !== "" && !isNaN(g.attendRate))
+    ? Number(g.attendRate)
+    : null;
+  const attLow = attVal !== null && attVal < 80;
+
+  if (!hasTx || !hasDk || isNotEligible || (tbcVal !== null && tbcVal < 5.0) || attLow) {
+    const reasons = [];
+    if (!hasTx && !hasDk) {
+      reasons.push("Chưa có điểm TX, ĐK");
+    } else if (!hasTx) {
+      reasons.push("Chưa có điểm TX");
+      if (avgDk !== null && avgDk < 5.0) reasons.push("Điểm ĐK dưới TB");
+    } else if (!hasDk) {
+      reasons.push("Chưa có điểm ĐK");
+      if (avgTx !== null && avgTx < 5.0) reasons.push("Điểm TX dưới TB");
+    } else if (tbcVal !== null && tbcVal < 5.0) {
+      const txLow = avgTx !== null && avgTx < 5.0;
+      const dkLow = avgDk !== null && avgDk < 5.0;
+      if (txLow && dkLow) reasons.push("Điểm TX, ĐK dưới TB");
+      else if (dkLow) reasons.push("Điểm ĐK dưới TB");
+      else if (txLow) reasons.push("Điểm TX dưới TB");
+      else reasons.push("Điểm TX, ĐK dưới TB");
+    }
+
+    if (attLow) {
+      reasons.push("Tỷ lệ tham dự học tập dưới 80%");
+    }
+    if (isNotEligible && reasons.length === 0) {
+      reasons.push("Nghỉ quá giờ / Vi phạm quy chế");
+    }
+
+    return {
+      eligible: false,
+      label: "Không đủ ĐK thi",
+      reason: reasons.join("; "),
+      tbcVal,
+      attVal
+    };
+  }
+
+  return {
+    eligible: true,
+    label: "Đủ ĐK thi",
+    reason: "",
+    tbcVal,
+    attVal
+  };
+}// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT:
 // Làm tròn điểm học phần đến 1 chữ số thập phân RỒI MỚI quy đổi sang điểm chữ và thang điểm 4 (VD: 4,96 -> 5,0 -> D)
 function convertScoreToLetterAndGpa4(score10) {
   if (score10 === null || score10 === undefined || isNaN(score10)) {
@@ -2814,7 +2879,7 @@ function renderScoreTable() {
 
   if (!cls || !sub) {
     thead.innerHTML = "";
-    tbody.innerHTML = `<tr><td colspan="15">Chưa có học phần nào được phân bổ trong học kỳ này.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="17">Chưa có học phần nào được phân bổ trong học kỳ này.</td></tr>`;
     metaBar.innerHTML = "";
     return;
   }
@@ -2826,7 +2891,8 @@ function renderScoreTable() {
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
-  const totalTableCols = 14 + txCount + dkCount;
+  const totalTableCols = 16 + txCount + dkCount;
+  const attendSlotIdx = txCount + dkCount + 4;
 
   let h1 = `<tr>
     <th rowspan="2">STT</th>
@@ -2845,6 +2911,8 @@ function renderScoreTable() {
     <th rowspan="2">Điểm<br>Hệ 4</th>
     <th rowspan="2">Thi lại</th>
     <th rowspan="2">Học lại</th>
+    <th rowspan="2">Tỷ lệ<br>tham dự (%)</th>
+    <th rowspan="2">Điều kiện<br>dự thi</th>
   </tr><tr>`;
   for (let i = 0; i < txCount; i++) {
     const delBtn = (i > 0 && canEditScore) ? ` <button type="button" class="no-print" onclick="removeCol('tx')" title="Xóa cột TX${i+1}" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:0 4px;font-size:10px;cursor:pointer;font-weight:bold;">✕</button>` : "";
@@ -2865,16 +2933,22 @@ function renderScoreTable() {
   let rows = "";
   let totalThiLai = 0;
   let totalHocLai = 0;
+  let totalDuDk = 0;
+  let totalKhongDuDk = 0;
 
   cls.students.forEach((st, idx) => {
     const stStatus = getStudentStudyStatus(st);
     const isInactiveSt = (stStatus === "BAO_LUU" || stStatus === "NGHI_HOC");
-    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", attendRate: "", banned: false };
     const res = calcSubjectResult(g);
     const isNotEligible = isStudentNotEligibleExam(g);
+    const eligInfo = getExamEligibilityDetail(g);
+
     if (!isInactiveSt) {
       if (res && res.thiLaiText === "Thi lại") totalThiLai++;
       if (res && res.hocLaiText === "Học lại") totalHocLai++;
+      if (eligInfo.eligible) totalDuDk++;
+      else totalKhongDuDk++;
     }
 
     const examDisabled = !canEditScore || isNotEligible || isInactiveSt;
@@ -2903,6 +2977,14 @@ function renderScoreTable() {
     const tbcTxDkStyle = tbcTxDkVal === null
       ? "color:#64748b;"
       : (tbcTxDkVal >= 5.0 ? "background:#f0fdf4;color:#15803d;font-weight:700;" : "background:#fef2f2;color:#b91c1c;font-weight:700;");
+    const attVal = (g.attendRate !== undefined && g.attendRate !== null && g.attendRate !== "" && !isNaN(g.attendRate)) ? Number(g.attendRate) : null;
+    const attInputStyle = !canEditScore
+      ? "width:54px;background:#f1f5f9;color:#475569;"
+      : (attVal !== null && attVal < 80 ? "width:54px;background:#fee2e2;color:#b91c1c;border-color:#f87171;" : "width:54px;");
+    const dkCellStyle = eligInfo.eligible
+      ? "color:#15803d;font-weight:700;background:#f0fdf4;white-space:nowrap;"
+      : "color:#b91c1c;font-weight:700;background:#fee2e2;white-space:nowrap;";
+
     rows += `
       <td style="${tbcTxDkStyle}" title="Điểm trung bình cộng các cột TX (Hs1) & ĐK (Hs2) — căn cứ xét điều kiện dự thi"><strong>${tbcTxDkDisplay}</strong></td>
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
@@ -2922,14 +3004,17 @@ function renderScoreTable() {
         return 'Vắng không lý do (VKP/KP/VT/BT) hoặc điểm L1 < 5.0: tính 0 điểm / thi lại';
       })()}">${res && res.thiLaiText ? res.thiLaiText : ""}</td>
       <td style="color:#dc2626;font-weight:700;${res && res.hocLaiText ? 'background:#fee2e2;' : ''}">${res && res.hocLaiText ? res.hocLaiText : ""}</td>
+      <td><input type="number" step="0.5" min="0" max="100" class="score-input" style="${attInputStyle}" ${!canEditScore ? "disabled" : ""} value="${g.attendRate !== undefined && g.attendRate !== null ? g.attendRate : ""}" placeholder="%" title="Tỷ lệ tham dự học tập (0–100%). Dưới 80% tự động Không đủ ĐK thi" onpaste="handleDirectCellPaste(event, ${idx}, ${attendSlotIdx})" onchange="updateGrade('${escapeJs(st.id)}','attendRate',0,this.value)" /></td>
+      <td style="${dkCellStyle}" title="${escapeAttr(eligInfo.reason || 'Đủ điều kiện dự thi')}">${eligInfo.label}</td>
     </tr>`;
   });
 
   const labelSpan = 4 + txCount + dkCount + 8;
   rows += `<tr style="background:#f1f5f9;font-weight:bold;">
-    <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG LƯỢT THI LẠI / HỌC LẠI:</td>
+    <td colspan="${labelSpan}" style="text-align:right;padding-right:10px;">TỔNG CỘNG LƯỢT THI LẠI / HỌC LẠI / ĐK THI:</td>
     <td style="color:#b45309;font-weight:700;">${totalThiLai} lượt</td>
     <td style="color:#dc2626;font-weight:700;">${totalHocLai} lượt</td>
+    <td colspan="2" style="color:#0f4c81;font-weight:700;">Đủ: ${totalDuDk} | KĐĐK: ${totalKhongDuDk}</td>
   </tr>`;
 
   tbody.innerHTML = rows;
@@ -2972,7 +3057,7 @@ function updateGrade(stId, field, index, rawVal) {
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) { alert(perm.reason); renderScoreTable(); return; }
   if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
-  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", banned: false };
+  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
 
   const gRef = cls.grades[sub.code][stId];
   let oldVal = "";
@@ -2993,9 +3078,28 @@ function updateGrade(stId, field, index, rawVal) {
       gRef.thi2 = "";
       gRef.thiCT = "";
     }
+  } else if (field === "attendRate") {
+    oldVal = gRef.attendRate ?? "";
+    const cleaned = String(rawVal ?? "").replace(/%/g, "").replace(",", ".").trim();
+    if (cleaned === "") {
+      newVal = "";
+    } else {
+      const val = Math.max(0, Math.min(100, parseFloat(cleaned)));
+      newVal = isNaN(val) ? "" : Math.round(val * 10) / 10;
+    }
+    gRef.attendRate = newVal;
+    fieldLabel = "Tỷ lệ tham dự (%)";
+    delete gRef.manualUnbanned;
+    const autoNotEligible = isStudentNotEligibleExam({ ...gRef, banned: false });
+    gRef.banned = autoNotEligible;
+    if (autoNotEligible) {
+      gRef.thi1 = "";
+      gRef.thi2 = "";
+      gRef.thiCT = "";
+    }
   } else {
     if (isStudentNotEligibleExam(gRef)) {
-      alert("⚠️ Sinh viên đang được đánh dấu Không đủ ĐK thi (Điểm TBC < 5,0).");
+      alert("⚠️ Sinh viên đang được đánh dấu Không đủ ĐK thi (Điểm TBC < 5,0 hoặc Tỷ lệ tham dự < 80%).");
       renderScoreTable();
       return;
     }
@@ -3010,9 +3114,7 @@ function updateGrade(stId, field, index, rawVal) {
   saveCurrentSubjectCloud(auditMsg);
   renderScoreTable();
   renderGpaTable();
-}
-
-function parseVnScore(raw, maxVal = 10, allowExamCode = false) {
+}function parseVnScore(raw, maxVal = 10, allowExamCode = false) {
   if (raw === null || raw === undefined) return null;
   const cleaned = String(raw).trim().replace(",", ".");
   if (cleaned === "" || cleaned === "-") return null;
@@ -3035,6 +3137,7 @@ function getScoreSlotDescriptors(sub) {
   slots.push({ field: "thi1", index: 0, label: "Thi L1" });
   slots.push({ field: "thi2", index: 0, label: "Thi L2" });
   slots.push({ field: "thiCT", index: 0, label: "Thi CT (Cải thiện)" });
+  slots.push({ field: "attendRate", index: 0, label: "Tỷ lệ tham dự (%)" });
   return slots;
 }
 
@@ -3059,13 +3162,22 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
     }
 
     if (!st) return;
-    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", banned: false };
+    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
     const gObj = cls.grades[sub.code][st.id];
 
     let rowChanged = false;
     scoreCells.forEach((cellVal, cOffset) => {
       const slot = slots[startSlotIdx + cOffset];
       if (!slot || slot.field === "tbc_txdk") return;
+      if (slot.field === "attendRate") {
+        const cleanAtt = String(cellVal || "").replace(/%/g, "").trim();
+        const parsedAtt = parseVnScore(cleanAtt, 100, false);
+        if (parsedAtt !== null) {
+          gObj.attendRate = Math.round(parsedAtt * 10) / 10;
+          rowChanged = true;
+        }
+        return;
+      }
       const isExam = slot.field === "thi1" || slot.field === "thi2" || slot.field === "thiCT";
       if (isExam && isStudentNotEligibleExam(gObj)) return;
       const parsed = parseVnScore(cellVal, 10, isExam);
@@ -3077,7 +3189,13 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
     });
     if (rowChanged) {
       delete gObj.manualUnbanned;
-      gObj.banned = isStudentNotEligibleExam({ ...gObj, banned: false });
+      const autoNotEligible = isStudentNotEligibleExam({ ...gObj, banned: false });
+      gObj.banned = autoNotEligible;
+      if (autoNotEligible) {
+        gObj.thi1 = "";
+        gObj.thi2 = "";
+        gObj.thiCT = "";
+      }
       updatedStudents++;
     }
   });
@@ -3102,13 +3220,22 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
   lines.forEach((line, rOffset) => {
     const st = cls.students[startRowIdx + rOffset];
     if (!st) return;
-    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", banned: false };
+    if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
     const gObj = cls.grades[sub.code][st.id];
     const cells = line.split("\t");
     let changed = false;
     cells.forEach((cVal, cOffset) => {
       const slot = slots[startSlotIdx + cOffset];
       if (!slot || slot.field === "tbc_txdk") return;
+      if (slot.field === "attendRate") {
+        const cleanAtt = String(cVal || "").replace(/%/g, "").trim();
+        const parsedAtt = parseVnScore(cleanAtt, 100, false);
+        if (parsedAtt !== null) {
+          gObj.attendRate = Math.round(parsedAtt * 10) / 10;
+          changed = true;
+        }
+        return;
+      }
       const isExam = slot.field === "thi1" || slot.field === "thi2" || slot.field === "thiCT";
       if (isExam && isStudentNotEligibleExam(gObj)) return;
       const parsed = parseVnScore(cVal, 10, isExam);
@@ -3120,7 +3247,13 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
     });
     if (changed) {
       delete gObj.manualUnbanned;
-      gObj.banned = isStudentNotEligibleExam({ ...gObj, banned: false });
+      const autoNotEligible = isStudentNotEligibleExam({ ...gObj, banned: false });
+      gObj.banned = autoNotEligible;
+      if (autoNotEligible) {
+        gObj.thi1 = "";
+        gObj.thi2 = "";
+        gObj.thiCT = "";
+      }
       count++;
     }
   });
@@ -4608,16 +4741,7 @@ function getFormattedTodayVN() {
   return `Hưng Yên, ngày ${dd} tháng ${mm} năm ${yyyy}`;
 }
 
-function printExamEligibilityOfficial() {
-  const cls = getActiveClass();
-  const sub = getSelectedSubject();
-  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần lập Bảng điều kiện thi!");
-  const isAssignedTeacher = currentSession && currentSession.role === "TEACHER" &&
-    (appState.teachers || []).some(t => t.id === currentSession.id && (t.teaching || []).some(x => x.classId === cls.id && x.subjectCode === sub.code));
-  const isAdminUser = currentSession && currentSession.role === "ADMIN";
-  if (appState.strictRbac && !isAdminUser && !isAssignedTeacher) {
-    return alert(`⛔ Chỉ Giảng viên được phân công giảng dạy học phần ${sub.code} của lớp ${cls.code} hoặc Phòng Đào tạo mới có quyền lập & in Bảng xét điều kiện dự thi!`);
-  }
+function buildExamEligibilityReportData(cls, sub) {
   const sem = document.getElementById("selSemester").value;
   const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
   let signerName = formatSignerNameForBoard(currentTeacher);
@@ -4628,7 +4752,7 @@ function printExamEligibilityOfficial() {
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
-  const totalCols = 7 + txCount + dkCount;
+  const totalCols = 8 + txCount + dkCount;
 
   let txHeadCells = "";
   for (let i = 0; i < txCount; i++) {
@@ -4641,54 +4765,16 @@ function printExamEligibilityOfficial() {
 
   let duDkCount = 0;
   let khongDuDkCount = 0;
-
   let bodyRows = "";
+
   cls.students.forEach((st, idx) => {
-    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
-    const res = calcSubjectResult(g);
-    const isNotEligible = isStudentNotEligibleExam(g);
-    const tbcVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
-    const tbcStr = tbcVal !== null ? tbcVal.toFixed(1) : "-";
-    const txVals = (g.tx || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
-    const dkVals = (g.dk || []).filter(v => v !== "" && v !== null && v !== undefined && !isNaN(v)).map(Number);
-    const hasTx = txVals.length > 0;
-    const hasDk = dkVals.length > 0;
-    const avgTx = hasTx ? (txVals.reduce((a, b) => a + b, 0) / txVals.length) : null;
-    const avgDk = hasDk ? (dkVals.reduce((a, b) => a + b, 0) / dkVals.length) : null;
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", attendRate: "", banned: false };
+    const eligInfo = getExamEligibilityDetail(g);
+    const tbcStr = eligInfo.tbcVal !== null ? eligInfo.tbcVal.toFixed(1) : "-";
+    const attDisplay = eligInfo.attVal !== null ? `${eligInfo.attVal}%` : "";
 
-    let dkStr = "Đủ ĐK thi";
-    let lyDoStr = "";
-
-    if (!hasTx || !hasDk || isNotEligible || (tbcVal !== null && tbcVal < 5.0)) {
-      khongDuDkCount++;
-      dkStr = "Không đủ ĐK thi";
-      const reasons = [];
-
-      if (!hasTx && !hasDk) {
-        reasons.push("Chưa có điểm TX, ĐK");
-      } else if (!hasTx) {
-        reasons.push("Chưa có điểm TX");
-        if (avgDk !== null && avgDk < 5.0) reasons.push("Điểm ĐK dưới TB");
-      } else if (!hasDk) {
-        reasons.push("Chưa có điểm ĐK");
-        if (avgTx !== null && avgTx < 5.0) reasons.push("Điểm TX dưới TB");
-      } else if (tbcVal !== null && tbcVal < 5.0) {
-        const txLow = avgTx !== null && avgTx < 5.0;
-        const dkLow = avgDk !== null && avgDk < 5.0;
-        if (txLow && dkLow) reasons.push("Điểm TX, ĐK dưới TB");
-        else if (dkLow) reasons.push("Điểm ĐK dưới TB");
-        else if (txLow) reasons.push("Điểm TX dưới TB");
-        else reasons.push("Điểm TX, ĐK dưới TB");
-      } else if (isNotEligible) {
-        reasons.push("Nghỉ quá giờ / Vi phạm quy chế");
-      }
-
-      lyDoStr = reasons.join("; ");
-    } else {
-      duDkCount++;
-      dkStr = "Đủ ĐK thi";
-      lyDoStr = "";
-    }
+    if (eligInfo.eligible) duDkCount++;
+    else khongDuDkCount++;
 
     let txDataCells = "";
     for (let i = 0; i < txCount; i++) {
@@ -4703,14 +4789,15 @@ function printExamEligibilityOfficial() {
 
     bodyRows += `<tr>
       <td>${idx + 1}</td>
-      <td style="white-space:nowrap;"><strong>${escapeHtml(st.id)}</strong></td>
+      <td class="col-masv"><strong>${escapeHtml(st.id)}</strong></td>
       <td class="text-left col-name">${escapeHtml(st.name)}</td>
-      <td style="white-space:nowrap;">${escapeHtml(st.dob || "")}</td>
+      <td class="col-dob">${escapeHtml(st.dob || "")}</td>
       ${txDataCells}
       ${dkDataCells}
       <td class="col-tbc"><strong>${tbcStr}</strong></td>
-      <td style="white-space:nowrap;"><strong>${dkStr}</strong></td>
-      <td class="text-left">${escapeHtml(lyDoStr)}</td>
+      <td class="col-attend">${escapeHtml(attDisplay)}</td>
+      <td class="col-dk"><strong>${eligInfo.label}</strong></td>
+      <td class="text-left">${escapeHtml(eligInfo.reason)}</td>
     </tr>`;
   });
 
@@ -4718,28 +4805,86 @@ function printExamEligibilityOfficial() {
     bodyRows = `<tr><td colspan="${totalCols}">Lớp chưa có danh sách sinh viên.</td></tr>`;
   }
 
+  const tableHtml = `<table class="data-table">
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:24px;">STT</th>
+        <th rowspan="2" class="col-masv">Mã SV</th>
+        <th rowspan="2">Họ và tên</th>
+        <th rowspan="2" class="col-dob">Ngày sinh</th>
+        <th colspan="${txCount}">Điểm TX</th>
+        <th colspan="${dkCount}">Điểm ĐK</th>
+        <th rowspan="2" class="col-tbc">Điểm TBC<br>(TX&amp;ĐK)</th>
+        <th rowspan="2" class="col-attend">Tỷ lệ<br>tham dự<br>học tập (%)</th>
+        <th rowspan="2" class="col-dk">Điều kiện<br>dự thi</th>
+        <th rowspan="2">Căn cứ / Ghi chú</th>
+      </tr>
+      <tr>
+        ${txHeadCells}
+        ${dkHeadCells}
+      </tr>
+    </thead>
+    <tbody>
+      ${bodyRows}
+      <tr style="background:#f2f2f2; font-weight:bold;">
+        <td colspan="${4 + txCount + dkCount}" style="text-align:right; padding-right:5px;">TỔNG HỢP CUỐI DÒNG (SĨ SỐ: ${cls.students.length} SV):</td>
+        <td>-</td>
+        <td>-</td>
+        <td colspan="2" style="text-align:left; padding-left:5px;">
+          Đủ ĐK thi: <strong>${duDkCount}</strong> SV &nbsp;|&nbsp;
+          Không đủ ĐK thi: <strong>${khongDuDkCount}</strong> SV
+        </td>
+      </tr>
+    </tbody>
+  </table>`;
+
+  return { tableHtml, totalCols, duDkCount, khongDuDkCount, signerName, sem, endYear, txCount, dkCount };
+}
+
+function checkExamEligibilityPermission(cls, sub) {
+  const isAssignedTeacher = currentSession && currentSession.role === "TEACHER" &&
+    (appState.teachers || []).some(t => t.id === currentSession.id && (t.teaching || []).some(x => x.classId === cls.id && x.subjectCode === sub.code));
+  const isAdminUser = currentSession && currentSession.role === "ADMIN";
+  if (appState.strictRbac && !isAdminUser && !isAssignedTeacher) {
+    alert(`⛔ Chỉ Giảng viên được phân công giảng dạy học phần ${sub.code} của lớp ${cls.code} hoặc Phòng Đào tạo mới có quyền lập & xuất Bảng xét điều kiện dự thi!`);
+    return false;
+  }
+  return true;
+}
+
+function printExamEligibilityOfficial() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần lập Bảng điều kiện thi!");
+  if (!checkExamEligibilityPermission(cls, sub)) return;
+
+  const rep = buildExamEligibilityReportData(cls, sub);
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
   <title>Danh sách xét điều kiện dự thi học phần ${escapeHtml(sub.code)} - ${escapeHtml(cls.code)}</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm 10mm 12mm 18mm; }
+    @page { size: A4 portrait; margin: 10mm 8mm 10mm 15mm; }
     * { box-sizing: border-box; }
     body {
       font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
-      margin: 0; padding: 0; width: 100%; font-size: 10.5pt; line-height: 1.25;
+      margin: 0; padding: 0; width: 100%; font-size: 10pt; line-height: 1.25;
     }
     .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
     .hdr-table td, .sign-table td { border: none; padding: 1px 3px; vertical-align: top; }
     .nowrap { white-space: nowrap; }
-    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10pt; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 7px; font-size: 9.5pt; }
     .data-table th, .data-table td {
-      border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; line-height: 1.2;
+      border: 1px solid #000; padding: 2px; text-align: center; vertical-align: middle; line-height: 1.18;
     }
     .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .data-table td.text-left { text-align: left; }
+    .col-masv { width: 68px; white-space: nowrap; }
     .col-name { white-space: nowrap; }
-    .col-score { width: 30px; min-width: 28px; max-width: 34px; }
-    .col-tbc { width: 35px; min-width: 32px; max-width: 38px; }
+    .col-dob { width: 58px; white-space: nowrap; }
+    .col-score { width: 26px; min-width: 24px; max-width: 28px; }
+    .col-tbc { width: 32px; min-width: 30px; max-width: 35px; }
+    .col-attend { width: 44px; min-width: 42px; max-width: 48px; }
+    .col-dk { width: 74px; white-space: nowrap; }
     tr { page-break-inside: avoid; }
     thead { display: table-header-group; }
   </style></head><body>
@@ -4760,14 +4905,317 @@ function printExamEligibilityOfficial() {
       </tr>
     </table>
 
-    <div style="text-align:center; margin:10px 0 6px;">
+    <div style="text-align:center; margin:8px 0 5px;">
       <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH XÉT ĐIỀU KIỆN DỰ THI KẾT THÚC HỌC PHẦN / MÔ - ĐUN</div>
-      <div style="font-size:11pt; margin-top:3px;">
+      <div style="font-size:10.5pt; margin-top:3px;">
         <strong>Học phần / Mô-đun:</strong> ${escapeHtml(sub.code)} - ${escapeHtml(sub.name)} &nbsp;|&nbsp;
         <strong>Số TC:</strong> ${sub.tc} &nbsp;|&nbsp;
+        <strong>Học kỳ:</strong> ${escapeHtml(rep.sem)}
+      </div>
+      <div style="font-size:10.5pt; margin-top:2px;">
+        <strong>Lớp:</strong> ${escapeHtml(cls.code)} &nbsp;|&nbsp;
+        <strong>Ngành / Nghề:</strong> ${escapeHtml(cls.major)} &nbsp;|&nbsp;
+        <strong>Trình độ:</strong> ${escapeHtml(cls.system)} Chính quy &nbsp;|&nbsp;
+        <strong>Khóa:</strong> ${escapeHtml(cls.cohort)} (${cls.startYear}–${rep.endYear})
+      </div>
+    </div>
+
+    ${rep.tableHtml}
+
+    <table class="sign-table" style="margin-top:12px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:25%; text-align:center; font-size:10pt;">
+          <strong>GIÁO VIÊN NHẬP</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${escapeHtml(rep.signerName)}</strong>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10pt;">
+          <strong>TRƯỞNG KHOA</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10pt;">
+          <strong>PHÒNG ĐÀO TẠO</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:25%; text-align:center; font-size:10pt;">
+          <strong>BAN GIÁM HIỆU</strong><br>
+          <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+        </td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function exportExamEligibilityWord() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần xuất Word!");
+  if (!checkExamEligibilityPermission(cls, sub)) return;
+
+  const rep = buildExamEligibilityReportData(cls, sub);
+  const todayStr = getFormattedTodayVN();
+
+  const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>Danh sách xét điều kiện dự thi ${escapeHtml(sub.code)} - ${escapeHtml(cls.code)}</title>
+<!--[if gte mso 9]><xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page Section1 {
+    size: 21.0cm 29.7cm;
+    mso-page-orientation: portrait;
+    margin: 1.2cm 0.9cm 1.2cm 1.6cm;
+  }
+  div.Section1 { page: Section1; }
+  body, table, p, div, span { font-family: "Times New Roman", Times, serif; color: #000000; }
+  .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+  .hdr-table td, .sign-table td { border: none; padding: 1pt 3pt; vertical-align: top; }
+  .data-table { width: 100%; border-collapse: collapse; margin-top: 6pt; font-size: 9.5pt; }
+  .data-table th, .data-table td { border: 0.75pt solid #000000; padding: 2pt 3pt; text-align: center; vertical-align: middle; }
+  .data-table th { font-weight: bold; background-color: #f2f2f2; }
+  .data-table td.text-left { text-align: left; }
+</style>
+</head>
+<body>
+<div class="Section1">
+  <table class="hdr-table">
+    <tr>
+      <td style="width:46%; text-align:center;">
+        <div style="font-size:11pt; text-transform:uppercase; white-space:nowrap;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+        <div style="font-size:11pt; font-weight:bold; text-transform:uppercase; text-decoration:underline; white-space:nowrap;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+        <div style="font-size:10.5pt; font-style:normal; margin-top:3pt;">Số: ....../ĐKT-CĐHY</div>
+      </td>
+      <td style="width:54%; text-align:center;">
+        <div style="font-size:11pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-size:11.5pt; font-weight:bold; text-decoration:underline; white-space:nowrap;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-size:10.5pt; font-style:italic; margin-top:3pt;">${todayStr}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center; margin:8pt 0 6pt;">
+    <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH XÉT ĐIỀU KIỆN DỰ THI KẾT THÚC HỌC PHẦN / MÔ - ĐUN</div>
+    <div style="font-size:10.5pt; margin-top:3pt;">
+      <strong>Học phần / Mô-đun:</strong> ${escapeHtml(sub.code)} - ${escapeHtml(sub.name)} &nbsp;|&nbsp;
+      <strong>Số TC:</strong> ${sub.tc} &nbsp;|&nbsp;
+      <strong>Học kỳ:</strong> ${escapeHtml(rep.sem)}
+    </div>
+    <div style="font-size:10.5pt; margin-top:2pt;">
+      <strong>Lớp:</strong> ${escapeHtml(cls.code)} &nbsp;|&nbsp;
+      <strong>Ngành / Nghề:</strong> ${escapeHtml(cls.major)} &nbsp;|&nbsp;
+      <strong>Trình độ:</strong> ${escapeHtml(cls.system)} Chính quy &nbsp;|&nbsp;
+      <strong>Khóa:</strong> ${escapeHtml(cls.cohort)} (${cls.startYear}–${rep.endYear})
+    </div>
+  </div>
+
+  ${rep.tableHtml}
+
+  <table class="sign-table" style="margin-top:14pt;">
+    <tr>
+      <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <strong>GIÁO VIÊN NHẬP</strong><br>
+        <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+        <strong>${escapeHtml(rep.signerName)}</strong>
+      </td>
+      <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <strong>TRƯỞNG KHOA</strong><br>
+        <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+      </td>
+      <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <strong>PHÒNG ĐÀO TẠO</strong><br>
+        <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+      </td>
+      <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <strong>BAN GIÁM HIỆU</strong><br>
+        <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+      </td>
+    </tr>
+  </table>
+</div>
+</body>
+</html>`;
+
+  triggerBlobDownload(wordHtml, "application/msword;charset=utf-8", `DS_DieuKienDuThi_${cls.code}_${sub.code}.doc`);
+}
+function exportExamEligibilityExcel() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần xuất Excel!");
+  if (!checkExamEligibilityPermission(cls, sub)) return;
+
+  const rep = buildExamEligibilityReportData(cls, sub);
+  const totalCols = rep.totalCols;
+  const leftSpan = Math.max(3, Math.floor(totalCols / 2));
+  const rightSpan = Math.max(3, totalCols - leftSpan);
+  const todayStr = getFormattedTodayVN();
+  const baseSpan = Math.floor(totalCols / 4);
+  const rem = totalCols % 4;
+  const c1 = Math.max(2, baseSpan + (rem > 0 ? 1 : 0));
+  const c2 = Math.max(2, baseSpan + (rem > 1 ? 1 : 0));
+  const c3 = Math.max(2, baseSpan + (rem > 2 ? 1 : 0));
+  const c4 = Math.max(2, totalCols - c1 - c2 - c3);
+
+  const excelHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<!--[if gte mso 9]><xml>
+ <x:ExcelWorkbook>
+  <x:ExcelWorksheets>
+   <x:ExcelWorksheet>
+    <x:Name>DieuKienDuThi_CDHY</x:Name>
+    <x:WorksheetOptions>
+     <x:FitToPage/>
+     <x:Print>
+      <x:FitWidth>1</x:FitWidth>
+      <x:FitHeight>0</x:FitHeight>
+      <x:ValidPrinterInfo/>
+      <x:PaperSizeIndex>9</x:PaperSizeIndex>
+      <x:Scale>100</x:Scale>
+     </x:Print>
+    </x:WorksheetOptions>
+   </x:ExcelWorksheet>
+  </x:ExcelWorksheets>
+ </x:ExcelWorkbook>
+</xml><![endif]-->
+<style>
+  @page { size: A4 portrait; margin: 0.45in 0.35in 0.45in 0.55in; }
+  body, table, th, td { font-family: "Times New Roman", Times, serif; color: #000000; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  .data-table th, .data-table td {
+    border: 0.5pt solid #000000; padding: 3pt 4pt; text-align: center; vertical-align: middle; mso-number-format: "\\@";
+  }
+  .data-table th { font-weight: bold; background-color: #f2f2f2; }
+  .data-table td.text-left { text-align: left; }
+</style>
+</head>
+<body>
+  <table style="width:100%; border:none;">
+    <tr>
+      <td colspan="${leftSpan}" style="text-align:center; font-size:11pt; border:none;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</td>
+      <td colspan="${rightSpan}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</td>
+    </tr>
+    <tr>
+      <td colspan="${leftSpan}" style="text-align:center; font-size:11pt; font-weight:bold; text-decoration:underline; border:none;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</td>
+      <td colspan="${rightSpan}" style="text-align:center; font-size:11.5pt; font-weight:bold; text-decoration:underline; border:none;">Độc lập - Tự do - Hạnh phúc</td>
+    </tr>
+    <tr>
+      <td colspan="${leftSpan}" style="text-align:center; font-size:10.5pt; border:none;">Số: ....../ĐKT-CĐHY</td>
+      <td colspan="${rightSpan}" style="text-align:center; font-size:10.5pt; font-style:italic; border:none;">${todayStr}</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:6pt;"></td></tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:13pt; font-weight:bold; border:none;">DANH SÁCH XÉT ĐIỀU KIỆN DỰ THI KẾT THÚC HỌC PHẦN / MÔ - ĐUN</td>
+    </tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:10.5pt; border:none;"><strong>Học phần / Mô-đun:</strong> ${escapeHtml(sub.code)} - ${escapeHtml(sub.name)} | <strong>Số TC:</strong> ${sub.tc} | <strong>Học kỳ:</strong> ${escapeHtml(rep.sem)}</td>
+    </tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:10.5pt; border:none;"><strong>Lớp:</strong> ${escapeHtml(cls.code)} | <strong>Ngành / Nghề:</strong> ${escapeHtml(cls.major)} | <strong>Trình độ:</strong> ${escapeHtml(cls.system)} Chính quy | <strong>Khóa:</strong> ${escapeHtml(cls.cohort)} (${cls.startYear}–${rep.endYear})</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:5pt;"></td></tr>
+  </table>
+
+  ${rep.tableHtml}
+
+  <table style="width:100%; border:none; margin-top:12pt;">
+    <tr><td colspan="${totalCols}" style="border:none; height:8pt;"></td></tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">GIÁO VIÊN NHẬP</td>
+      <td colspan="${c2}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">TRƯỞNG KHOA</td>
+      <td colspan="${c3}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">PHÒNG ĐÀO TẠO</td>
+      <td colspan="${c4}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">BAN GIÁM HIỆU</td>
+    </tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c2}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c3}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c4}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký duyệt và đóng dấu)</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:34pt;"></td></tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">${escapeHtml(rep.signerName)}</td>
+      <td colspan="${c2}" style="border:none;"></td>
+      <td colspan="${c3}" style="border:none;"></td>
+      <td colspan="${c4}" style="border:none;"></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  triggerBlobDownload(excelHtml, "application/vnd.ms-excel;charset=utf-8", `DS_DieuKienDuThi_${cls.code}_${sub.code}.xls`);
+}
+
+function printSubjectOfficial() {
+  const cls = getActiveClass();
+  const sub = getSelectedSubject();
+  if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần in!");
+  const sem = document.getElementById("selSemester").value;
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng điểm tổng hợp kết thúc học phần ${escapeHtml(sub.code)} - ${escapeHtml(cls.code)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm 12mm 12mm 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Times New Roman", Times, serif; color: #000; background: #fff;
+      margin: 0; padding: 0; width: 100%; font-size: 11pt;
+    }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .nowrap { white-space: nowrap; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10pt; }
+    .data-table th, .data-table td {
+      border: 1px solid #000; padding: 3px 4px; text-align: center; vertical-align: middle;
+    }
+    .data-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-table td.text-left { text-align: left; }
+    .underline-retake { text-decoration: underline; text-decoration-style: double; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:45%; text-align:center;">
+          <div class="nowrap" style="font-size:11pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+          <div class="nowrap" style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐHP-CĐHY</div>
+        </td>
+        <td style="width:55%; text-align:center;">
+          <div class="nowrap" style="font-size:11pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div class="nowrap" style="font-size:12pt; font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:42%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
+          <div style="font-size:11pt; font-style:italic;">${getFormattedTodayVN()}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center; margin:8px 0 6px;">
+      <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN</div>
+      <div style="font-size:11.5pt; margin-top:4px;">
+        <strong>Học phần / Mô-đun:</strong> ${escapeHtml(sub.code)} - ${escapeHtml(sub.name)} &nbsp;|&nbsp;
+        <strong>Số tín chỉ:</strong> ${sub.tc} TC (${sub.hours} giờ) &nbsp;|&nbsp;
         <strong>Học kỳ:</strong> ${escapeHtml(sem)}
       </div>
-      <div style="font-size:11pt; margin-top:2px;">
+      <div style="font-size:11.5pt; margin-top:2px;">
         <strong>Lớp:</strong> ${escapeHtml(cls.code)} &nbsp;|&nbsp;
         <strong>Ngành / Nghề:</strong> ${escapeHtml(cls.major)} &nbsp;|&nbsp;
         <strong>Trình độ:</strong> ${escapeHtml(cls.system)} Chính quy &nbsp;|&nbsp;
@@ -4775,55 +5223,28 @@ function printExamEligibilityOfficial() {
       </div>
     </div>
 
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th rowspan="2" style="width:26px;">STT</th>
-          <th rowspan="2" style="width:74px;">Mã SV</th>
-          <th rowspan="2">Họ và tên</th>
-          <th rowspan="2" style="width:64px;">Ngày sinh</th>
-          <th colspan="${txCount}">Điểm TX</th>
-          <th colspan="${dkCount}">Điểm ĐK</th>
-          <th rowspan="2" class="col-tbc">Điểm TBC<br>(TX&amp;ĐK)</th>
-          <th rowspan="2" style="width:82px;">Điều kiện<br>dự thi</th>
-          <th rowspan="2">Căn cứ / Ghi chú</th>
-        </tr>
-        <tr>
-          ${txHeadCells}
-          ${dkHeadCells}
-        </tr>
-      </thead>
-      <tbody>
-        ${bodyRows}
-        <tr style="background:#f2f2f2; font-weight:bold;">
-          <td colspan="${4 + txCount + dkCount}" style="text-align:right; padding-right:6px;">TỔNG HỢP CUỐI DÒNG (SĨ SỐ: ${cls.students.length} SV):</td>
-          <td>-</td>
-          <td colspan="2" style="text-align:left; padding-left:6px;">
-            Đủ ĐK thi: <strong>${duDkCount}</strong> SV &nbsp;|&nbsp;
-            Không đủ ĐK thi: <strong>${khongDuDkCount}</strong> SV
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    ${board.tableHtml}
+
+    <div style="margin-top:8px; font-size:10.5pt;">${board.summaryHtml}</div>
 
     <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
       <tr>
-        <td style="width:25%; text-align:center; font-size:10.5pt;">
-          <strong>GIÁO VIÊN NHẬP</strong><br>
-          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
-          <strong>${escapeHtml(signerName)}</strong>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${escapeHtml(formatSignerNameForBoard(currentTeacher))}</strong>
         </td>
-        <td style="width:25%; text-align:center; font-size:10.5pt;">
-          <strong>TRƯỞNG KHOA</strong><br>
-          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        <td style="width:25%; text-align:center; font-size:11pt;">
+          <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
         </td>
-        <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <td style="width:25%; text-align:center; font-size:11pt;">
           <strong>PHÒNG ĐÀO TẠO</strong><br>
-          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+          <em style="font-size:10pt;">(Ký và ghi rõ họ tên)</em>
         </td>
-        <td style="width:25%; text-align:center; font-size:10.5pt;">
+        <td style="width:25%; text-align:center; font-size:11pt;">
           <strong>BAN GIÁM HIỆU</strong><br>
-          <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+          <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em>
         </td>
       </tr>
     </table>
@@ -5241,14 +5662,8 @@ function exportTranscriptWord() {
 <body><div class="Section1">${content}</div></body>
 </html>`;
 
-  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `BangDiemTotNghiep_CaNhan_CDHY_${new Date().toISOString().slice(0,10)}.doc`;
-  a.click();
+  triggerBlobDownload(wordHtml, "application/msword;charset=utf-8", `BangDiemTotNghiep_CaNhan_CDHY_${new Date().toISOString().slice(0,10)}.doc`);
 }
-
 function cloneCleanTableForExport(tableEl) {
   const clone = tableEl.cloneNode(true);
   // Xóa các cột có đánh dấu no-print theo chỉ số cột trên từng hàng (th / td)
@@ -5281,6 +5696,38 @@ function cloneCleanTableForExport(tableEl) {
     sel.parentNode.replaceChild(span, sel);
   });
   return clone.outerHTML;
+}
+
+
+function sanitizeDownloadFilename(filename) {
+  const raw = String(filename || "TaiLieu_CDHY").trim();
+  const dotIdx = raw.lastIndexOf(".");
+  const base = dotIdx > 0 ? raw.slice(0, dotIdx) : raw;
+  const ext = dotIdx > 0 ? raw.slice(dotIdx) : "";
+  const cleanBase = base
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "");
+  return (cleanBase || "TaiLieu_CDHY") + ext;
+}
+function triggerBlobDownload(content, mimeType, filename) {
+  const safeName = sanitizeDownloadFilename(filename);
+  const blob = new Blob(["\ufeff" + content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = safeName;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 10000);
 }
 
 function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename, totalCols = 12, isLandscape = true) {
@@ -5341,7 +5788,7 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
     padding: 4pt 5pt;
     text-align: center;
     vertical-align: middle;
-    mso-number-format: "\@";
+    mso-number-format: "\\@";
   }
   .data-table th {
     font-weight: bold;
@@ -5376,7 +5823,7 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
     <tr><td colspan="${totalCols}" style="border:none; height:6pt;"></td></tr>
   </table>
 
-  ${cleanTableHtml.replace('<table', '<table class="data-table"')}
+  ${cleanTableHtml.replace(/<table[^>]*>/, '<table class="data-table">')}
 
   <table style="width:100%; border:none; margin-top:14pt;">
     <tr><td colspan="${totalCols}" style="border:none; height:10pt;"></td></tr>
@@ -5394,7 +5841,7 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
     </tr>
     <tr><td colspan="${totalCols}" style="border:none; height:38pt;"></td></tr>
     <tr>
-      <td colspan="${c1}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">${teacherStr}</td>
+      <td colspan="${c1}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">${escapeHtml(teacherStr)}</td>
       <td colspan="${c2}" style="border:none;"></td>
       <td colspan="${c3}" style="border:none;"></td>
       <td colspan="${c4}" style="border:none;"></td>
@@ -5403,14 +5850,8 @@ function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename
 </body>
 </html>`;
 
-  const blob = new Blob(["﻿" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  triggerBlobDownload(html, "application/vnd.ms-excel;charset=utf-8", filename);
 }
-
 
 function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
   const txCount = sub.txCols || 1;
@@ -5433,6 +5874,7 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     <th rowspan="2">Điểm<br>Hệ 4</th>
     <th rowspan="2">Thi lại</th>
     <th rowspan="2">Học lại</th>
+    <th rowspan="2">Tỷ lệ<br>tham dự (%)</th>
     <th rowspan="2">Điều kiện<br>dự thi</th>
   </tr><tr>`;
   for (let i = 0; i < txCount; i++) headHtml += `<th>TX${i + 1}</th>`;
@@ -5445,18 +5887,15 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
   let bodyHtml = "<tbody>";
 
   cls.students.forEach((st, idx) => {
-    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", banned: false };
+    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", attendRate: "", banned: false };
     const res = calcSubjectResult(g);
     const isNotEligible = isStudentNotEligibleExam(g);
+    const eligInfo = getExamEligibilityDetail(g);
     const hasAnyQt = (res && res.dtbkt !== null);
+    const attDisplay = eligInfo.attVal !== null ? `${eligInfo.attVal}%` : "";
 
-    let dkThiLabel = "Đủ ĐK thi";
-    if (isNotEligible) {
-      dkThiLabel = "Không đủ ĐK thi";
-      khongDuDkThiCount++;
-    } else {
-      duDkThiCount++;
-    }
+    if (eligInfo.eligible) duDkThiCount++;
+    else khongDuDkThiCount++;
 
     if (!res || !res.isGradable || res.final10 === null) chuaDuCount++;
     else if (res.passed) datCount++;
@@ -5494,12 +5933,13 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
       <td>${res && res.thiLaiText ? escapeHtml(res.thiLaiText) : ""}</td>
       <td>${res && res.hocLaiText ? escapeHtml(res.hocLaiText) : ""}</td>
-      <td><strong>${dkThiLabel}</strong></td>
+      <td>${escapeHtml(attDisplay)}</td>
+      <td><strong>${eligInfo.label}</strong></td>
     </tr>`;
   });
 
   if (cls.students.length === 0) {
-    bodyHtml += `<tr><td colspan="${15 + txCount + dkCount}">Lớp chưa có danh sách sinh viên.</td></tr>`;
+    bodyHtml += `<tr><td colspan="${16 + txCount + dkCount}">Lớp chưa có danh sách sinh viên.</td></tr>`;
   }
   bodyHtml += `</tbody>`;
 
@@ -5508,13 +5948,14 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     summaryHtml: `<strong>Tổng hợp kết quả lớp:</strong> Tổng số SV: <strong>${totalSv}</strong> &nbsp;|&nbsp; Đủ ĐK thi: <strong>${duDkThiCount}</strong> SV &nbsp;|&nbsp; Không đủ ĐK thi: <strong>${khongDuDkThiCount}</strong> SV &nbsp;|&nbsp; Đạt yêu cầu: <strong>${datCount}</strong> SV &nbsp;|&nbsp; Thi lại: <strong>${thiLaiCount}</strong> lượt &nbsp;|&nbsp; Học lại: <strong>${hocLaiCount}</strong> lượt &nbsp;|&nbsp; Chưa đủ điểm: <strong>${chuaDuCount}</strong> SV.`
   };
 }
+
 function exportSubjectExcel() {
   const cls = getActiveClass();
   const sub = getSelectedSubject();
   if (!cls || !sub) return alert("Vui lòng chọn Lớp và Học phần/Mô-đun cần xuất Excel!");
   const sem = document.getElementById("selSemester").value;
   const board = buildOfficialSubjectScoreBoardHtml(cls, sub, sem);
-  const cols = 15 + (sub.txCols || 1) + (sub.dkCols || 1);
+  const cols = 16 + (sub.txCols || 1) + (sub.dkCols || 1);
   const subInfo = `Lớp: <strong>${escapeHtml(cls.code)}</strong> - Ngành: <strong>${escapeHtml(cls.major)}</strong> | Học kỳ: <strong>${escapeHtml(sem)}</strong> | Học phần: <strong>${escapeHtml(sub.code)} - ${escapeHtml(sub.name)}</strong> (${sub.tc} TC - ${sub.hours} giờ)`;
   downloadOfficialExcel("BẢNG ĐIỂM TỔNG HỢP KẾT THÚC HỌC PHẦN / MÔ-ĐUN", subInfo, board.tableHtml, `BangDiem_${cls.code}_${sub.code}.xls`, cols, true);
 }
@@ -5558,7 +5999,7 @@ function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename,
       xmlns="http://www.w3.org/TR/REC-html40">
 <head>
 <meta charset="UTF-8">
-<title>${titleText}</title>
+<title>${escapeHtml(titleText)}</title>
 <!--[if gte mso 9]><xml>
  <w:WordDocument>
   <w:View>Print</w:View>
@@ -5589,11 +6030,11 @@ function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename,
     width: 100%;
     border-collapse: collapse;
     margin-top: 8pt;
-    font-size: 11pt;
+    font-size: 10.5pt;
   }
   .data-table th, .data-table td {
     border: 0.75pt solid #000000;
-    padding: 4pt 5pt;
+    padding: 3.5pt 4pt;
     text-align: center;
     vertical-align: middle;
   }
@@ -5613,15 +6054,15 @@ function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename,
 <div class="Section1">
   <table class="hdr-table">
     <tr>
-      <td style="width:42%; text-align:center;">
-        <div style="font-size:12pt; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
-        <div style="font-size:12pt; font-weight:bold; text-transform:uppercase; text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      <td style="width:45%; text-align:center;">
+        <div style="font-size:11.5pt; text-transform:uppercase; white-space:nowrap;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
+        <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; text-decoration:underline; white-space:nowrap;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
         <div style="font-size:11pt; font-style:italic; margin-top:3pt;">Số: ....../BĐ-CĐHY</div>
       </td>
-      <td style="width:58%; text-align:center;">
-        <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-        <div style="font-size:13pt; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
-        <div style="font-size:12pt; font-style:italic; margin-top:3pt;">${todayStr}</div>
+      <td style="width:55%; text-align:center;">
+        <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-size:12.5pt; font-weight:bold; text-decoration:underline; white-space:nowrap;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-size:11pt; font-style:italic; margin-top:3pt;">${todayStr}</div>
       </td>
     </tr>
   </table>
@@ -5640,7 +6081,7 @@ function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename,
       <td style="width:25%; text-align:center; font-size:12pt;">
         <strong>NGƯỜI NHẬP ĐIỂM</strong><br>
         <em style="font-size:11pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
-        <strong>${teacherStr}</strong>
+        <strong>${escapeHtml(teacherStr)}</strong>
       </td>
       <td style="width:25%; text-align:center; font-size:12pt;">
         <strong>TRƯỞNG KHOA / BỘ MÔN</strong><br>
@@ -5660,14 +6101,8 @@ function downloadOfficialWord(titleText, subtitleHtml, cleanTableHtml, filename,
 </body>
 </html>`;
 
-  const blob = new Blob(["﻿" + wordHtml], { type: "application/msword;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  triggerBlobDownload(wordHtml, "application/msword;charset=utf-8", filename);
 }
-
 function exportSubjectWord() {
   const cls = getActiveClass();
   const sub = getSelectedSubject();
