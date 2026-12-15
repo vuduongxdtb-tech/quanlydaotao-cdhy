@@ -2901,7 +2901,7 @@ function renderScoreTable() {
     <th rowspan="2">Ngày sinh</th>
     <th colspan="${txCount}">Điểm Thường xuyên (Hs1)</th>
     <th colspan="${dkCount}">Điểm Định kỳ (Hs2)</th>
-    <th rowspan="2">Điểm TBC<br>(TX & ĐK)</th>
+    <th rowspan="2">Điểm trung bình<br>ĐKT</th>
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
@@ -3133,7 +3133,7 @@ function getScoreSlotDescriptors(sub) {
   const slots = [];
   for (let i = 0; i < txCount; i++) slots.push({ field: "tx", index: i, label: `TX${i + 1}` });
   for (let i = 0; i < dkCount; i++) slots.push({ field: "dk", index: i, label: `ĐK${i + 1}` });
-  slots.push({ field: "tbc_txdk", index: 0, label: "Điểm TBC (TX & ĐK) [Tự động]" });
+  slots.push({ field: "tbc_txdk", index: 0, label: "Điểm TBC (Điểm trung bình<br>ĐKT) [Tự động]" });
   slots.push({ field: "thi1", index: 0, label: "Thi L1" });
   slots.push({ field: "thi2", index: 0, label: "Thi L2" });
   slots.push({ field: "thiCT", index: 0, label: "Thi CT (Cải thiện)" });
@@ -5864,7 +5864,7 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     <th rowspan="2">Ngày sinh</th>
     <th colspan="${txCount}">Điểm TX (Hs1)</th>
     <th colspan="${dkCount}">Điểm ĐK (Hs2)</th>
-    <th rowspan="2">Điểm TBC<br>(TX & ĐK)</th>
+    <th rowspan="2">Điểm TBC<br>(Điểm trung bình<br>ĐKT)</th>
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
@@ -7119,7 +7119,7 @@ function analyzeRetakeReasonDetail(g, res) {
   const reasons = [];
   if (res.isNotEligibleExam) {
     if (res.dtbkt !== null && res.dtbkt < 5.0) {
-      reasons.push(`Không đủ ĐK dự thi do Điểm TBC (TX & ĐK) = ${tbcStr} < 5,0`);
+      reasons.push(`Không đủ ĐK dự thi do Điểm TBC (Điểm trung bình<br>ĐKT) = ${tbcStr} < 5,0`);
     } else {
       reasons.push("Không đủ ĐK dự thi (Nghỉ quá giờ / Vi phạm quy chế)");
     }
