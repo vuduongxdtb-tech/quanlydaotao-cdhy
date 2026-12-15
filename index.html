@@ -2480,7 +2480,7 @@ function isStudentNotEligibleExam(gradeObj) {
   if (!gradeObj) return false;
   if (gradeObj.banned === true) return true;
   if (gradeObj.manualUnbanned === true) return false;
-  // Không đủ điều kiện dự thi khi Điểm TBC (TX & ĐK) < 5,0 hoặc Tỷ lệ tham dự học tập < 80%
+  // Không đủ điều kiện dự thi khi Điểm trung bình ĐKT < 5,0 hoặc Tỷ lệ tham dự học tập < 80%
   let sumWeighted = 0, sumWeight = 0;
   (gradeObj.tx || []).forEach(v => {
     if (v !== "" && v !== null && !isNaN(v)) { sumWeighted += Number(v) * 1; sumWeight += 1; }
@@ -5864,7 +5864,7 @@ function buildOfficialSubjectScoreBoardHtml(cls, sub, sem) {
     <th rowspan="2">Ngày sinh</th>
     <th colspan="${txCount}">Điểm TX (Hs1)</th>
     <th colspan="${dkCount}">Điểm ĐK (Hs2)</th>
-    <th rowspan="2">Điểm TBC<br>(Điểm trung bình<br>ĐKT)</th>
+    <th rowspan="2">Điểm trung bình<br>ĐKT</th>
     <th rowspan="2">Điểm QT<br>(40%)</th>
     <th rowspan="2">Thi L1<br>(60%)</th>
     <th rowspan="2">Thi L2<br>(Thi lại)</th>
