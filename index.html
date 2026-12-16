@@ -733,6 +733,10 @@
               <button class="btn btn-primary btn-sm" onclick="printGraduationOfficial()">🖨️ In Bảng điểm Tốt nghiệp (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportGpaWord()">📝 Xuất Word (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportGpaExcel()">📥 Xuất Excel (.xls)</button>
+<button class="btn btn-warning btn-sm" onclick="printFullCourseMatrixOfficial()">🖨 In Bảng điểm Toàn khóa (A4)</button>
+              <button class="btn btn-success btn-sm" style="background:#0f766e;" onclick="exportFullCourseMatrixExcel()">📥 Xuất Excel Toàn khóa (.xls)</button>
+              <button class="btn btn-outline btn-sm" style="border-color:#0f4c81;" onclick="exportFullCourseMatrixWord()">📝 Xuất Word Toàn khóa (.doc)</button>
+
             </div>
           </div>
         </div>
@@ -5212,7 +5216,50 @@ function printExamEligibilityOfficial() {
     .col-dk { width: 74px; white-space: nowrap; }
     tr { page-break-inside: avoid; }
     thead { display: table-header-group; }
-  </style></head><body>
+ /* BẢNG ĐIỂM TỔNG KẾT TOÀN KHÓA (MA TRẬN NGANG) */
+  .matrix-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-family: "Times New Roman", Times, serif;
+    color: #000;
+  }
+  .matrix-table th,
+  .matrix-table td {
+    border: 1px solid #000;
+    padding: 2px 1px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .matrix-table th {
+    font-weight: bold;
+    background: #f2f2f2;
+  }
+  .vertical-sub-th {
+    height: 140px;
+    padding: 3px 1px !important;
+    vertical-align: bottom !important;
+    text-align: center !important;
+    overflow: hidden;
+  }
+  .vertical-sub-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    display: inline-block;
+    max-height: 134px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.08;
+    margin: 0 auto;
+    mso-rotate: 90;
+  }
+  .score-fail-cell {
+    background-color: #f8d7da !important;
+    color: #b91c1c !important;
+    font-weight: bold !important;
+  }
+
+</style></head><body>
     <table class="hdr-table">
       <tr>
         <td style="width:46%; text-align:center;">
@@ -8176,6 +8223,576 @@ document.addEventListener("keydown", function(ev) {
     await preloadAppStateForGate();
   }
 })();
+// ==================== BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA (MA TRẬN NGANG) ====================
+function getOverallLetterGradeFromGpa(gpa4, gpa10) {
+  if (gpa4 !== null && gpa4 !== undefined && !isNaN(gpa4)) {
+    const g4 = Math.round(Number(gpa4) * 100) / 100;
+    if (g4 >= 3.60) return "A";
+    if (g4 >= 3.20) return "B+";
+    if (g4 >= 2.50) return "B";
+    if (g4 >= 2.00) return "C+";
+    if (g4 >= 1.50) return "C";
+    if (g4 >= 1.00) return "D";
+    return "F";
+  }
+  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) {
+    const g10 = Math.round(Number(gpa10) * 10) / 10;
+    if (g10 >= 8.5) return "A";
+    if (g10 >= 8.0) return "B+";
+    if (g10 >= 7.0) return "B";
+    if (g10 >= 6.0) return "C+";
+    if (g10 >= 5.5) return "C";
+    if (g10 >= 4.0) return "D";
+    return "F";
+  }
+  return "";
+}
+
+function isExcludedConditionSubjectForMatrix(sub) {
+  const nameLower = String((sub && sub.name) || "").toLowerCase();
+  return nameLower.includes("giáo dục thể chất") ||
+         nameLower.includes("gdtc") ||
+         nameLower.includes("quốc phòng") ||
+         nameLower.includes("gdqp");
+}
+
+function getOrderedCourseSubjectsAndSemGroups(cls) {
+  const rawSubjects = Array.isArray(cls.subjects) ? cls.subjects : [];
+  // Gom nhóm liền mạch theo Học kỳ tăng dần, giữ nguyên thứ tự môn trong từng kỳ
+  const ordered = rawSubjects
+    .map((s, idx) => ({ ...s, _origIdx: idx }))
+    .sort((a, b) => {
+      const sa = Number(a.semester) || 1;
+      const sb = Number(b.semester) || 1;
+      if (sa !== sb) return sa - sb;
+      return a._origIdx - b._origIdx;
+    });
+
+  const semGroups = [];
+  ordered.forEach(s => {
+    const sem = Number(s.semester) || 1;
+    const yearIdx = Math.ceil(sem / 2);
+    const yStart = (cls.startYear || 2026) + (yearIdx - 1);
+    const yEnd = yStart + 1;
+    const last = semGroups[semGroups.length - 1];
+    if (last && last.semester === sem) {
+      last.count++;
+    } else {
+      semGroups.push({
+        semester: sem,
+        label: `Học kỳ ${sem} (${yStart}–${yEnd})`,
+        count: 1
+      });
+    }
+  });
+
+  return { ordered, semGroups };
+}
+
+function buildFullCourseMatrixReportData(cls, isForOfficeExport = false) {
+  const { ordered, semGroups } = getOrderedCourseSubjectsAndSemGroups(cls);
+  const totalSubjects = ordered.length;
+  const totalCols = 7 + totalSubjects; // 4 cột trái (TT, Mã HSSV, Họ và tên, Ngày sinh) + N môn + 3 cột phải
+  const endYear = (cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2);
+  const signerName = formatSignerNameForBoard(currentTeacher);
+
+  // Tính toán động độ rộng cột môn học để mọi cột môn đều nhau tuyệt đối trên mọi lớp
+  const subjColWidth = totalSubjects <= 22 ? 32 : (totalSubjects <= 30 ? 25 : 22);
+  const subjColCss = `width:${subjColWidth}px; min-width:${subjColWidth}px; max-width:${subjColWidth}px;`;
+  const estimatedWidthPx = 22 + 56 + 118 + 56 + (totalSubjects * subjColWidth) + 38 + 54 + 98;
+
+  // Khóa chặt độ rộng từng cột bằng <colgroup> cho table-layout: fixed
+  let colGroupHtml = `<colgroup>
+    <col style="width:22px;">
+    <col style="width:56px;">
+    <col style="width:118px;">
+    <col style="width:56px;">`;
+  for (let i = 0; i < totalSubjects; i++) {
+    colGroupHtml += `<col style="${subjColCss}">`;
+  }
+  colGroupHtml += `
+    <col style="width:38px;">
+    <col style="width:54px;">
+    <col style="width:98px;">
+  </colgroup>`;
+
+  // Hàng 1: 4 cột trái (rowspan=4) + Số TC từng môn + 3 cột phải (rowspan=4)
+  let row1 = `<tr>
+    <th rowspan="4" style="width:22px;">TT</th>
+    <th rowspan="4" style="width:56px; white-space:nowrap;">Mã HSSV</th>
+    <th rowspan="4" style="width:118px;">Họ và tên</th>
+    <th rowspan="4" style="width:56px;">Ngày sinh</th>`;
+  ordered.forEach(s => {
+    row1 += `<th style="${subjColCss}" title="Số tín chỉ">${escapeHtml(s.tc)}</th>`;
+  });
+  row1 += `
+    <th rowspan="4" style="width:38px; text-align:center; vertical-align:middle;">ĐTB<br>TK</th>
+    <th rowspan="4" style="width:54px; text-align:center; vertical-align:middle;">Xếp loại</th>
+    <th rowspan="4" style="width:98px; text-align:center; vertical-align:middle;">Các MH/MĐ thi lại<br><span style="font-weight:normal; font-size:8pt;">(Stt MH/MĐ : ĐMH)</span></th>
+  </tr>`;
+
+  // Hàng 2: Số thứ tự (1), (2), (3)... chạy liên tục
+  let row2 = `<tr>`;
+  ordered.forEach((s, idx) => {
+    row2 += `<th style="${subjColCss}">(${idx + 1})</th>`;
+  });
+  row2 += `</tr>`;
+
+  // Hàng 3: Gom nhóm theo từng Học kỳ
+  let row3 = `<tr>`;
+  semGroups.forEach(g => {
+    row3 += `<th colspan="${g.count}">${escapeHtml(g.label)}</th>`;
+  });
+  row3 += `</tr>`;
+
+  // Hàng 4: Tên các học phần / mô-đun xoay dọc 90 độ (chiều cao 140px)
+  let row4 = `<tr style="height:140px;">`;
+  ordered.forEach(s => {
+    if (isForOfficeExport) {
+      row4 += `<th class="vertical-sub-th" style="${subjColCss} height:140px; vertical-align:bottom; text-align:center; mso-rotate:90; writing-mode:vertical-rl; transform:rotate(180deg);"><div class="vertical-sub-text">${escapeHtml(s.name)}</div></th>`;
+    } else {
+      row4 += `<th class="vertical-sub-th" style="${subjColCss} height:140px;"><div class="vertical-sub-text">${escapeHtml(s.name)}</div></th>`;
+    }
+  });
+  row4 += `</tr>`;
+
+  // Thân bảng: Duyệt từng sinh viên trong lớp
+  let tbodyHtml = "";
+  const students = Array.isArray(cls.students) ? cls.students : [];
+  students.forEach((st, stIdx) => {
+    const retakeList = [];
+    let hasAllSubjectScores = totalSubjects > 0;
+    let sumMatrix10 = 0;
+    let sumMatrix4 = 0;
+    let tcMatrixForGpa = 0;
+    let hasRetakeOrRelearn = false;
+    let tcRetakeOrRelearn = 0;
+
+    let scoreCells = "";
+    ordered.forEach((sub, subIdx) => {
+      const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
+      const res = calcSubjectResult(g);
+
+      if (res && res.isGradable && res.final10 !== null) {
+        const scoreVal = res.final10;
+        const scoreStr = scoreVal.toFixed(1);
+        const isFail = scoreVal < 5.0 || !res.passed;
+        if (isFail) {
+          retakeList.push(`(${subIdx + 1} : ${scoreStr})`);
+        }
+        const failCls = isFail ? "score-fail-cell" : "";
+        const failInline = isFail ? "background-color:#f8d7da; color:#b91c1c; font-weight:bold;" : "";
+        const retakeUnderline = (res.isRetake || isFail) ? "text-decoration:underline;" : "";
+        scoreCells += `<td class="${failCls}" style="${subjColCss} ${failInline}${retakeUnderline}">${scoreStr}</td>`;
+
+        // Chỉ không tính 2 môn điều kiện GDTC và GDQP-AN vào ĐTB TK; vẫn tính GDCT và các môn còn lại
+        if (!isExcludedConditionSubjectForMatrix(sub)) {
+          const tc = Number(sub.tc) || 0;
+          if (tc > 0) {
+            const subGpa4 = (res.gpa4 !== null && res.gpa4 !== undefined)
+              ? Number(res.gpa4)
+              : convertScoreToLetterAndGpa4(scoreVal).gpa4;
+            sumMatrix10 += scoreVal * tc;
+            sumMatrix4 += subGpa4 * tc;
+            tcMatrixForGpa += tc;
+            if (res.isRetake || res.hocLaiText === "Học lại" || !res.firstAttemptPassed) {
+              hasRetakeOrRelearn = true;
+              tcRetakeOrRelearn += tc;
+            }
+          }
+        }
+      } else {
+        hasAllSubjectScores = false;
+        scoreCells += `<td style="${subjColCss}"></td>`;
+      }
+    });
+
+    // Chỉ hiển thị ĐTB TK và Xếp loại khi sinh viên đã có đủ điểm TẤT CẢ các môn trong toàn khóa
+    let dtbText = "";
+    let rankText = "";
+    if (hasAllSubjectScores && tcMatrixForGpa > 0) {
+      const matrixGpa10 = sumMatrix10 / tcMatrixForGpa;
+      const matrixGpa4 = sumMatrix4 / tcMatrixForGpa;
+
+      dtbText = `<strong>${matrixGpa10.toFixed(2)}</strong><br style="mso-data-placement:same-cell;"><span style="font-size:7pt;">(${matrixGpa4.toFixed(2)})</span>`;
+
+      const discipline = getStudentDisciplineStatus(cls, st.id);
+      const isDisciplined = discipline === "CANH_CAO" || discipline === "DINH_CHI";
+      const relearnOver10Pct = (tcRetakeOrRelearn / tcMatrixForGpa) > 0.10;
+
+      let finalRank = classifyRankByGpa4_TT79(matrixGpa4);
+      if (isDisciplined || hasRetakeOrRelearn || relearnOver10Pct) {
+        finalRank = stepDownRankTT79(finalRank, 1);
+      }
+
+      const overallLetter = getOverallLetterGradeFromGpa(matrixGpa4, matrixGpa10);
+      rankText = overallLetter
+        ? `${escapeHtml(finalRank)}<br style="mso-data-placement:same-cell;"><span style="font-size:7pt; font-weight:bold;">(${escapeHtml(overallLetter)})</span>`
+        : escapeHtml(finalRank);
+    }
+
+    const retakeText = retakeList.join("; ");
+
+    tbodyHtml += `<tr>
+      <td>${stIdx + 1}</td>
+      <td style="width:56px; white-space:nowrap;">${escapeHtml(st.id)}</td>
+      <td style="text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:4px;">${escapeHtml(st.name)}</td>
+      <td style="white-space:nowrap;">${escapeHtml(st.dob || "")}</td>
+      ${scoreCells}
+      <td>${dtbText}</td>
+      <td>${rankText}</td>
+      <td style="text-align:center; vertical-align:middle; word-wrap:break-word; white-space:normal; padding:2px 3px;">${escapeHtml(retakeText)}</td>
+    </tr>`;
+  });
+
+  if (students.length === 0) {
+    tbodyHtml = `<tr><td colspan="${totalCols}">Lớp chưa có danh sách sinh viên.</td></tr>`;
+  }
+
+  const tableHtml = `<table class="matrix-table">
+    ${colGroupHtml}
+    <thead>${row1}${row2}${row3}${row4}</thead>
+    <tbody>${tbodyHtml}</tbody>
+  </table>`;
+
+  return {
+    tableHtml,
+    totalCols,
+    totalSubjects,
+    subjColWidth,
+    estimatedWidthPx,
+    endYear,
+    signerName
+  };
+}
+
+function printFullCourseMatrixOfficial() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const rep = buildFullCourseMatrixReportData(cls, false);
+  const adaptiveFont = rep.totalSubjects > 30 ? "6.8pt" : (rep.totalSubjects > 22 ? "7.4pt" : "8.2pt");
+  const verticalFont = rep.totalSubjects > 30 ? "6.6pt" : (rep.totalSubjects > 22 ? "7.2pt" : "7.8pt");
+  // Tự co tỷ lệ nhẹ khi lớp có rất nhiều môn để không tràn lề A4 ngang
+  const printZoom = rep.estimatedWidthPx > 1045 ? (1045 / rep.estimatedWidthPx).toFixed(3) : "1";
+
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
+  <title>Bảng điểm tổng kết học tập toàn khóa - ${escapeHtml(cls.code)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 7mm 7mm 7mm 10mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body {
+      font-family: "Times New Roman", Times, serif;
+      color: #000; background: #fff;
+      margin: 0; padding: 0; width: 100%; font-size: 10pt;
+    }
+    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+    .hdr-table td, .sign-table td { border: none; padding: 1px 4px; vertical-align: top; }
+    .matrix-wrap { zoom: ${printZoom}; width: 100%; }
+    .matrix-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: ${adaptiveFont};
+    }
+    .matrix-table th, .matrix-table td {
+      border: 1px solid #000;
+      padding: 2px 1px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .matrix-table th { font-weight: bold; background: #f2f2f2; }
+    .vertical-sub-th {
+      height: 140px;
+      padding: 3px 1px !important;
+      vertical-align: bottom !important;
+      text-align: center !important;
+      overflow: hidden;
+    }
+    .vertical-sub-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      display: inline-block;
+      max-height: 134px;
+      white-space: normal;
+      text-align: left;
+      font-size: ${verticalFont};
+      line-height: 1.06;
+      margin: 0 auto;
+    }
+    .score-fail-cell {
+      background-color: #f8d7da !important;
+      color: #b91c1c !important;
+      font-weight: bold !important;
+    }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  </style></head><body>
+    <table class="hdr-table">
+      <tr>
+        <td style="width:44%; text-align:center;">
+          <div style="font-size:10.5pt; text-transform:uppercase;">UBND TỈNH HƯNG YÊN</div>
+          <div style="font-size:11pt; font-weight:bold; text-transform:uppercase; text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+        </td>
+        <td style="width:56%; text-align:center;">
+          <div style="font-size:10.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-size:11pt; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center; margin:6px 0 4px;">
+      <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA</div>
+      <div style="font-size:10.5pt; font-weight:bold; margin-top:2px; text-transform:uppercase;">
+        LỚP ${escapeHtml(cls.code)} (TRÌNH ĐỘ ${escapeHtml(cls.system)}, NGÀNH/NGHỀ ${escapeHtml(cls.major)}, KHÓA ${escapeHtml(cls.cohort)} ${cls.startYear}–${rep.endYear})
+      </div>
+      <div style="font-size:10pt; font-style:italic; margin-top:2px;">
+        (Kèm theo Quyết định số: ....../QĐ ngày ... tháng ... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)
+      </div>
+    </div>
+
+    <div class="matrix-wrap">${rep.tableHtml}</div>
+
+    <table class="sign-table" style="margin-top:14px; page-break-inside:avoid;">
+      <tr>
+        <td style="width:33%; text-align:center; font-size:10.5pt;">
+          <strong>NGƯỜI LẬP BIỂU</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+          <strong>${escapeHtml(rep.signerName)}</strong>
+        </td>
+        <td style="width:33%; text-align:center; font-size:10.5pt;">
+          <strong>PHÒNG ĐÀO TẠO</strong><br>
+          <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+        </td>
+        <td style="width:34%; text-align:center; font-size:10.5pt;">
+          <div style="font-style:italic; font-size:10pt; margin-bottom:2px;">${getFormattedTodayVN()}</div>
+          <strong>KT. HIỆU TRƯỞNG</strong><br>
+          <strong>PHÓ HIỆU TRƯỞNG</strong><br>
+          <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+        </td>
+      </tr>
+    </table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 250);
+}
+
+function exportFullCourseMatrixExcel() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const rep = buildFullCourseMatrixReportData(cls, true);
+  const totalCols = rep.totalCols;
+  const leftSpan = Math.floor(totalCols / 2);
+  const rightSpan = totalCols - leftSpan;
+
+  const c1 = Math.floor(totalCols / 3);
+  const c2 = Math.floor(totalCols / 3);
+  const c3 = totalCols - c1 - c2;
+
+  const excelHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<!--[if gte mso 9]><xml>
+ <x:ExcelWorkbook>
+  <x:ExcelWorksheets>
+   <x:ExcelWorksheet>
+    <x:Name>BangDiemToanKhoa</x:Name>
+    <x:WorksheetOptions>
+     <x:FitToPage/>
+     <x:Print>
+      <x:FitWidth>1</x:FitWidth>
+      <x:FitHeight>0</x:FitHeight>
+      <x:ValidPrinterInfo/>
+      <x:PaperSizeIndex>9</x:PaperSizeIndex>
+      <x:Scale>100</x:Scale>
+     </x:Print>
+    </x:WorksheetOptions>
+   </x:ExcelWorksheet>
+  </x:ExcelWorksheets>
+ </x:ExcelWorkbook>
+</xml><![endif]-->
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 0.35in 0.3in 0.35in 0.45in;
+  }
+  body, table, th, td {
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+  }
+  .matrix-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  .matrix-table th, .matrix-table td {
+    border: 0.5pt solid #000000;
+    padding: 2pt 1.5pt;
+    text-align: center;
+    vertical-align: middle;
+    mso-number-format: "\\@";
+  }
+  .matrix-table th {
+    font-weight: bold;
+    background-color: #f2f2f2;
+  }
+  .score-fail-cell {
+    background-color: #f8d7da;
+    color: #b91c1c;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+  <table style="width:100%; border:none;">
+    <tr>
+      <td colspan="${leftSpan}" style="text-align:center; font-size:11pt; border:none;">UBND TỈNH HƯNG YÊN</td>
+      <td colspan="${rightSpan}" style="text-align:center; font-size:11pt; font-weight:bold; border:none;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</td>
+    </tr>
+    <tr>
+      <td colspan="${leftSpan}" style="text-align:center; font-size:11pt; font-weight:bold; text-decoration:underline; border:none;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</td>
+      <td colspan="${rightSpan}" style="text-align:center; font-size:11pt; font-weight:bold; text-decoration:underline; border:none;">Độc lập - Tự do - Hạnh phúc</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:6pt;"></td></tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:13pt; font-weight:bold; border:none;">BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA</td>
+    </tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">LỚP ${escapeHtml(cls.code)} (TRÌNH ĐỘ ${escapeHtml(cls.system.toUpperCase())}, NGÀNH/NGHỀ ${escapeHtml(cls.major.toUpperCase())}, KHÓA ${escapeHtml(cls.cohort)} ${cls.startYear}–${rep.endYear})</td>
+    </tr>
+    <tr>
+      <td colspan="${totalCols}" style="text-align:center; font-size:10pt; font-style:italic; border:none;">(Kèm theo Quyết định số: ....../QĐ ngày ... tháng ... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:5pt;"></td></tr>
+  </table>
+
+  ${rep.tableHtml}
+
+  <table style="width:100%; border:none; margin-top:12pt;">
+    <tr><td colspan="${totalCols}" style="border:none; height:8pt;"></td></tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">NGƯỜI LẬP BIỂU</td>
+      <td colspan="${c2}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">PHÒNG ĐÀO TẠO</td>
+      <td colspan="${c3}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">KT. HIỆU TRƯỞNG<br style="mso-data-placement:same-cell;">PHÓ HIỆU TRƯỞNG</td>
+    </tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c2}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký và ghi rõ họ tên)</td>
+      <td colspan="${c3}" style="text-align:center; font-size:9.5pt; font-style:italic; border:none;">(Ký duyệt và đóng dấu)</td>
+    </tr>
+    <tr><td colspan="${totalCols}" style="border:none; height:36pt;"></td></tr>
+    <tr>
+      <td colspan="${c1}" style="text-align:center; font-size:10.5pt; font-weight:bold; border:none;">${escapeHtml(rep.signerName)}</td>
+      <td colspan="${c2}" style="border:none;"></td>
+      <td colspan="${c3}" style="border:none;"></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  triggerBlobDownload(excelHtml, "application/vnd.ms-excel;charset=utf-8", `BangDiemToanKhoa_${cls.code}.xls`);
+}
+
+function exportFullCourseMatrixWord() {
+  const cls = getActiveClass();
+  if (!cls) return;
+  const rep = buildFullCourseMatrixReportData(cls, true);
+  const adaptiveFont = rep.totalSubjects > 30 ? "6.8pt" : (rep.totalSubjects > 22 ? "7.4pt" : "8pt");
+
+  const wordHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>Bảng điểm tổng kết học tập toàn khóa - ${escapeHtml(cls.code)}</title>
+<!--[if gte mso 9]><xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page Section1 {
+    size: 29.7cm 21.0cm;
+    mso-page-orientation: landscape;
+    margin: 0.9cm 0.7cm 0.9cm 1.1cm;
+  }
+  div.Section1 { page: Section1; }
+  body, table, p, div, span {
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+  }
+  .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
+  .hdr-table td, .sign-table td { border: none; padding: 1pt 3pt; vertical-align: top; }
+  .matrix-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 6pt; font-size: ${adaptiveFont}; }
+  .matrix-table th, .matrix-table td {
+    border: 0.75pt solid #000000; padding: 1.5pt 1pt; text-align: center; vertical-align: middle;
+  }
+  .matrix-table th { font-weight: bold; background-color: #f2f2f2; }
+  .score-fail-cell { background-color: #f8d7da; color: #b91c1c; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="Section1">
+  <table class="hdr-table">
+    <tr>
+      <td style="width:44%; text-align:center;">
+        <div style="font-size:10.5pt; text-transform:uppercase;">UBND TỈNH HƯNG YÊN</div>
+        <div style="font-size:11pt; font-weight:bold; text-transform:uppercase; text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      </td>
+      <td style="width:56%; text-align:center;">
+        <div style="font-size:10.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-size:11pt; font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center; margin:6pt 0 5pt;">
+    <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA</div>
+    <div style="font-size:10.5pt; font-weight:bold; margin-top:2pt; text-transform:uppercase;">
+      LỚP ${escapeHtml(cls.code)} (TRÌNH ĐỘ ${escapeHtml(cls.system)}, NGÀNH/NGHỀ ${escapeHtml(cls.major)}, KHÓA ${escapeHtml(cls.cohort)} ${cls.startYear}–${rep.endYear})
+    </div>
+    <div style="font-size:10pt; font-style:italic; margin-top:2pt;">
+      (Kèm theo Quyết định số: ....../QĐ ngày ... tháng ... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)
+    </div>
+  </div>
+
+  ${rep.tableHtml}
+
+  <table class="sign-table" style="margin-top:14pt;">
+    <tr>
+      <td style="width:33%; text-align:center; font-size:10.5pt;">
+        <strong>NGƯỜI LẬP BIỂU</strong><br>
+        <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em><br><br><br><br>
+        <strong>${escapeHtml(rep.signerName)}</strong>
+      </td>
+      <td style="width:33%; text-align:center; font-size:10.5pt;">
+        <strong>PHÒNG ĐÀO TẠO</strong><br>
+        <em style="font-size:9.5pt;">(Ký và ghi rõ họ tên)</em>
+      </td>
+      <td style="width:34%; text-align:center; font-size:10.5pt;">
+        <div style="font-style:italic; font-size:10pt; margin-bottom:2pt;">${getFormattedTodayVN()}</div>
+        <strong>KT. HIỆU TRƯỞNG</strong><br>
+        <strong>PHÓ HIỆU TRƯỞNG</strong><br>
+        <em style="font-size:9.5pt;">(Ký duyệt và đóng dấu)</em>
+      </td>
+    </tr>
+  </table>
+</div>
+</body>
+</html>`;
+
+  triggerBlobDownload(wordHtml, "application/msword;charset=utf-8", `BangDiemToanKhoa_${cls.code}.doc`);
+}
+
 </script>
 </body>
 </html>
