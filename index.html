@@ -230,9 +230,333 @@
   .print-title-block, .print-footer-sign {
     display: none; font-family: "Times New Roman", Times, serif; color: #000;
   }
+
+/* ==================== LOGIN GATE (TÔNG XANH NGỌC LỤC BẢO & XANH THAN) ==================== */
+  body.gate-locked header,
+  body.gate-locked .workspace {
+    display: none !important;
+  }
+  #loginScreen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f8fafc 100%);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow: hidden;
+  }
+  body.gate-locked #loginScreen {
+    display: flex;
+  }
+  .gate-waves-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 230px;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .gate-waves-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .gate-motif-left {
+    position: absolute;
+    left: -18px;
+    bottom: -14px;
+    width: 210px;
+    height: 210px;
+    opacity: 0.14;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .gate-motif-right {
+    position: absolute;
+    right: -10px;
+    bottom: -10px;
+    width: 210px;
+    height: 210px;
+    opacity: 0.16;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .gate-card {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid #d1fae5;
+    box-shadow: 0 20px 40px rgba(6, 78, 59, 0.12);
+    padding: 28px 30px 26px;
+  }
+  .gate-brand {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .gate-logo-box {
+    width: 82px;
+    height: 82px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1.5px solid #d1fae5;
+    box-shadow: 0 6px 18px rgba(6, 95, 70, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 4px;
+  }
+  .gate-unit-name {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #065f46;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+  }
+  .gate-app-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #1e293b;
+    margin-top: 4px;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .gate-app-subtitle {
+    font-size: 12.5px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .gate-form-group {
+    margin-bottom: 13px;
+  }
+  .gate-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 5px;
+  }
+  .gate-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .gate-input,
+  .gate-select {
+    width: 100%;
+    padding: 10px 13px;
+    font-size: 13.5px;
+    color: #1e293b;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+  .gate-input:focus,
+  .gate-select:focus {
+    background: #ffffff;
+    border-color: #0d9488;
+    box-shadow: 0 0 0 3.5px rgba(13, 148, 136, 0.18);
+  }
+  .gate-pass-toggle {
+    position: absolute;
+    right: 10px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    color: #64748b;
+    padding: 4px;
+  }
+  .gate-pass-toggle:hover {
+    color: #0f766e;
+  }
+  .gate-btn-submit {
+    width: 100%;
+    margin-top: 6px;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #059669 0%, #0f766e 100%);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(5, 150, 105, 0.26);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  }
+  .gate-btn-submit:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 11px 22px rgba(15, 118, 110, 0.32);
+    filter: brightness(1.03);
+  }
+  .gate-btn-submit:active {
+    transform: translateY(0);
+  }
+  .gate-error {
+    display: none;
+    margin-bottom: 12px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .gate-error.show {
+    display: block;
+  }
+  .gate-footer-note {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.4;
+  }
+  @media print {
+    #loginScreen {
+      display: none !important;
+    }
+  }
 </style>
 </head>
 <body>
+<!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
+<div id="loginScreen" aria-label="Cổng đăng nhập Hệ thống Quản lý Đào tạo">
+  <!-- Dải sóng uốn lượn kép phía dưới -->
+  <div class="gate-waves-wrap" aria-hidden="true">
+    <svg class="gate-waves-svg" viewBox="0 0 1440 230" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,118 C240,188 480,38 760,108 C1040,178 1240,70 1440,115 L1440,230 L0,230 Z" fill="#0f766e" opacity="0.88"/>
+      <path d="M0,152 C290,82 540,208 860,136 C1130,75 1290,158 1440,138 L1440,230 L0,230 Z" fill="#064e3b" opacity="0.96"/>
+    </svg>
+  </div>
+
+  <!-- Họa tiết bánh răng kỹ thuật chìm góc dưới trái -->
+  <svg class="gate-motif-left" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g fill="#ffffff">
+      <circle cx="60" cy="60" r="22" fill="none" stroke="#ffffff" stroke-width="14"/>
+      <circle cx="60" cy="60" r="42" fill="none" stroke="#ffffff" stroke-width="10" stroke-dasharray="12 10"/>
+    </g>
+  </svg>
+
+  <!-- Họa tiết cành lúa chìm góc dưới phải -->
+  <svg class="gate-motif-right" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g fill="#ffffff">
+      <path d="M25,128 Q85,95 112,24" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="105" cy="36" rx="6" ry="13" transform="rotate(24 105 36)"/>
+      <ellipse cx="90" cy="48" rx="6" ry="13" transform="rotate(-32 90 48)"/>
+      <ellipse cx="100" cy="62" rx="6" ry="13" transform="rotate(26 100 62)"/>
+      <ellipse cx="76" cy="70" rx="6" ry="13" transform="rotate(-34 76 70)"/>
+      <ellipse cx="87" cy="86" rx="6" ry="13" transform="rotate(28 87 86)"/>
+      <ellipse cx="59" cy="91" rx="6" ry="13" transform="rotate(-36 59 91)"/>
+      <ellipse cx="69" cy="107" rx="6" ry="13" transform="rotate(30 69 107)"/>
+    </g>
+  </svg>
+
+  <!-- Thẻ đăng nhập trung tâm -->
+  <div class="gate-card">
+    <div class="gate-brand">
+      <div class="gate-logo-box" id="gateLogoBox">
+        <svg id="gateLogoSvg" viewBox="0 0 220 212" width="72" height="72" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 24,145 A 96,96 0 1,1 196,145" fill="none" stroke="#006bb6" stroke-width="4.5" stroke-linecap="round"/>
+          <path id="gateLogoTextArc" d="M 38,128 A 74,74 0 1,1 182,128" fill="none"/>
+          <text fill="#006bb6" font-family="Arial, Helvetica, sans-serif" font-size="13.8" font-weight="800" letter-spacing="1.4">
+            <textPath href="#gateLogoTextArc" startOffset="50%" text-anchor="middle">TRƯỜNG CAO ĐẲNG HƯNG YÊN</textPath>
+          </text>
+          <path d="M 50,127 A 63,63 0 0,1 51,78" fill="none" stroke="#006bb6" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 169,78 A 63,63 0 0,1 170,127" fill="none" stroke="#006bb6" stroke-width="1.8" stroke-linecap="round"/>
+          <g fill="#f37021">
+            <path d="M 80,82 A 34,34 0 0,0 74,144 L 84,137 A 23,23 0 0,1 86,91 Z"/>
+            <polygon points="73,83 78,74 84,76 80,85"/>
+            <polygon points="62,90 61,80 68,78 70,87"/>
+            <polygon points="54,102 48,94 53,88 60,95"/>
+            <polygon points="52,115 43,112 44,105 53,108"/>
+            <polygon points="55,128 46,130 45,123 54,121"/>
+            <polygon points="63,139 56,145 52,139 59,134"/>
+          </g>
+          <polygon points="110,36 112.8,44.2 121.4,44.3 114.5,49.4 117,57.6 110,52.6 103,57.6 105.5,49.4 98.6,44.3 107.2,44.2" fill="#e31e24"/>
+          <path d="M 100,59 Q 99,98 76,115 L 76,144 L 108.5,144 L 108.5,63 Z" fill="#006bb6"/>
+          <path d="M 120,59 Q 121,98 144,115 L 144,144 L 111.5,144 L 111.5,63 Z" fill="#006bb6"/>
+          <g fill="#009944">
+            <path d="M 149,144 Q 167,112 158,74" fill="none" stroke="#009944" stroke-width="2.4" stroke-linecap="round"/>
+            <ellipse cx="157" cy="76" rx="3.2" ry="7" transform="rotate(-14 157 76)"/>
+            <ellipse cx="152" cy="88" rx="3.3" ry="7.5" transform="rotate(-38 152 88)"/>
+            <ellipse cx="163" cy="90" rx="3.3" ry="7.5" transform="rotate(24 163 90)"/>
+            <ellipse cx="151" cy="102" rx="3.4" ry="8" transform="rotate(-40 151 102)"/>
+            <ellipse cx="164" cy="104" rx="3.4" ry="8" transform="rotate(26 164 104)"/>
+            <ellipse cx="150" cy="116" rx="3.5" ry="8" transform="rotate(-40 150 116)"/>
+            <ellipse cx="163" cy="119" rx="3.5" ry="8" transform="rotate(28 163 119)"/>
+            <ellipse cx="147" cy="130" rx="3.5" ry="7.5" transform="rotate(-42 147 130)"/>
+            <ellipse cx="159" cy="133" rx="3.5" ry="7.5" transform="rotate(30 159 133)"/>
+          </g>
+          <g>
+            <path d="M 73,146 L 73,129 L 87,129 L 87,116 L 95,116 L 95,107 L 125,107 L 125,116 L 133,116 L 133,129 L 147,129 L 147,146 Z" fill="#ffffff" stroke="#f37021" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M 69,129 Q 79,125 89,128" fill="none" stroke="#f37021" stroke-width="2" stroke-linecap="round"/>
+            <path d="M 131,128 Q 141,125 151,129" fill="none" stroke="#f37021" stroke-width="2" stroke-linecap="round"/>
+            <path d="M 84,117 Q 110,111 136,117" fill="none" stroke="#f37021" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M 92,107 Q 110,99 128,107" fill="none" stroke="#f37021" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M 77,143 L 77,136 A 4,4 0 0,1 85,136 L 85,143 Z" fill="#006bb6"/>
+            <path d="M 135,143 L 135,136 A 4,4 0 0,1 143,136 L 143,143 Z" fill="#006bb6"/>
+            <path d="M 103,147 L 103,134 A 7,7 0 0,1 117,134 L 117,147 Z" fill="#006bb6"/>
+            <path d="M 105,152 L 105,137 A 5,5 0 0,1 115,137 L 115,152" fill="#ffffff" stroke="#f37021" stroke-width="1.3"/>
+          </g>
+          <path d="M 27,146 Q 68,140 110,156 Q 152,140 193,146 L 190,154 Q 152,148 110,163 Q 68,148 30,154 Z" fill="#00aeef"/>
+          <path d="M 21,152 Q 66,144 110,162 Q 154,144 199,152 L 193,169 Q 152,159 110,176 Q 68,159 27,169 Z" fill="#006bb6"/>
+          <text x="110" y="194" fill="#006bb6" font-family="Arial, Helvetica, sans-serif" font-size="14.5" font-weight="900" text-anchor="middle" letter-spacing="0.4">HUNG YEN COLLEGE</text>
+          <rect x="88" y="201" width="44" height="3.8" rx="1.5" fill="#006bb6"/>
+        </svg>
+      </div>
+      <div class="gate-unit-name">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      <div class="gate-app-title">HỆ THỐNG QUẢN LÝ ĐÀO TẠO &amp; ĐIỂM TÍN CHỈ</div>
+      <div class="gate-app-subtitle">Cổng thông tin quản lý điểm và kết quả học tập</div>
+    </div>
+
+    <div id="gateErrorMsg" class="gate-error"></div>
+
+    <div class="gate-form-group">
+      <label class="gate-label" for="gateRoleSelect">Vai trò truy cập</label>
+      <select id="gateRoleSelect" class="gate-select" onchange="onGateRoleChange()">
+        <option value="TEACHER">Giảng viên Bộ môn / Giáo viên Chủ nhiệm</option>
+        <option value="ADMIN">Phòng Đào tạo (Quản trị Toàn trường)</option>
+        <option value="GUEST">Ban Giám hiệu / Cán bộ tra cứu (Chỉ xem)</option>
+      </select>
+    </div>
+
+    <div class="gate-form-group">
+      <label class="gate-label" id="gateUserLabel" for="gateUsername">Tên đăng nhập (Mã GV hoặc Họ và tên)</label>
+      <input type="text" id="gateUsername" class="gate-input" list="gateTeacherSuggestList" placeholder="Nhập Mã GV hoặc Họ và tên..." autocomplete="username" />
+      <datalist id="gateTeacherSuggestList"></datalist>
+    </div>
+
+    <div class="gate-form-group" id="gatePasswordGroup">
+      <label class="gate-label" for="gatePassword">Mật khẩu</label>
+      <div class="gate-input-wrap">
+        <input type="password" id="gatePassword" class="gate-input" style="padding-right:38px;" placeholder="Nhập mật khẩu đăng nhập..." autocomplete="current-password" />
+        <button type="button" class="gate-pass-toggle" onclick="toggleGatePasswordVisibility()" title="Hiện / Ẩn mật khẩu">👁️</button>
+      </div>
+    </div>
+
+    <button type="button" class="gate-btn-submit" id="gateSubmitBtn" onclick="submitGateLogin()">Đăng nhập</button>
+
+    <div class="gate-footer-note">
+      Áp dụng theo Thông tư 79/2026/TT-BGDĐT &amp; Quy định của Trường Cao đẳng Hưng Yên
+    </div>
+  </div>
+</div>
+
 
 <header>
   <div class="brand">
@@ -7543,8 +7867,292 @@ Thầy có muốn chuyển ngay sang xem lớp "${destCls.code}" không?`);
   }
 }
 
-// Khởi chạy hệ thống
-loadState();
+// ==================== LOGIN GATE CONTROLLER & SESSION GUARD ====================
+function isAuthenticatedGateSession(sess) {
+  return Boolean(sess && sess.viaGate === true && ["ADMIN", "TEACHER", "GUEST"].includes(sess.role));
+}
+
+function injectLogoutButton() {
+  const actions = document.querySelector(".header-actions");
+  if (!actions || document.getElementById("btnLogout")) return;
+  const btn = document.createElement("button");
+  btn.id = "btnLogout";
+  btn.type = "button";
+  btn.className = "btn btn-light";
+  btn.style.background = "rgba(220, 38, 38, 0.88)";
+  btn.style.borderColor = "rgba(255, 255, 255, 0.35)";
+  btn.textContent = "🚪 Đăng xuất";
+  btn.title = "Đăng xuất và quay lại màn hình đăng nhập";
+  btn.onclick = logoutToGate;
+  actions.appendChild(btn);
+}
+
+function showLoginGate() {
+  document.body.classList.add("gate-locked");
+  clearGateError();
+  onGateRoleChange();
+  setTimeout(() => {
+    const userInp = document.getElementById("gateUsername");
+    if (userInp && !userInp.value) userInp.focus();
+  }, 60);
+}
+
+function showMainWorkspace() {
+  document.body.classList.remove("gate-locked");
+  injectLogoutButton();
+}
+
+function showGateError(msg) {
+  const errEl = document.getElementById("gateErrorMsg");
+  if (!errEl) return alert(msg);
+  errEl.textContent = msg;
+  errEl.classList.add("show");
+}
+
+function clearGateError() {
+  const errEl = document.getElementById("gateErrorMsg");
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.classList.remove("show");
+  }
+}
+
+function populateGateTeacherSuggestions() {
+  const dl = document.getElementById("gateTeacherSuggestList");
+  if (!dl) return;
+  dl.innerHTML = (appState.teachers || [])
+    .map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} - ${escapeHtml(t.dept || "")}</option>`)
+    .join("");
+}
+
+function applyGateCustomLogo() {
+  const gateLogoBox = document.getElementById("gateLogoBox");
+  if (appState.logoDataUrl && gateLogoBox) {
+    gateLogoBox.innerHTML = `<img src="${appState.logoDataUrl}" alt="Logo Trường Cao đẳng Hưng Yên" style="width:100%;height:100%;object-fit:contain;" />`;
+  }
+}
+
+function onGateRoleChange() {
+  clearGateError();
+  const roleSel = document.getElementById("gateRoleSelect");
+  const userLabel = document.getElementById("gateUserLabel");
+  const userInp = document.getElementById("gateUsername");
+  const passGroup = document.getElementById("gatePasswordGroup");
+  const passInp = document.getElementById("gatePassword");
+  if (!roleSel || !userLabel || !userInp || !passGroup) return;
+
+  const role = roleSel.value;
+  if (role === "TEACHER") {
+    userLabel.textContent = "Tên đăng nhập (Mã GV hoặc Họ và tên)";
+    userInp.placeholder = "Nhập Mã GV hoặc Họ và tên...";
+    if (userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)") userInp.value = "";
+    passGroup.style.display = "block";
+    if (passInp) passInp.disabled = false;
+  } else if (role === "ADMIN") {
+    userLabel.textContent = "Họ và tên Cán bộ Phòng Đào tạo";
+    userInp.placeholder = "VD: Vũ Văn Dương";
+    if (!userInp.value || userInp.value === "Ban Giám hiệu (Chỉ xem)") userInp.value = "Vũ Văn Dương";
+    passGroup.style.display = "block";
+    if (passInp) passInp.disabled = false;
+  } else {
+    userLabel.textContent = "Họ và tên Lãnh đạo / Cán bộ tra cứu (Tùy chọn)";
+    userInp.placeholder = "VD: Ban Giám hiệu (Chỉ xem)";
+    if (!userInp.value || userInp.value === "Vũ Văn Dương") userInp.value = "Ban Giám hiệu (Chỉ xem)";
+    passGroup.style.display = "none";
+    if (passInp) {
+      passInp.value = "";
+      passInp.disabled = true;
+    }
+  }
+}
+
+function toggleGatePasswordVisibility() {
+  const passInp = document.getElementById("gatePassword");
+  if (!passInp) return;
+  passInp.type = passInp.type === "password" ? "text" : "password";
+}
+
+async function preloadAppStateForGate() {
+  if (isCloudMode()) {
+    try {
+      const cloudJson = await apiGetCloud();
+      if (cloudJson) {
+        appState = JSON.parse(cloudJson);
+      } else {
+        initDefaultData();
+      }
+    } catch (e) {
+      const local = localStorage.getItem("CDHY_TRAINING_STATE_V1");
+      if (local) {
+        try { appState = JSON.parse(local); } catch (err) { initDefaultData(); }
+      } else {
+        initDefaultData();
+      }
+    }
+  } else {
+    const saved = localStorage.getItem("CDHY_TRAINING_STATE_V1");
+    if (saved) {
+      try { appState = JSON.parse(saved); } catch (e) { initDefaultData(); }
+    } else {
+      initDefaultData();
+    }
+  }
+  populateGateTeacherSuggestions();
+  applyGateCustomLogo();
+}
+
+async function submitGateLogin() {
+  clearGateError();
+  const now = Date.now();
+  if (loginLockUntil > now) {
+    const remainSec = Math.ceil((loginLockUntil - now) / 1000);
+    return showGateError(`🔒 Tạm khóa đăng nhập do nhập sai quá nhiều lần. Vui lòng thử lại sau ${remainSec} giây!`);
+  }
+
+  const role = document.getElementById("gateRoleSelect").value;
+  const rawUser = sanitizeInputText(document.getElementById("gateUsername").value, 100);
+  const password = document.getElementById("gatePassword").value;
+  const btn = document.getElementById("gateSubmitBtn");
+
+  if (role === "GUEST") {
+    CLOUD_SESSION_TOKEN = "";
+    localStorage.removeItem("CDHY_SESSION_TOKEN");
+    currentSession = {
+      role: "GUEST",
+      id: "",
+      name: rawUser || "Ban Giám hiệu (Chỉ xem)",
+      viaGate: true
+    };
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+    syncSessionToTeacherName();
+    updateSessionUI();
+    showMainWorkspace();
+    await loadState();
+    return;
+  }
+
+  if (role === "TEACHER" && !rawUser) {
+    return showGateError("⚠️ Vui lòng nhập Mã GV hoặc Họ và tên!");
+  }
+  if (!password) {
+    return showGateError("⚠️ Vui lòng nhập mật khẩu đăng nhập!");
+  }
+
+  const adminName = rawUser || "Phòng Đào tạo";
+  const userId = role === "ADMIN" ? "ADMIN" : rawUser;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Đang xác thực...";
+  }
+
+  try {
+    if (isCloudMode()) {
+      const res = await apiPostCloud({
+        action: "login",
+        role: role,
+        userId: userId,
+        adminName: adminName,
+        password: password
+      });
+      CLOUD_SESSION_TOKEN = res.sessionToken || "";
+      localStorage.setItem("CDHY_SESSION_TOKEN", CLOUD_SESSION_TOKEN);
+      currentSession = Object.assign({}, res.user || { role: role, id: userId, name: role === "ADMIN" ? adminName : userId }, { viaGate: true });
+    } else {
+      if (role === "ADMIN") {
+        if (password !== (appState.adminPass || "CDHY@2026")) {
+          throw new Error("Sai mật khẩu Quản trị Phòng Đào tạo!");
+        }
+        currentSession = { role: "ADMIN", id: "ADMIN", name: adminName, viaGate: true };
+      } else {
+        const teachers = appState.teachers || [];
+        const found = teachers.find(t => t.id.toLowerCase() === userId.toLowerCase() || t.name.toLowerCase() === userId.toLowerCase());
+        if (!found || (found.pass || "123456") !== password) {
+          throw new Error("Sai tài khoản hoặc mật khẩu cá nhân của giảng viên!");
+        }
+        currentSession = { role: "TEACHER", id: found.id, name: found.name, viaGate: true };
+      }
+    }
+
+    loginFailedAttempts = 0;
+    loginLockUntil = 0;
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+    syncSessionToTeacherName();
+    updateSessionUI();
+    document.getElementById("gatePassword").value = "";
+    showMainWorkspace();
+    await loadState();
+  } catch (err) {
+    loginFailedAttempts++;
+    if (loginFailedAttempts >= 5) {
+      loginLockUntil = Date.now() + 30000;
+      loginFailedAttempts = 0;
+      showGateError("❌ Nhập sai thông tin đăng nhập 5 lần liên tiếp! Hệ thống tạm khóa 30 giây.");
+    } else {
+      showGateError(`❌ ${err.message} (Còn ${5 - loginFailedAttempts} lần thử)`);
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Đăng nhập";
+    }
+  }
+}
+
+function logoutToGate() {
+  if (!confirm("Thầy/Cô có chắc chắn muốn đăng xuất và quay lại màn hình đăng nhập?")) return;
+  CLOUD_SESSION_TOKEN = "";
+  localStorage.removeItem("CDHY_SESSION_TOKEN");
+  currentSession = null;
+  currentTeacher = "";
+  localStorage.removeItem("CDHY_AUTH_SESSION");
+  localStorage.removeItem("CDHY_TEACHER_NAME");
+  const passInp = document.getElementById("gatePassword");
+  if (passInp) passInp.value = "";
+  showLoginGate();
+}
+
+// Ghi đè ensureTeacherName và submitLogin để đồng bộ tuyệt đối giữa Gate & Modal chuyển tài khoản
+ensureTeacherName = function() {
+  if (!appState.teachers) appState.teachers = [];
+  if (appState.strictRbac === undefined) appState.strictRbac = false;
+  if (!isAuthenticatedGateSession(currentSession)) {
+    showLoginGate();
+    return;
+  }
+  syncSessionToTeacherName();
+  updateSessionUI();
+};
+
+const _origSubmitLogin = submitLogin;
+submitLogin = async function() {
+  await _origSubmitLogin();
+  if (currentSession && ["ADMIN", "TEACHER", "GUEST"].includes(currentSession.role)) {
+    currentSession.viaGate = true;
+    localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
+    showMainWorkspace();
+  }
+};
+
+document.addEventListener("keydown", function(ev) {
+  if (ev.key === "Enter" && document.body.classList.contains("gate-locked")) {
+    ev.preventDefault();
+    submitGateLogin();
+  }
+});
+
+// Khởi chạy hệ thống qua Cổng đăng nhập bắt buộc
+(async function initLoginGate() {
+  if (isAuthenticatedGateSession(currentSession)) {
+    showMainWorkspace();
+    await loadState();
+  } else {
+    currentSession = null;
+    localStorage.removeItem("CDHY_AUTH_SESSION");
+    showLoginGate();
+    await preloadAppStateForGate();
+  }
+})();
 </script>
 </body>
 </html>
