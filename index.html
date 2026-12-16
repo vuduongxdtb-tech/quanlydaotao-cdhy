@@ -431,6 +431,12 @@
       display: none !important;
     }
   }
+
+/* Thu gọn cột điểm Tab 2 & giữ Họ tên 1 dòng */
+#tab-grades table th, #tab-grades table td { padding: 4px 5px; font-size: 12.5px; }
+#tab-grades table td:nth-child(2), #tab-grades table td:nth-child(3), #tab-grades table td:nth-child(4) { white-space: nowrap; }
+#tab-grades input[type="text"], #tab-grades input[type="number"] { width: 42px !important; padding: 3px 2px !important; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -745,8 +751,9 @@
             <thead>
               <tr>
                 <th>STT</th>
-                <th>Mã SV</th>
-                <th>Họ và tên</th>
+                <th style="white-space: nowrap;">Mã SV</th>
+<th style="white-space: nowrap; min-width: 145px;">Họ và tên</th>
+
                 <th>Ngày sinh</th>
                 <th>TC ĐK</th>
                 <th>TC Đạt (Tích lũy)</th>
@@ -2887,28 +2894,45 @@ function getExamEligibilityDetail(gradeObj) {
   };
 }// Quy đổi điểm học phần theo Điều 25 & Điều 26 Thông tư số 79/2026/TT-BGDĐT:
 // Làm tròn điểm học phần đến 1 chữ số thập phân RỒI MỚI quy đổi sang điểm chữ và thang điểm 4 (VD: 4,96 -> 5,0 -> D)
+// Quy đổi điểm học phần theo Điều 25 Thông tư số 79/2026/TT-BGDĐT:
+// Làm tròn điểm học phần đến 1 chữ số thập phân RỒI MỚI quy đổi sang điểm chữ và thang điểm 4
+// 8.5 - 10: A (4.0) | 7.0 - 8.4: B (3.0) | 5.5 - 6.9: C (2.0) | 4.0 - 5.4: D (1.0) | < 4.0: F (0.0)
 function convertScoreToLetterAndGpa4(score10) {
   if (score10 === null || score10 === undefined || isNaN(score10)) {
     return { letter: "", gpa4: null, passed: false };
   }
   const val = round1Decimal(score10);
-  if (val < 5.0) {
-    return { letter: "F", gpa4: 0, passed: false };
-  }
-  if (val >= 8.5) return { letter: "A", gpa4: 4, passed: true };
-  if (val >= 7.0) return { letter: "B", gpa4: 3, passed: true };
-  if (val >= 5.5) return { letter: "C", gpa4: 2, passed: true };
-  return { letter: "D", gpa4: 1, passed: true };
+  if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
+  if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
+  if (val >= 5.5) return { letter: "C", gpa4: 2.0, passed: true };
+  if (val >= 4.0) return { letter: "D", gpa4: 1.0, passed: true };
+  return { letter: "F", gpa4: 0.0, passed: false };
 }
 
-function classifyRankByGpa4_TT79(gpa4) {
-  // Điều 26 Thông tư số 79/2026/TT-BGDĐT (Hệ 4):
-  // Xuất sắc: 3.50 - 4.00 | Giỏi: 3.00 - 3.49 | Khá: 2.50 - 2.99 | Trung bình: 2.00 - 2.49 | Yếu: < 2.00
-  if (gpa4 >= 3.50) return "Xuất sắc";
-  if (gpa4 >= 3.00) return "Giỏi";
-  if (gpa4 >= 2.50) return "Khá";
-  if (gpa4 >= 2.00) return "Trung bình";
-  return "Yếu";
+// Xếp loại học lực theo Điều 26 Thông tư số 79/2026/TT-BGDĐT (Học kỳ, Năm học & Toàn khóa):
+// Xuất sắc: Hệ 4 (3.50 - 4.00) | Hệ 10 (9.0 - 10)
+// Giỏi:     Hệ 4 (3.00 - 3.49) | Hệ 10 (8.0 - 8.99)
+// Khá:      Hệ 4 (2.50 - 2.99) | Hệ 10 (7.0 - 7.99)
+// TB:       Hệ 4 (2.00 - 2.49) | Hệ 10 (5.0 - 6.99)
+// Yếu:      Hệ 4 (< 2.00)      | Hệ 10 (< 5.0)
+function classifyRankByGpa4_TT79(gpa4, gpa10 = null) {
+  if (gpa4 !== null && gpa4 !== undefined && !isNaN(gpa4)) {
+    const g4 = Math.round(Number(gpa4) * 100) / 100;
+    if (g4 >= 3.50) return "Xuất sắc";
+    if (g4 >= 3.00) return "Giỏi";
+    if (g4 >= 2.50) return "Khá";
+    if (g4 >= 2.00) return "Trung bình";
+    return "Yếu";
+  }
+  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) {
+    const g10 = Math.round(Number(gpa10) * 100) / 100;
+    if (g10 >= 9.00) return "Xuất sắc";
+    if (g10 >= 8.00) return "Giỏi";
+    if (g10 >= 7.00) return "Khá";
+    if (g10 >= 5.00) return "Trung bình";
+    return "Yếu";
+  }
+  return "Chưa xếp loại";
 }
 
 function stepDownRankTT79(rank, steps = 1) {
@@ -2972,11 +2996,9 @@ function calcSubjectResult(gradeObj) {
   let dhp1 = null;
   let isExcusedAbsent1 = false;
   if (ex1.type === "excused") {
-    // Vắng thi có lý do (VCP/CP): chưa tính 0 điểm, được dự thi bù và vẫn tính là thi lần 1
     isExcusedAbsent1 = true;
     dhp1 = null;
   } else if (ex1.type === "unexcused") {
-    // Vắng thi không lý do (VKP/VT/BT): điểm 0
     dhp1 = 0;
   } else if (ex1.type === "score") {
     const r1 = dtbkt !== null ? (dtbkt * 0.4 + ex1.num * 0.6) : ex1.num;
@@ -2995,7 +3017,7 @@ function calcSubjectResult(gradeObj) {
   let firstAttemptGpa4 = conv1.gpa4;
   let firstAttemptPassed = conv1.passed;
 
-  // Xử lý thi bù (do VCP) hoặc thi lại (do L1 trượt < 5.0 hoặc vắng không lý do)
+  // Xử lý thi bù (do VCP) hoặc thi lại (do L1 không đạt < 4.0 / điểm F hoặc vắng không lý do)
   if (isExcusedAbsent1) {
     if (ex2.type === "empty") {
       thiLaiText = "Vắng có phép (Chờ thi)";
@@ -3013,7 +3035,6 @@ function calcSubjectResult(gradeObj) {
       const r2 = dtbkt !== null ? (dtbkt * 0.4 + ex2.num * 0.6) : ex2.num;
       dhp2 = round1Decimal(r2);
       final10 = dhp2;
-      // Thi bù cho vắng có lý do vẫn được tính là điểm thi lần 1 (Điều 24 TT 79)
       firstAttempt10 = dhp2;
       const c2 = convertScoreToLetterAndGpa4(dhp2);
       firstAttemptGpa4 = c2.gpa4;
@@ -3025,7 +3046,7 @@ function calcSubjectResult(gradeObj) {
   } else {
     const needRetakeExam = (ex1.type === "unexcused") ||
                            (ex1.type === "score" && ex1.num === 0) ||
-                           (dhp1 !== null && dhp1 < 5.0);
+                           (dhp1 !== null && dhp1 < 4.0);
 
     if (ex2.type === "empty") {
       if (needRetakeExam) {
@@ -3043,15 +3064,15 @@ function calcSubjectResult(gradeObj) {
         const r2 = dtbkt !== null ? (dtbkt * 0.4 + ex2.num * 0.6) : ex2.num;
         dhp2 = round1Decimal(r2);
         final10 = dhp2;
-        if (dhp2 < 5.0) {
+        if (dhp2 < 4.0) {
           hocLaiText = "Học lại";
         }
       }
     }
   }
 
-  // Xử lý Thi cải thiện điểm (dành cho học phần đã đạt >= 5.0; lấy kết quả cao nhất giữa lần đã đạt và lần thi cải thiện)
-  if (exCt.type === "score" && final10 !== null && final10 >= 5.0) {
+  // Xử lý Thi cải thiện điểm (dành cho học phần đã đạt >= 4.0; lấy kết quả cao nhất)
+  if (exCt.type === "score" && final10 !== null && final10 >= 4.0) {
     const rCt = dtbkt !== null ? (dtbkt * 0.4 + exCt.num * 0.6) : exCt.num;
     const dhpCt = round1Decimal(rCt);
     if (dhpCt > final10) {
@@ -3087,8 +3108,7 @@ function calcSubjectResult(gradeObj) {
       : (hocLaiText ? "Học lại" : "Chờ thi lại"),
     isGradable: true
   };
-}
-// ==================== TAB 1: NHẬP ĐIỂM HỌC PHẦN ====================
+}// ==================== TAB 1: NHẬP ĐIỂM HỌC PHẦN ====================
 function populateSemesters() {
   const cls = getActiveClass();
   if (!cls) return;
@@ -3224,8 +3244,9 @@ function renderScoreTable() {
 
   let h1 = `<tr>
     <th rowspan="2">STT</th>
-    <th rowspan="2">Mã SV</th>
-    <th rowspan="2">Họ và tên</th>
+    <th rowspan="2" style="white-space: nowrap;">Mã SV</th>
+<th rowspan="2" style="white-space: nowrap; min-width: 145px;">Họ và tên</th>
+
     <th rowspan="2">Ngày sinh</th>
     <th colspan="${txCount}">Điểm Thường xuyên (Hs1)</th>
     <th colspan="${dkCount}">Điểm Định kỳ (Hs2)</th>
@@ -3899,8 +3920,10 @@ function renderGpaTable() {
 
     html += `<tr>
       <td>${idx + 1}</td>
-      <td><strong>${escapeHtml(st.id)}</strong></td>
-      <td class="text-left">${escapeHtml(st.name)}</td>
+      <td style="white-space: nowrap;"><strong>${escapeHtml(st.id)}</strong></td>
+
+      <td class="text-left" style="white-space: nowrap;">${escapeHtml(st.name)}</td>
+
       <td>${escapeHtml(st.dob || "")}</td>
       <td>${stat.tcReg}</td>
       <td><strong style="color:#15803d;">${stat.tcPassed}</strong> / ${stat.requiredGradTc}</td>
@@ -7187,10 +7210,10 @@ function analyzeSecondExamDetail(g, res) {
     reasons.push(`Vắng thi Lần 1 không lý do (${ex1.display} = 0 điểm)`);
   } else if (ex1.type === "score" && ex1.num === 0) {
     reasons.push(`Điểm thi Lần 1 = 0 điểm`);
-  } else if (res.dhp1 !== null && res.dhp1 < 5.0) {
-    reasons.push(`Điểm học phần Lần 1 = ${res.dhp1.toFixed(1)} < 5,0 (Không đạt)`);
+  } else if (res.dhp1 !== null && res.dhp1 < 4.0) {
+    reasons.push(`Điểm học phần Lần 1 = ${res.dhp1.toFixed(1)} < 4,0 (Không đạt)`);
   } else {
-    reasons.push("Không đạt ở lần thi thứ nhất (< 5,0)");
+    reasons.push("Không đạt ở lần thi thứ nhất (< 4,0)");
   }
 
   let l2Status = "Chờ thi lại (L2)";
@@ -7468,28 +7491,29 @@ function analyzeRetakeReasonDetail(g, res) {
   const reasons = [];
   if (res.isNotEligibleExam) {
     if (res.dtbkt !== null && res.dtbkt < 5.0) {
-      reasons.push(`Không đủ ĐK dự thi do Điểm TBC (Điểm trung bình<br>ĐKT) = ${tbcStr} < 5,0`);
+      reasons.push(`Không đủ ĐK dự thi do Điểm trung bình ĐKT = ${tbcStr} < 5,0`);
+
     } else {
       reasons.push("Không đủ ĐK dự thi (Nghỉ quá giờ / Vi phạm quy chế)");
     }
   } else {
     if (ex1.type === "unexcused") {
       reasons.push(`Thi L1 vắng không lý do (${ex1.display} = 0đ)`);
-    } else if (ex1.type === "score" && res.dhp1 !== null && res.dhp1 < 5.0) {
-      reasons.push(`Thi L1 không đạt (ĐHP L1 = ${res.dhp1.toFixed(1)} < 5,0)`);
+    } else if (ex1.type === "score" && res.dhp1 !== null && res.dhp1 < 4.0) {
+      reasons.push(`Thi L1 không đạt (ĐHP L1 = ${res.dhp1.toFixed(1)} < 4,0)`);
     }
 
     if (ex2.type === "unexcused") {
       reasons.push(`Thi lại (L2) vắng không lý do (${ex2.display} = 0đ)`);
     } else if (ex2.type === "excused") {
       reasons.push(`Thi lại (L2) vắng mặt (${ex2.display})`);
-    } else if (ex2.type === "score" && res.dhp2 !== null && res.dhp2 < 5.0) {
-      reasons.push(`Thi lại (L2) không đạt (ĐHP L2 = ${res.dhp2.toFixed(1)} < 5,0)`);
+    } else if (ex2.type === "score" && res.dhp2 !== null && res.dhp2 < 4.0) {
+      reasons.push(`Thi lại (L2) không đạt (ĐHP L2 = ${res.dhp2.toFixed(1)} < 4,0)`);
     }
   }
 
   if (reasons.length === 0) {
-    reasons.push(`Điểm tổng kết học phần = ${res.final10 !== null ? res.final10.toFixed(1) : "0.0"} < 5,0 (Điểm F)`);
+    reasons.push(`Điểm tổng kết học phần = ${res.final10 !== null ? res.final10.toFixed(1) : "0.0"} < 4,0 (Điểm F)`);
   }
 
   return {
@@ -7525,7 +7549,7 @@ function collectAllRetakeRecords() {
             semester: sub.semester,
             scoreDetail: info ? info.scoreDetail : "-",
             final10Str: info ? info.final10Str : "0.0",
-            reasonText: info ? info.reasonText : "Không đạt (< 5,0)"
+            reasonText: info ? info.reasonText : "Không đạt (< 4,0)"
           });
         }
       });
@@ -8225,24 +8249,15 @@ document.addEventListener("keydown", function(ev) {
 })();
 // ==================== BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA (MA TRẬN NGANG) ====================
 function getOverallLetterGradeFromGpa(gpa4, gpa10) {
+  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) {
+    return convertScoreToLetterAndGpa4(gpa10).letter;
+  }
   if (gpa4 !== null && gpa4 !== undefined && !isNaN(gpa4)) {
     const g4 = Math.round(Number(gpa4) * 100) / 100;
-    if (g4 >= 3.60) return "A";
-    if (g4 >= 3.20) return "B+";
-    if (g4 >= 2.50) return "B";
-    if (g4 >= 2.00) return "C+";
-    if (g4 >= 1.50) return "C";
+    if (g4 >= 3.50) return "A";
+    if (g4 >= 3.00) return "B";
+    if (g4 >= 2.00) return "C";
     if (g4 >= 1.00) return "D";
-    return "F";
-  }
-  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) {
-    const g10 = Math.round(Number(gpa10) * 10) / 10;
-    if (g10 >= 8.5) return "A";
-    if (g10 >= 8.0) return "B+";
-    if (g10 >= 7.0) return "B";
-    if (g10 >= 6.0) return "C+";
-    if (g10 >= 5.5) return "C";
-    if (g10 >= 4.0) return "D";
     return "F";
   }
   return "";
@@ -8376,7 +8391,7 @@ function buildFullCourseMatrixReportData(cls, isForOfficeExport = false) {
       if (res && res.isGradable && res.final10 !== null) {
         const scoreVal = res.final10;
         const scoreStr = scoreVal.toFixed(1);
-        const isFail = scoreVal < 5.0 || !res.passed;
+        const isFail = scoreVal < 4.0 || !res.passed;
         if (isFail) {
           retakeList.push(`(${subIdx + 1} : ${scoreStr})`);
         }
