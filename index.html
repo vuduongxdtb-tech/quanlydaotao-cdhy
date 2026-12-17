@@ -6746,7 +6746,7 @@ function updateHoursConfig() {
   appState.hoursConfig.labStaffMode = document.getElementById("selLabStaffMode").value || "NO_STAFF";
   appState.hoursConfig.roleDiscount = document.getElementById("selRoleDiscount").value || "NONE";
   appState.hoursConfig.unusedWeeks = Math.max(0, parseFloat(document.getElementById("cfgUnusedWeeks").value) || 0);
-  saveState("Cập nhật cấu hình giờ chuẩn theo Quy định 296/QĐ-CĐHY");
+  saveState("Cập nhật cấu hình giờ chuẩn theo Quy định Thông tư 05/2026/TT-BGDĐT & Quy định 296/QĐ-CĐHY");
   populateHoursFilters();
   renderTeachingHoursTable();
 }
@@ -6815,7 +6815,7 @@ function syncHoursFromAssignments() {
     }
   }
 
-  saveState(`Nạp ${added} dòng giờ giảng từ phân công giảng dạy (QĐ 296/QĐ-CĐHY)`);
+  saveState(`Nạp ${added} dòng giờ giảng từ phân công giảng dạy (Thông tư 05/2026/TT-BGDĐT & Quy định 296/QĐ-CĐHY)`);
   populateHoursFilters();
   renderTeachingHoursTable();
   alert(added > 0 ? `✅ Đã nạp ${added} dòng giờ giảng từ phân công giảng dạy!` : "ℹ️ Dữ liệu giờ giảng đã đồng bộ đầy đủ theo phân công hiện tại.");
