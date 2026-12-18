@@ -2489,7 +2489,7 @@ function getPermissionForConduct(clsId) {
 }
 
 function getPermissionForStudentManage(clsId) {
-  if (currentSession && (currentSession.role === "ADMIN" || currentSession.role === "HSSV")) return { allowed: true, reason: "" };	
+  if (currentSession && currentSession.role === "ADMIN") return { allowed: true, reason: "" };	
   if (!appState.strictRbac) {
     if (currentSession && currentSession.role === "GUEST") return { allowed: false, reason: "👁️ Bạn đang ở chế độ Chỉ xem." };
     return { allowed: true, reason: "" };
