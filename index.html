@@ -4230,6 +4230,8 @@ function renderStudentTable() {
     return;
   }
 
+   const canManage = getPermissionForStudentManage(cls.id).allowed;
+  const disAttr = canManage ? "" : "disabled";
   tbody.innerHTML = filtered.map((st, i) => {
     const curSt = getStudentStudyStatus(st);
     const birthVal = st.birthplace !== undefined ? st.birthplace : (st.note || "");
@@ -4242,31 +4244,32 @@ function renderStudentTable() {
       : (curSt === "BAO_LUU" ? "background:#fef3c7;color:#b45309;font-weight:700;border-color:#fcd34d;" : "background:#f0fdf4;color:#15803d;font-weight:600;border-color:#86efac;");
     return `<tr style="${rowStyle}">
       <td>${i + 1}</td>
-      <td><input type="text" value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${escapeJs(st.id)}','id',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','name',this.value)" /></td>
-      <td><input type="text" value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${escapeJs(st.id)}','dob',this.value)" /></td>
+      <td><input type="text" ${disAttr} value="${escapeHtml(st.id)}" style="width:115px;font-weight:bold;" onchange="editStudent('${escapeJs(st.id)}','id',this.value)" /></td>
+      <td class="text-left"><input type="text" ${disAttr} value="${escapeHtml(st.name)}" style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','name',this.value)" /></td>
+      <td><input type="text" ${disAttr} value="${escapeHtml(st.dob || '')}" style="width:105px;text-align:center;" onchange="editStudent('${escapeJs(st.id)}','dob',this.value)" /></td>
       <td>
-        <select onchange="editStudent('${escapeJs(st.id)}','gender',this.value)">
+        <select ${disAttr} onchange="editStudent('${escapeJs(st.id)}','gender',this.value)">
           <option value="Nam" ${st.gender === 'Nam' ? 'selected' : ''}>Nam</option>
           <option value="Nữ" ${st.gender === 'Nữ' ? 'selected' : ''}>Nữ</option>
         </select>
       </td>
-      <td class="text-left"><input type="text" value="${escapeHtml(birthVal)}" placeholder="Nơi sinh..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','birthplace',this.value)" /></td>
-      <td class="text-left"><input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','note',this.value)" /></td>
+      <td class="text-left"><input type="text" ${disAttr} value="${escapeHtml(birthVal)}" placeholder="Nơi sinh..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','birthplace',this.value)" /></td>
+      <td class="text-left"><input type="text" ${disAttr} value="${escapeHtml(noteVal)}" placeholder="Ghi chú..." style="width:100%;" onchange="editStudent('${escapeJs(st.id)}','note',this.value)" /></td>
       <td class="no-print" style="white-space:nowrap;">
-        <select style="${selStyle}" onchange="editStudent('${escapeJs(st.id)}','status',this.value)">
+        <select ${disAttr} style="${selStyle}" onchange="editStudent('${escapeJs(st.id)}','status',this.value)">
           <option value="DANG_HOC" ${curSt === 'DANG_HOC' ? 'selected' : ''}>Đang học</option>
           <option value="BAO_LUU" ${curSt === 'BAO_LUU' ? 'selected' : ''}>Bảo lưu</option>
           <option value="NGHI_HOC" ${curSt === 'NGHI_HOC' ? 'selected' : ''}>Đã nghỉ học</option>
         </select>
       </td>
       <td class="no-print" style="white-space:nowrap;">
-        <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${escapeJs(st.id)}')" title="Chuyển HSSV (đặc biệt SV bảo lưu quay lại học) sang đúng lớp ngành/nghề mục tiêu">↪️ Chuyển lớp</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${escapeJs(st.id)}')">Xóa</button>
+        ${canManage ? `<button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;margin-right:3px;" onclick="openTransferStudentModal('${escapeJs(st.id)}')" title="Chuyển HSSV (đặc biệt trường hợp bảo lưu/học lại sang khóa sau)">⇄ Chuyển</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStudent('${escapeJs(st.id)}')">Xóa</button>` : `<span style="color:#94a3b8;font-size:11px;">🔒 Chỉ xem</span>`}
       </td>
     </tr>`;
   }).join("");
 }
+
 
 function addStudentRow() {
   const cls = getActiveClass();
