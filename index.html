@@ -8406,7 +8406,7 @@ Thầy có muốn chuyển ngay sang xem lớp "${destCls.code}" không?`);
 
 // ==================== LOGIN GATE CONTROLLER & SESSION GUARD ====================
 function isAuthenticatedGateSession(sess) {
-  return Boolean(sess && sess.viaGate === true && ["ADMIN", "TEACHER", "GUEST"].includes(sess.role));
+  return Boolean(sess && sess.viaGate === true && ["ADMIN", "HSSV", "TEACHER", "GUEST"].includes(sess.role));
 }
 
 function injectLogoutButton() {
