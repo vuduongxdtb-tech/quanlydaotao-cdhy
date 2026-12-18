@@ -2272,6 +2272,14 @@ function updateAccessModeBadge() {
     badge.style.borderColor = "#86efac";
     return;
   }
+if (currentSession && currentSession.role === "HSSV") {
+  badge.textContent = "🎓 Quyền Phòng Công tác HSSV (Rèn luyện & Khen thưởng/Kỷ luật)";
+  badge.style.background = "#f3e8ff";
+  badge.style.color = "#7e22ce";
+  badge.style.borderColor = "#d8b4fe";
+  return;
+}
+
   if (currentSession && currentSession.role === "GUEST") {
     badge.textContent = "👁️ Chế độ Chỉ xem (Không sửa dữ liệu)";
     badge.style.background = "#fef3c7";
@@ -2306,17 +2314,21 @@ function updateSessionUI() {
     btn.textContent = "👤 " + (currentTeacher || "Chưa khai báo") + " (Đổi TK)";
     btn.style.background = "rgba(255,255,255,0.16)";
   } else if (currentSession.role === "ADMIN") {
-    btn.textContent = "👑 " + currentSession.name + " (Phòng ĐT)";
+    btn.textContent = "🏛 " + currentSession.name + " (Phòng ĐT)";
     btn.style.background = "#15803d";
+  } else if (currentSession.role === "HSSV") {
+    btn.textContent = "🎓 " + currentSession.name + " (Phòng CT HSSV)";
+    btn.style.background = "#7e22ce";
   } else if (currentSession.role === "TEACHER") {
     btn.textContent = "👨‍🏫 " + currentSession.name + " (" + currentSession.id + ")";
     btn.style.background = "#0369a1";
   } else {
-    btn.textContent = "👁️ Chế độ Xem (Nhấn Đăng nhập)";
+    btn.textContent = "👁 Chế độ Xem (Nhấn Đăng nhập)";
     btn.style.background = "#b45309";
   }
   updateAccessModeBadge();
 }
+
 
 function changeTeacherName() {
   const datalist = document.getElementById("teacherSuggestList");
