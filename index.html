@@ -8678,7 +8678,7 @@ ensureTeacherName = function() {
 const _origSubmitLogin = submitLogin;
 submitLogin = async function() {
   await _origSubmitLogin();
-  if (currentSession && ["ADMIN", "TEACHER", "GUEST"].includes(currentSession.role)) {
+  if (currentSession && ["ADMIN", "HSSV", "TEACHER", "GUEST"].includes(currentSession.role)) {
     currentSession.viaGate = true;
     localStorage.setItem("CDHY_AUTH_SESSION", JSON.stringify(currentSession));
     showMainWorkspace();
