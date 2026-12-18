@@ -540,6 +540,7 @@
       <select id="gateRoleSelect" class="gate-select" onchange="onGateRoleChange()">
         <option value="TEACHER">Giảng viên Bộ môn / Giáo viên Chủ nhiệm</option>
         <option value="ADMIN">Phòng Đào tạo (Quản trị Toàn trường)</option>
+<option value="HSSV">Phòng Công tác HSSV (Rèn luyện &amp; Khen thưởng/Kỷ luật)</option>
         <option value="GUEST">Ban Giám hiệu / Cán bộ tra cứu (Chỉ xem)</option>
       </select>
     </div>
@@ -8460,19 +8461,25 @@ function onGateRoleChange() {
   if (role === "TEACHER") {
     userLabel.textContent = "Tên đăng nhập (Mã GV hoặc Họ và tên)";
     userInp.placeholder = "Nhập Mã GV hoặc Họ và tên...";
-    if (userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)") userInp.value = "";
+    if (userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)" || userInp.value === "Cán bộ Phòng CT HSSV") userInp.value = "";
     passGroup.style.display = "block";
     if (passInp) passInp.disabled = false;
   } else if (role === "ADMIN") {
     userLabel.textContent = "Họ và tên Cán bộ Phòng Đào tạo";
     userInp.placeholder = "VD: Vũ Văn Dương";
-    if (!userInp.value || userInp.value === "Ban Giám hiệu (Chỉ xem)") userInp.value = "Vũ Văn Dương";
+    if (!userInp.value || userInp.value === "Ban Giám hiệu (Chỉ xem)" || userInp.value === "Cán bộ Phòng CT HSSV") userInp.value = "Vũ Văn Dương";
+    passGroup.style.display = "block";
+    if (passInp) passInp.disabled = false;
+  } else if (role === "HSSV") {
+    userLabel.textContent = "Họ và tên Cán bộ Phòng Công tác HSSV";
+    userInp.placeholder = "Nhập họ tên cán bộ Phòng CT HSSV...";
+    if (!userInp.value || userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)") userInp.value = "Cán bộ Phòng CT HSSV";
     passGroup.style.display = "block";
     if (passInp) passInp.disabled = false;
   } else {
     userLabel.textContent = "Họ và tên Lãnh đạo / Cán bộ tra cứu (Tùy chọn)";
     userInp.placeholder = "VD: Ban Giám hiệu (Chỉ xem)";
-    if (!userInp.value || userInp.value === "Vũ Văn Dương") userInp.value = "Ban Giám hiệu (Chỉ xem)";
+    if (!userInp.value || userInp.value === "Vũ Văn Dương" || userInp.value === "Cán bộ Phòng CT HSSV") userInp.value = "Ban Giám hiệu (Chỉ xem)";
     passGroup.style.display = "none";
     if (passInp) {
       passInp.value = "";
@@ -8480,6 +8487,7 @@ function onGateRoleChange() {
     }
   }
 }
+
 
 function toggleGatePasswordVisibility() {
   const passInp = document.getElementById("gatePassword");
@@ -8553,8 +8561,9 @@ async function submitGateLogin() {
     return showGateError("⚠️ Vui lòng nhập mật khẩu đăng nhập!");
   }
 
-  const adminName = rawUser || "Phòng Đào tạo";
-  const userId = role === "ADMIN" ? "ADMIN" : rawUser;
+  const adminName = rawUser || (role === "HSSV" ? "Phòng Công tác HSSV" : "Phòng Đào tạo");
+const userId = (role === "ADMIN" || role === "HSSV") ? role : rawUser;
+
 
   if (btn) {
     btn.disabled = true;
