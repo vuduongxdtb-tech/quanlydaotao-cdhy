@@ -431,12 +431,12 @@
       display: none !important;
     }
   }
-
-/* Thu gọn tối đa cột điểm Tab 2 & giữ Họ tên 1 dòng */
+/* Thu gọn cột điểm Tab 2 gọn đẹp & hiển thị đủ số thập phân */
 #tab-scores table { table-layout: auto !important; width: auto !important; }
 #tab-scores table th, #tab-scores table td { padding: 3px 3px !important; font-size: 12px !important; min-width: 0 !important; }
 #tab-scores table td:nth-child(2), #tab-scores table td:nth-child(3), #tab-scores table td:nth-child(4) { white-space: nowrap !important; }
-#tab-scores input[type="text"], #tab-scores input[type="number"] { width: 32px !important; min-width: 32px !important; max-width: 32px !important; padding: 2px 1px !important; font-size: 12px !important; text-align: center !important; }
+#tab-scores input[type="text"], #tab-scores input[type="number"] { width: 40px !important; min-width: 40px !important; max-width: 40px !important; padding: 2px 1px !important; font-size: 12px !important; text-align: center !important; -moz-appearance: textfield !important; }
+#tab-scores input[type="number"]::-webkit-inner-spin-button, #tab-scores input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none !important; margin: 0 !important; }
 #tab-scores table th:nth-child(7), #tab-scores table td:nth-child(7) { width: 54px !important; max-width: 54px !important; white-space: normal !important; line-height: 1.15 !important; }
 
 
