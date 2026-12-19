@@ -6097,6 +6097,9 @@ function printSubjectScoreBoardSecondExam() {
 // ============================================================
 // IN & XUẤT EXCEL BẢNG TỔNG HỢP KẾT QUẢ THI KẾT THÚC MÔN HỌC
 // ============================================================
+// ============================================================
+// IN & XUẤT EXCEL BẢNG TỔNG HỢP KẾT QUẢ THI (CHUẨN THỂ THỨC A4 & EXCEL)
+// ============================================================
 function buildExamResultSheetHtml() {
   const cls = getActiveClass();
   const sub = typeof getSelectedSubject === "function" ? getSelectedSubject() : getActiveSubject();
@@ -6104,7 +6107,7 @@ function buildExamResultSheetHtml() {
     alert("Vui lòng chọn Lớp và Học phần / Môn học trước!");
     return null;
   }
- 
+
   const isCollege = /cao\s*đẳng|^cđ/i.test(String(cls.level || cls.code || ""));
   const levelLabel = isCollege ? "Cao đẳng" : "Trung cấp";
   const studentUnit = isCollege ? "sinh viên" : "học sinh";
@@ -6133,89 +6136,88 @@ function buildExamResultSheetHtml() {
       if (rawL2 !== "") noteText = "Thi lần 2";
     }
 
-    return `<tr>
-      <td style="text-align:center;">${idx + 1}</td>
-      <td style="text-align:left; padding-left:6px;">${escapeHtml(st.name || "")}</td>
-      <td style="text-align:center;">${escapeHtml(st.dob || "")}</td>
-      <td style="text-align:center; font-weight:600;">${escapeHtml(displayScore)}</td>
-      <td style="text-align:left; padding-left:6px;">${escapeHtml(noteText)}</td>
+    return `<tr style="height:24pt;">
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${idx + 1}</td>
+      <td style="border:1pt solid #000; text-align:left; vertical-align:middle; padding-left:6pt; mso-number-format:'\\@';">${escapeHtml(st.name || "")}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${escapeHtml(st.dob || "")}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold; mso-number-format:'\\@';">${escapeHtml(displayScore)}</td>
+      <td style="border:1pt solid #000; text-align:left; vertical-align:middle; padding-left:6pt; mso-number-format:'\\@';">${escapeHtml(noteText)}</td>
     </tr>`;
   }).join("");
 
-  return `<!DOCTYPE html>
-<html lang="vi">
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
 <head>
 <meta charset="UTF-8" />
-<title>Tổng hợp kết quả thi - ${escapeHtml(cls.code)}</title>
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>KetQuaThi</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/><x:PageMargins x:Bottom="0.55" x:Left="0.65" x:Right="0.55" x:Top="0.55"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
 <style>
-  @page { size: A4 portrait; margin: 14mm 15mm 14mm 18mm; }
+  @page { size: A4 portrait; margin: 14mm 14mm 14mm 17mm; }
   body { font-family: "Times New Roman", Times, serif; font-size: 13pt; color: #000; margin: 0; }
-  .header-tbl { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-  .header-tbl td { vertical-align: top; text-align: center; border: none; padding: 0; }
-  .school-name { font-weight: bold; font-size: 12pt; text-decoration: underline; text-underline-offset: 3px; }
-  .motto { font-weight: bold; font-size: 12.5pt; text-decoration: underline; text-underline-offset: 3px; }
-  .date-line { text-align: right; font-style: italic; font-size: 12.5pt; margin: 6px 10px 10px 0; }
-  .title { text-align: center; font-weight: bold; font-size: 14pt; margin: 6px 0 8px 0; text-transform: uppercase; }
-  .meta-line { text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 2px; }
-  .plan-line { text-align: center; font-style: italic; font-size: 12pt; margin-bottom: 10px; }
-  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5pt; }
-  table.data-tbl th, table.data-tbl td { border: 1px solid #000; padding: 4px 5px; }
-  table.data-tbl th { font-weight: bold; text-align: center; }
-  .count-line { font-style: italic; font-size: 12.5pt; margin: 6px 0 12px 4px; }
-  table.sign-tbl { width: 100%; border-collapse: collapse; margin-top: 8px; page-break-inside: avoid; }
-  table.sign-tbl td { width: 33.33%; text-align: center; vertical-align: top; border: none; font-size: 12pt; }
+  table { border-collapse: collapse; width: 100%; font-family: "Times New Roman", Times, serif; }
+  td, th { font-family: "Times New Roman", Times, serif; font-size: 12.5pt; }
 </style>
 </head>
 <body>
-  <table class="header-tbl">
+  <table>
+    <colgroup>
+      <col style="width:38pt;" />
+      <col style="width:165pt;" />
+      <col style="width:82pt;" />
+      <col style="width:88pt;" />
+      <col style="width:125pt;" />
+    </colgroup>
     <tr>
-      <td style="width:45%;">
-        <div style="font-size:12pt;">UBND TỈNH HƯNG YÊN</div>
-        <div class="school-name">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      <td colspan="2" style="text-align:center; vertical-align:top; font-size:12pt;">
+        UBND TỈNH HƯNG YÊN<br>
+        <strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
       </td>
-      <td style="width:55%;">
-        <div style="font-weight:bold; font-size:12pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-        <div class="motto">Độc lập - Tự do - Hạnh phúc</div>
+      <td colspan="3" style="text-align:center; vertical-align:top; font-size:12pt;">
+        <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
+        <strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong>
       </td>
     </tr>
-  </table>
-  <div class="date-line">${getFormattedTodayVN()}</div>
-  <div class="title">TỔNG HỢP KẾT QUẢ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN</div>
-  <div class="meta-line">
-    Lớp: ${escapeHtml(cls.code)} &nbsp;&nbsp;&nbsp;&nbsp;
-    Nghề: ${escapeHtml(majorName)} &nbsp;&nbsp;&nbsp;&nbsp;
-    Trình độ: ${escapeHtml(levelLabel)}
-  </div>
- 
-  <table class="data-tbl">
-    <thead>
-      <tr>
-        <th rowspan="2" style="width:42px;">TT</th>
-        <th rowspan="2" style="width:210px;">Họ và tên HSSV</th>
-        <th rowspan="2" style="width:105px;">Ngày sinh</th>
-        <th style="width:110px;">Điểm thi</th>
-        <th rowspan="2">Ghi chú</th>
-      </tr>
-      <tr>
-        <th>${escapeHtml(sub.name)}</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-
-  <div class="count-line">Danh sách có ${(cls.students || []).length} ${studentUnit}./.</div>
-
-  <table class="sign-tbl">
     <tr>
-      <td>
+      <td colspan="5" style="text-align:right; font-style:italic; font-size:12.5pt; padding:6pt 6pt 8pt 0;">
+        ${getFormattedTodayVN()}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="5" style="text-align:center; font-weight:bold; font-size:14pt; padding:4pt 0;">
+        TỔNG HỢP KẾT QUẢ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN
+      </td>
+    </tr>
+    <tr>
+      <td colspan="5" style="text-align:center; font-weight:bold; font-size:12.5pt; padding-bottom:10pt;">
+        Lớp: ${escapeHtml(cls.code)} &nbsp;&nbsp;&nbsp;&nbsp;
+        Nghề: ${escapeHtml(majorName)} &nbsp;&nbsp;&nbsp;&nbsp;
+        Trình độ: ${escapeHtml(levelLabel)}
+      </td>
+    </tr>
+    <tr style="height:24pt;">
+      <th rowspan="2" style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">TT</th>
+      <th rowspan="2" style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Họ và tên HSSV</th>
+      <th rowspan="2" style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ngày sinh</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Điểm thi</th>
+      <th rowspan="2" style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ghi chú</th>
+    </tr>
+    <tr style="height:24pt;">
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">${escapeHtml(sub.name)}</th>
+    </tr>
+    ${rowsHtml}
+    <tr>
+      <td colspan="5" style="text-align:left; font-style:italic; font-size:12.5pt; padding:6pt 0 12pt 4pt;">
+        Danh sách có ${(cls.students || []).length} ${studentUnit}./.
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" style="text-align:center; vertical-align:top; font-size:12pt;">
         <strong>NGƯỜI LẬP</strong><br><br><br><br><br>
         <strong>${escapeHtml(signerName)}</strong>
       </td>
-      <td>
+      <td colspan="2" style="text-align:center; vertical-align:top; font-size:12pt;">
         <strong>PHÒNG KT-ĐBCL</strong><br><br><br><br><br>
         <strong></strong>
       </td>
-      <td>
+      <td style="text-align:center; vertical-align:top; font-size:12pt;">
         <strong>BAN GIÁM HIỆU</strong><br><br><br><br><br>
         <strong></strong>
       </td>
@@ -6251,7 +6253,6 @@ function exportExamResultExcel() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
-
 
 function printGraduationOfficial() {
   const cls = getActiveClass();
