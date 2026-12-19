@@ -664,6 +664,7 @@
     <div class="tabs no-print">
       <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
       <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
+    <button class="tab-btn" onclick="switchTab('tab-exam-room', this)" style="color:#0f766e;font-weight:700;">📋 Phòng KT-ĐBCL (Xếp phòng & Điểm thi)</button>
       <button class="tab-btn" onclick="switchTab('tab-gpa', this)">3. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
       <button class="tab-btn" onclick="switchTab('tab-conduct', this)">4. Đánh giá & Xếp loại Rèn luyện (Kỳ & Năm học)</button>
       <button class="tab-btn" onclick="switchTab('tab-curriculum', this)">5. Khung Chương trình & Kế hoạch Toàn khóa</button>
@@ -1721,6 +1722,141 @@
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('transferStudentModal')">Hủy</button>
       <button class="btn btn-primary" onclick="executeTransferStudent()">✅ Xác nhận Chuyển lớp</button>
+    </div>
+  </div>
+</div>
+<!-- TAB PHÒNG KT-ĐBCL: XẾP PHÒNG THI GHÉP & NHẬP ĐIỂM THI -->
+<div id="tab-exam-room" class="panel">
+  <div class="card no-print">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <div>
+        <h3 style="margin:0; color:#0f766e; font-size:15px;">📋 PHÒNG KHẢO THÍ & ĐẢM BẢO CHẤT LƯỢNG — XẾP PHÒNG THI & NHẬP ĐIỂM THI</h3>
+        <div style="font-size:12px; color:#475569; margin-top:2px;">Tự động lọc thí sinh đủ ĐK thi, ghép lớp & dồn tối đa 45 thí sinh/phòng theo vần A-B-C. Điểm thi nhập tại đây tự động lưu về đúng lớp gốc của từng HSSV.</div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" style="background:#0f766e;border-color:#0f766e;" onclick="generateExamRooms()">⚡ Tự động Xếp phòng (Tối đa 45 SV)</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#0369a1;color:#0369a1;" onclick="printExamRoomList()">🖨 In DS Phòng thi</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#1d4ed8;color:#1d4ed8;" onclick="exportExamRoomWord()">📘 Xuất Word DS Phòng thi</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#15803d;color:#15803d;" onclick="exportExamRoomExcel()">📗 Xuất Excel DS Phòng thi</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#7e22ce;color:#7e22ce;" onclick="openAppealFormModal()">📄 Đơn Phúc khảo (In / Word / Excel)</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:10px;">
+      <div>
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">1. Môn học / Mô-đun thi:</label>
+        <select id="erSubjectSelect" style="width:100%;" onchange="refreshExamRoomClassChecklist()"></select>
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">2. Ngày thi:</label>
+        <input type="text" id="erExamDate" placeholder="VD: 20/12/2026" style="width:100%;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">3. Hình thức thi:</label>
+        <input type="text" id="erExamFormat" value="Tự luận" placeholder="Tự luận / Trắc nghiệm / Thực hành" style="width:100%;" />
+      </div>
+      <div>
+        <label style="font-size:12px; font-weight:700; display:block; margin-bottom:3px;">4. Số thí sinh tối đa / phòng:</label>
+        <input type="number" id="erMaxPerRoom" value="45" min="10" max="100" style="width:100%; font-weight:700; color:#0f766e;" />
+      </div>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <label style="font-size:12px; font-weight:700; color:#1e293b;">5. Tích chọn các lớp ghép chung ca thi (hệ thống tự lọc SV đủ điều kiện thi):</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;" onclick="toggleAllErClasses(true)">Chọn tất cả lớp có môn này</button>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;" onclick="toggleAllErClasses(false)">Bỏ chọn</button>
+        </div>
+      </div>
+      <div id="erClassChecklist" style="display:flex; flex-wrap:wrap; gap:8px; max-height:110px; overflow-y:auto; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0fdfa; padding:8px 10px; border-radius:6px; border:1px solid #99f6e4;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label style="font-size:12px; font-weight:700; color:#0f766e;">Chọn Phòng thi hiển thị:</label>
+        <select id="erRoomSelect" style="min-width:210px; font-weight:700;" onchange="renderExamRoomTable()">
+          <option value="">-- Chưa xếp phòng --</option>
+        </select>
+        <span id="erSummaryBadge" style="font-size:12px; font-weight:600; color:#115e59;"></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <label style="font-size:12px; font-weight:700;">Cột nhập điểm thi:</label>
+        <select id="erScoreTarget" onchange="renderExamRoomTable()" style="font-weight:700; color:#b91c1c;">
+          <option value="thi1">Điểm thi Lần 1</option>
+          <option value="thi2">Điểm thi Lần 2</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table id="examRoomTable">
+        <thead>
+          <tr>
+            <th style="width:40px;">TT</th>
+            <th style="width:65px;">SBD</th>
+            <th style="width:110px;">Mã số HSSV</th>
+            <th style="width:190px;">Họ và tên HSSV</th>
+            <th style="width:95px;">Ngày sinh</th>
+            <th style="width:120px;">Lớp gốc</th>
+            <th style="width:95px;">Mã đề / Đề số</th>
+            <th style="width:95px; background:#fefce8;">Điểm thi L1</th>
+            <th style="width:95px; background:#fff1f2;">Điểm thi L2</th>
+            <th>Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody id="examRoomTbody">
+          <tr><td colspan="10" style="text-align:center; color:#64748b; padding:18px;">Hãy chọn Môn học, tích chọn các lớp thi và bấm <strong>"⚡ Tự động Xếp phòng (Tối đa 45 SV)"</strong>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL IN / XUẤT ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI -->
+<div id="appealFormModal" class="modal-backdrop" style="display:none;">
+  <div class="modal-box" style="max-width:520px;">
+    <div class="modal-header">
+      <h3 style="margin:0; font-size:15px;">📄 ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('appealFormModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:8px; font-size:12.5px;">
+      <div>
+        <label style="font-weight:700;">Chọn Lớp (để tự điền thông tin HSSV hoặc để trống xuất mẫu trắng):</label>
+        <select id="apClassSelect" style="width:100%; margin-top:3px;" onchange="populateAppealStudents()">
+          <option value="">-- Xuất / In mẫu trắng (HSSV tự điền tay) --</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-weight:700;">Chọn Thí sinh (nếu có):</label>
+        <select id="apStudentSelect" style="width:100%; margin-top:3px;">
+          <option value="">-- Để trống --</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-weight:700;">Môn học / Mô-đun phúc khảo 1:</label>
+        <select id="apSubject1Select" style="width:100%; margin-top:3px;">
+          <option value="">-- Để trống --</option>
+        </select>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label style="font-weight:700;">Ngày thi:</label>
+          <input type="text" id="apExamDate" placeholder="VD: 20/12/2026" style="width:100%; margin-top:3px;" />
+        </div>
+        <div>
+          <label style="font-weight:700;">Phòng thi / SBD:</label>
+          <input type="text" id="apRoomSbd" placeholder="VD: Phòng 01 - SBD 012" style="width:100%; margin-top:3px;" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeModal('appealFormModal')">Đóng</button>
+      <button class="btn btn-primary" style="background:#7e22ce;border-color:#7e22ce;" onclick="printAppealFormSheet()">🖨 In Đơn</button>
+      <button class="btn btn-outline" style="border-color:#1d4ed8;color:#1d4ed8;" onclick="exportAppealFormWord()">📘 Xuất Word</button>
+      <button class="btn btn-outline" style="border-color:#15803d;color:#15803d;" onclick="exportAppealFormExcel()">📗 Xuất Excel</button>
     </div>
   </div>
 </div>
@@ -9426,6 +9562,527 @@ function exportFullCourseMatrixWord() {
 </html>`;
 
   triggerBlobDownload(wordHtml, "application/msword;charset=utf-8", `BangDiemToanKhoa_${cls.code}.doc`);
+}
+// ============================================================
+// LOGIC PHÒNG KT-ĐBCL: XẾP PHÒNG GHÉP 45 SV, NHẬP ĐIỂM TRẢ LỚP GỐC & IN/XUẤT BIỂU MẪU
+// ============================================================
+let currentExamRooms = [];
+
+document.addEventListener("click", function(e) {
+  const btn = e.target.closest(".tab-btn");
+  if (btn && String(btn.getAttribute("onclick") || "").includes("tab-exam-room")) {
+    setTimeout(initExamRoomTab, 20);
+  }
+});
+
+function getVietnameseNameSortKey(fullName) {
+  const parts = String(fullName || "").trim().replace(/\s+/g, " ").split(" ");
+  if (parts.length === 0) return "";
+  const firstName = parts[parts.length - 1];
+  const lastAndMiddle = parts.slice(0, -1).join(" ");
+  return firstName + " " + lastAndMiddle;
+}
+
+function initExamRoomTab() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const subSel = document.getElementById("erSubjectSelect");
+  if (!subSel) return;
+
+  const prevVal = subSel.value;
+  const subMap = new Map();
+  classes.forEach(c => {
+    (c.subjects || []).forEach(s => {
+      if (!subMap.has(s.code)) subMap.set(s.code, s.name);
+    });
+  });
+
+  subSel.innerHTML = Array.from(subMap.entries()).map(([code, name]) =>
+    `<option value="${escapeHtml(code)}">${escapeHtml(code)} - ${escapeHtml(name)}</option>`
+  ).join("");
+
+  if (prevVal && subMap.has(prevVal)) subSel.value = prevVal;
+  refreshExamRoomClassChecklist();
+}
+
+function refreshExamRoomClassChecklist() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const subCode = document.getElementById("erSubjectSelect")?.value || "";
+  const box = document.getElementById("erClassChecklist");
+  if (!box) return;
+
+  const matchingClasses = classes.filter(c => (c.subjects || []).some(s => s.code === subCode));
+  if (matchingClasses.length === 0) {
+    box.innerHTML = `<span style="color:#64748b;font-size:12px;">Không có lớp nào học môn này trong khóa hiện tại.</span>`;
+    return;
+  }
+
+  box.innerHTML = matchingClasses.map(c => {
+    const validCount = (c.students || []).filter(st => {
+      const status = typeof getStudentStudyStatus === "function" ? getStudentStudyStatus(st) : (st.status || "DANG_HOC");
+      if (status !== "DANG_HOC") return false;
+      const g = (c.grades && c.grades[subCode] && c.grades[subCode][st.id]) || {};
+      const notElig = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
+      return !notElig;
+    }).length;
+    return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 8px; border-radius:5px; font-size:12px; cursor:pointer;">
+      <input type="checkbox" class="er-class-cb" value="${escapeHtml(c.id)}" checked />
+      <strong>${escapeHtml(c.code)}</strong> <span style="color:#0f766e;">(${validCount}/${(c.students || []).length} đủ ĐK)</span>
+    </label>`;
+  }).join("");
+}
+
+function toggleAllErClasses(checked) {
+  document.querySelectorAll(".er-class-cb").forEach(cb => { cb.checked = checked; });
+}
+
+function generateExamRooms() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const subCode = document.getElementById("erSubjectSelect")?.value || "";
+  const maxPerRoom = Math.max(1, parseInt(document.getElementById("erMaxPerRoom")?.value || "45", 10));
+  const selectedIds = Array.from(document.querySelectorAll(".er-class-cb:checked")).map(cb => cb.value);
+
+  if (!subCode || selectedIds.length === 0) {
+    return alert("Vui lòng chọn Môn học và tích chọn ít nhất 1 lớp!");
+  }
+
+  let pool = [];
+  selectedIds.forEach(cid => {
+    const cls = classes.find(c => c.id === cid);
+    if (!cls) return;
+    const subObj = (cls.subjects || []).find(s => s.code === subCode);
+    (cls.students || []).forEach(st => {
+      const status = typeof getStudentStudyStatus === "function" ? getStudentStudyStatus(st) : (st.status || "DANG_HOC");
+      if (status !== "DANG_HOC") return;
+      const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
+      const notElig = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
+      if (notElig) return;
+
+      pool.push({
+        classId: cls.id,
+        classCode: cls.code,
+        major: cls.major || cls.department || "",
+        level: cls.level || "",
+        subCode: subCode,
+        subName: subObj ? subObj.name : subCode,
+        studentId: st.id,
+        name: st.name,
+        dob: st.dob || "",
+        examPaperCode: ""
+      });
+    });
+  });
+
+  if (pool.length === 0) {
+    return alert("Không có thí sinh nào đủ điều kiện dự thi trong các lớp đã chọn!");
+  }
+
+  pool.sort((a, b) => getVietnameseNameSortKey(a.name).localeCompare(getVietnameseNameSortKey(b.name), "vi"));
+
+  const padLen = Math.max(3, String(pool.length).length);
+  pool.forEach((item, idx) => {
+    item.sbd = String(idx + 1).padStart(padLen, "0");
+  });
+
+  currentExamRooms = [];
+  for (let i = 0; i < pool.length; i += maxPerRoom) {
+    const roomIdx = Math.floor(i / maxPerRoom) + 1;
+    const roomName = "Phòng " + String(roomIdx).padStart(2, "0");
+    const chunk = pool.slice(i, i + maxPerRoom);
+    const classCodes = Array.from(new Set(chunk.map(x => x.classCode))).join(", ");
+    currentExamRooms.push({
+      roomName: roomName,
+      subCode: subCode,
+      subName: chunk[0].subName,
+      classCodes: classCodes,
+      students: chunk
+    });
+  }
+
+  const roomSel = document.getElementById("erRoomSelect");
+  roomSel.innerHTML = currentExamRooms.map((r, idx) =>
+    `<option value="${idx}">${escapeHtml(r.roomName)} (${r.students.length} thí sinh - Lớp: ${escapeHtml(r.classCodes)})</option>`
+  ).join("");
+
+  document.getElementById("erSummaryBadge").textContent = `Tổng: ${pool.length} thí sinh đủ ĐK → Chia thành ${currentExamRooms.length} phòng thi`;
+  renderExamRoomTable();
+}
+
+function renderExamRoomTable() {
+  const tbody = document.getElementById("examRoomTbody");
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
+  const targetCol = document.getElementById("erScoreTarget")?.value || "thi1";
+  if (!tbody || isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
+
+  const room = currentExamRooms[roomIdx];
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const canEnterExam = currentSession && (currentSession.role === "ADMIN" || currentSession.role === "KHAOTHI" || currentSession.role === "TEACHER");
+
+  tbody.innerHTML = room.students.map((item, i) => {
+    const cls = classes.find(c => c.id === item.classId);
+    const g = (cls && cls.grades && cls.grades[item.subCode] && cls.grades[item.subCode][item.studentId]) || {};
+    const v1 = g.thi1 !== undefined && g.thi1 !== null ? g.thi1 : "";
+    const v2 = g.thi2 !== undefined && g.thi2 !== null ? g.thi2 : "";
+
+    const dis1 = (!canEnterExam || targetCol !== "thi1") ? "disabled" : "";
+    const dis2 = (!canEnterExam || targetCol !== "thi2") ? "disabled" : "";
+
+    return `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td style="text-align:center; font-weight:700; color:#0f766e;">${escapeHtml(item.sbd)}</td>
+      <td style="text-align:center; font-weight:600;">${escapeHtml(item.studentId)}</td>
+      <td class="text-left" style="font-weight:600;">${escapeHtml(item.name)}</td>
+      <td style="text-align:center;">${escapeHtml(item.dob)}</td>
+      <td style="text-align:center;"><span style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;">${escapeHtml(item.classCode)}</span></td>
+      <td style="text-align:center;"><input type="text" value="${escapeHtml(item.examPaperCode || '')}" style="width:75px;text-align:center;" onchange="currentExamRooms[${roomIdx}].students[${i}].examPaperCode=this.value" /></td>
+      <td style="text-align:center; background:#fefce8;">
+        <input type="text" ${dis1} value="${escapeHtml(String(v1))}" style="width:65px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${escapeJs(item.classId)}','${escapeJs(item.subCode)}','${escapeJs(item.studentId)}','thi1',this.value)" />
+      </td>
+      <td style="text-align:center; background:#fff1f2;">
+        <input type="text" ${dis2} value="${escapeHtml(String(v2))}" style="width:65px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${escapeJs(item.classId)}','${escapeJs(item.subCode)}','${escapeJs(item.studentId)}','thi2',this.value)" />
+      </td>
+      <td class="text-left" style="font-size:11.5px; color:#475569;">Trả điểm về lớp ${escapeHtml(item.classCode)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const cls = classes.find(c => c.id === classId);
+  if (!cls) return;
+  if (!cls.grades) cls.grades = {};
+  if (!cls.grades[subCode]) cls.grades[subCode] = {};
+  if (!cls.grades[subCode][studentId]) cls.grades[subCode][studentId] = {};
+
+  const val = String(rawVal || "").trim().replace(",", ".");
+  if (val === "") {
+    delete cls.grades[subCode][studentId][field];
+  } else if (/^(v|vt|vcp|vkp|vắng)$/i.test(val)) {
+    cls.grades[subCode][studentId][field] = "VT";
+  } else {
+    const num = parseFloat(val);
+    if (isNaN(num) || num < 0 || num > 10) {
+      alert("Điểm thi phải từ 0 đến 10 (hoặc gõ VT nếu vắng thi)!");
+      renderExamRoomTable();
+      return;
+    }
+    cls.grades[subCode][studentId][field] = Math.round(num * 100) / 100;
+  }
+
+  if (typeof saveStateLocal === "function") saveStateLocal();
+  if (typeof renderScoreTable === "function") renderScoreTable();
+}
+
+function buildExamRoomListHtml() {
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
+  if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) {
+    alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần xuất/in trước!");
+    return null;
+  }
+  const room = currentExamRooms[roomIdx];
+  const examDate = document.getElementById("erExamDate")?.value.trim() || "...................................";
+  const examFormat = document.getElementById("erExamFormat")?.value.trim() || ".........................................";
+  const batchName = (typeof getActiveBatch === "function" && getActiveBatch()?.name) || "...........................";
+
+  const rowsHtml = room.students.map((st, idx) => `
+    <tr style="height:24pt;">
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${idx + 1}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold; mso-number-format:'\\@';">${escapeHtml(st.sbd)}</td>
+      <td style="border:1pt solid #000; text-align:left; vertical-align:middle; padding-left:5pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${escapeHtml(st.examPaperCode || "")}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;"></td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;"></td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; font-size:11pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
+    </tr>
+  `).join("");
+
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+<head>
+<meta charset="UTF-8" />
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${escapeHtml(room.roomName)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/><x:PageMargins x:Bottom="0.45" x:Left="0.55" x:Right="0.45" x:Top="0.45"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+<style>
+  @page { size: A4 portrait; margin: 12mm 12mm 12mm 15mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; margin: 0; }
+  table { border-collapse: collapse; width: 100%; font-family: "Times New Roman", Times, serif; }
+  td, th { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; }
+</style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width:28pt;" />
+      <col style="width:42pt;" />
+      <col style="width:135pt;" />
+      <col style="width:66pt;" />
+      <col style="width:68pt;" />
+      <col style="width:54pt;" />
+      <col style="width:54pt;" />
+      <col style="width:68pt;" />
+    </colgroup>
+    <tr>
+      <td colspan="3" style="text-align:center; vertical-align:top; font-size:11.5pt;">
+        UBND TỈNH HƯNG YÊN<br>
+        <strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
+      </td>
+      <td colspan="5" style="text-align:center; vertical-align:top; font-size:11.5pt;">
+        <strong>CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
+        <strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:8pt 0 6pt 0;">
+        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0;">
+        <strong>Lớp:</strong> ${escapeHtml(room.classCodes)} &nbsp;&nbsp;&nbsp;&nbsp;
+        <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
+        <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0;">
+        <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0 8pt 0;">
+        <strong>Hình thức thi:</strong> ${escapeHtml(examFormat)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        <strong>Ngày thi:</strong> ${escapeHtml(examDate)}
+      </td>
+    </tr>
+    <tr style="height:28pt;">
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">TT</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">SBD</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Họ và tên HSSV</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ngày sinh</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Mã đề thi / Đề thi số</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Số tờ giấy thi</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ký nộp</th>
+      <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ghi chú</th>
+    </tr>
+    ${rowsHtml}
+    <tr>
+      <td colspan="8" style="text-align:left; font-size:12pt; padding-top:8pt;">
+        Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ............... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ...............
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:left; font-size:12pt; padding:3pt 0 10pt 0;">
+        Tổng số bài thi: ........................... &nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ...........................
+      </td>
+    </tr>
+    <tr>
+      <td colspan="4" style="text-align:center; vertical-align:top; font-size:12pt;">
+        <strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em>
+      </td>
+      <td colspan="4" style="text-align:center; vertical-align:top; font-size:12pt;">
+        <strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function printExamRoomList() {
+  const html = buildExamRoomListHtml();
+  if (!html) return;
+  const w = window.open("", "_blank", "width=950,height=780");
+  if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 250);
+}
+
+function exportExamRoomWord() {
+  const html = buildExamRoomListHtml();
+  if (!html) return;
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "0", 10);
+  const room = currentExamRooms[roomIdx] || { roomName: "PhongThi", subCode: "Mon" };
+  const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}_${(room.subCode || "Mon").replace(/\s+/g, "_")}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportExamRoomExcel() {
+  const html = buildExamRoomListHtml();
+  if (!html) return;
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "0", 10);
+  const room = currentExamRooms[roomIdx] || { roomName: "PhongThi", subCode: "Mon" };
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}_${(room.subCode || "Mon").replace(/\s+/g, "_")}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function openAppealFormModal() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const clsSel = document.getElementById("apClassSelect");
+  if (clsSel) {
+    clsSel.innerHTML = `<option value="">-- Xuất / In mẫu trắng (HSSV tự điền tay) --</option>` +
+      classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code)} - ${escapeHtml(c.major || '')}</option>`).join("");
+  }
+  populateAppealStudents();
+  document.getElementById("appealFormModal").style.display = "flex";
+}
+
+function populateAppealStudents() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const cid = document.getElementById("apClassSelect")?.value || "";
+  const stSel = document.getElementById("apStudentSelect");
+  const subSel = document.getElementById("apSubject1Select");
+  const cls = classes.find(c => c.id === cid);
+
+  if (!cls) {
+    if (stSel) stSel.innerHTML = `<option value="">-- Để trống --</option>`;
+    if (subSel) subSel.innerHTML = `<option value="">-- Để trống --</option>`;
+    return;
+  }
+  stSel.innerHTML = `<option value="">-- Chọn thí sinh --</option>` +
+    (cls.students || []).map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.id)} - ${escapeHtml(st.name)}</option>`).join("");
+  subSel.innerHTML = `<option value="">-- Chọn môn học --</option>` +
+    (cls.subjects || []).map(s => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.name)}</option>`).join("");
+}
+
+function buildAppealFormHtml() {
+  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
+  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const cid = document.getElementById("apClassSelect")?.value || "";
+  const sid = document.getElementById("apStudentSelect")?.value || "";
+  const subCode = document.getElementById("apSubject1Select")?.value || "";
+  const examDate = document.getElementById("apExamDate")?.value.trim() || "..........................";
+  const roomSbd = document.getElementById("apRoomSbd")?.value.trim() || "";
+
+  const cls = classes.find(c => c.id === cid);
+  const st = cls ? (cls.students || []).find(x => x.id === sid) : null;
+  const sub = cls ? (cls.subjects || []).find(x => x.code === subCode) : null;
+  const isCollege = cls ? /cao\s*đẳng|^cđ/i.test(String(cls.level || cls.code || "")) : true;
+
+  let scoreStr = "............";
+  if (cls && st && sub) {
+    const g = (cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id]) || {};
+    const sc = g.thi2 !== undefined && g.thi2 !== "" ? g.thi2 : g.thi1;
+    if (sc !== undefined && sc !== "") scoreStr = String(sc).replace(".", ",");
+  }
+
+  const stName = st ? escapeHtml(st.name) : "....................................................................";
+  const stDob = st && st.dob ? escapeHtml(st.dob) : "........................";
+  const stCode = st ? escapeHtml(st.id) : ".........................";
+  const clsCode = cls ? escapeHtml(cls.code) : "..................................";
+  const batchName = batch ? escapeHtml(batch.name) : "............................";
+  const majorName = cls && (cls.major || cls.department) ? escapeHtml(cls.major || cls.department) : ".........................................................";
+  const levelName = cls ? (isCollege ? "Cao đẳng" : "Trung cấp") : "..................................";
+  const sub1Name = sub ? escapeHtml(sub.name) : "......................................................";
+
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @page { size: A4 portrait; margin: 15mm 18mm 15mm 20mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 13pt; color: #000; line-height: 1.55; margin: 0; }
+  table.sign { width: 100%; border-collapse: collapse; margin-top: 14pt; page-break-inside: avoid; }
+  table.sign td { width: 50%; text-align: center; vertical-align: top; border: none; font-size: 12.5pt; font-family: "Times New Roman", Times, serif; }
+</style>
+</head>
+<body>
+  <div style="text-align:center; font-weight:bold;">
+    <div style="font-size:12.5pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+    <div style="font-size:13pt; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+  </div>
+  <div style="text-align:center; font-weight:bold; font-size:14.5pt; margin:14pt 0 10pt 0;">ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI</div>
+  <div style="text-align:center; margin-bottom:10pt;"><strong>Kính gửi:</strong> Phòng Khảo thí - Bảo đảm chất lượng</div>
+
+  <div>Tên tôi là: <strong>${stName}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Ngày sinh: ${stDob}</div>
+  <div>Mã số HSSV: <strong>${stCode}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Lớp: <strong>${clsCode}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Khóa: ${batchName}</div>
+  <div>Nghề đào tạo: ${majorName} &nbsp;&nbsp;&nbsp;&nbsp; Trình độ: ${levelName}</div>
+  <div>Điện thoại liên lạc: ..................................................................................................</div>
+  <div>Tôi làm đơn này kính đề nghị Phòng Khảo thí - Bảo đảm chất lượng cho phép tôi được phúc khảo bài thi kết thúc MH, MĐ như sau:</div>
+
+  <div style="margin-top:4pt;"><strong>1. Tên MH, MĐ đề nghị phúc khảo:</strong> ${sub1Name}</div>
+  <div>Ngày thi: ${escapeHtml(examDate)} &nbsp;&nbsp;&nbsp; Phòng thi / SBD: ${roomSbd ? escapeHtml(roomSbd) : "........................... / ................."}</div>
+  <div>Mã đề thi (nếu có): ................... &nbsp;&nbsp;&nbsp; Hình thức thi: ........................................................</div>
+  <div>Điểm thi đã công bố: <strong>${scoreStr}</strong> điểm. (Bằng chữ: .....................................................)</div>
+
+  <div style="margin-top:6pt;"><strong>2. Tên MH, MĐ đề nghị phúc khảo:</strong> ......................................................</div>
+  <div>Ngày thi: .......................... &nbsp;&nbsp;&nbsp; Phòng thi / SBD: ........................... / .................</div>
+  <div>Mã đề thi (nếu có): ................... &nbsp;&nbsp;&nbsp; Hình thức thi: ........................................................</div>
+  <div>Điểm thi đã công bố: ............ điểm. (Bằng chữ: .....................................................)</div>
+
+  <div style="margin-top:6pt;">Lý do đề nghị phúc khảo: ......................................................................................................................................</div>
+  <div>..............................................................................................................................................................................</div>
+  <div style="text-indent:24pt;">Tôi xin cam đoan chấp hành nghiêm túc quy chế thi, chịu trách nhiệm về kết quả phúc khảo chính thức và hoàn thành đầy đủ lệ phí phúc khảo theo quy định.</div>
+
+  <div style="text-align:right; font-style:italic; margin:10pt 10pt 6pt 0;">Hưng Yên, ngày ..... tháng ..... năm 202...</div>
+  <table class="sign">
+    <tr>
+      <td><strong>Cán bộ nhận đơn</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
+      <td><strong>Người làm đơn</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function printAppealFormSheet() {
+  const html = buildAppealFormHtml();
+  closeModal("appealFormModal");
+  const w = window.open("", "_blank", "width=900,height=780");
+  if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 250);
+}
+
+function exportAppealFormWord() {
+  const html = buildAppealFormHtml();
+  const sid = document.getElementById("apStudentSelect")?.value || "MauTrong";
+  closeModal("appealFormModal");
+  const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `DonDeNghiPhucKhao_${sid}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportAppealFormExcel() {
+  const html = buildAppealFormHtml();
+  const sid = document.getElementById("apStudentSelect")?.value || "MauTrong";
+  closeModal("appealFormModal");
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `DonDeNghiPhucKhao_${sid}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 </script>
