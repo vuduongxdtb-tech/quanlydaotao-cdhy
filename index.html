@@ -715,6 +715,9 @@
               <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
 <button class="btn btn-warning btn-sm" onclick="printSubjectScoreBoardSecondExam()" title="In Bảng điểm Thi kết thúc học phần/mô-đun (Lần 2) chỉ lọc sinh viên thuộc diện thi lại">🖨 In Bảng điểm Thi L2 (A4)</button>
+<button class="btn btn-outline btn-sm" style="border-color:#0f766e;color:#0f766e;" onclick="printExamResultSheet()">🖨 In Điểm thi</button>
+<button class="btn btn-outline btn-sm" style="border-color:#15803d;color:#15803d;" onclick="exportExamResultExcel()">📥 Xuất Excel Điểm thi</button>
+
               <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi (có chữ ký GV nhập, Khoa, Phòng ĐT, BGH)">🖨️ In Bảng ĐK Dự thi (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportExamEligibilityWord()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Word (.doc)">📝 Xuất Word ĐK Thi (.doc)</button>
               <button class="btn btn-success btn-sm" onclick="exportExamEligibilityExcel()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Excel (.xls)">📥 Xuất Excel ĐK Thi (.xls)</button>
@@ -6090,6 +6093,165 @@ function printSubjectScoreBoardSecondExam() {
   w.focus();
   setTimeout(() => { w.print(); }, 250);
 }
+
+// ============================================================
+// IN & XUẤT EXCEL BẢNG TỔNG HỢP KẾT QUẢ THI KẾT THÚC MÔN HỌC
+// ============================================================
+function buildExamResultSheetHtml() {
+  const cls = getActiveClass();
+  const sub = typeof getSelectedSubject === "function" ? getSelectedSubject() : getActiveSubject();
+  if (!cls || !sub) {
+    alert("Vui lòng chọn Lớp và Học phần / Môn học trước!");
+    return null;
+  }
+ 
+  const isCollege = /cao\s*đẳng|^cđ/i.test(String(cls.level || cls.code || ""));
+  const levelLabel = isCollege ? "Cao đẳng" : "Trung cấp";
+  const studentUnit = isCollege ? "sinh viên" : "học sinh";
+  const majorName = cls.major || cls.department || "";
+  const signerName = (currentSession && currentSession.name) ? currentSession.name : "";
+
+  const rowsHtml = (cls.students || []).map((st, idx) => {
+    const g = (cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id]) || {};
+    const notEligible = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
+    const rawL1 = g.thi1 !== undefined && g.thi1 !== null && String(g.thi1).trim() !== "" ? String(g.thi1).trim() : "";
+    const rawL2 = g.thi2 !== undefined && g.thi2 !== null && String(g.thi2).trim() !== "" ? String(g.thi2).trim() : "";
+    const finalExam = rawL2 !== "" ? rawL2 : rawL1;
+
+    let displayScore = "";
+    let noteText = "";
+
+    if (notEligible) {
+      displayScore = "\\";
+      noteText = "Không đủ ĐK thi";
+    } else if (finalExam === "" || /^(v|vt|vcp|vkp|cp|kp|vắng)$/i.test(finalExam)) {
+      displayScore = "\\";
+      noteText = finalExam !== "" ? "Vắng thi" : "";
+    } else {
+      const num = parseFloat(finalExam.replace(",", "."));
+      displayScore = !isNaN(num) ? num.toFixed((num * 10) % 1 === 0 ? 1 : 2).replace(".", ",") : finalExam;
+      if (rawL2 !== "") noteText = "Thi lần 2";
+    }
+
+    return `<tr>
+      <td style="text-align:center;">${idx + 1}</td>
+      <td style="text-align:left; padding-left:6px;">${escapeHtml(st.name || "")}</td>
+      <td style="text-align:center;">${escapeHtml(st.dob || "")}</td>
+      <td style="text-align:center; font-weight:600;">${escapeHtml(displayScore)}</td>
+      <td style="text-align:left; padding-left:6px;">${escapeHtml(noteText)}</td>
+    </tr>`;
+  }).join("");
+
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<title>Tổng hợp kết quả thi - ${escapeHtml(cls.code)}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 15mm 14mm 18mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 13pt; color: #000; margin: 0; }
+  .header-tbl { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+  .header-tbl td { vertical-align: top; text-align: center; border: none; padding: 0; }
+  .school-name { font-weight: bold; font-size: 12pt; text-decoration: underline; text-underline-offset: 3px; }
+  .motto { font-weight: bold; font-size: 12.5pt; text-decoration: underline; text-underline-offset: 3px; }
+  .date-line { text-align: right; font-style: italic; font-size: 12.5pt; margin: 6px 10px 10px 0; }
+  .title { text-align: center; font-weight: bold; font-size: 14pt; margin: 6px 0 8px 0; text-transform: uppercase; }
+  .meta-line { text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 2px; }
+  .plan-line { text-align: center; font-style: italic; font-size: 12pt; margin-bottom: 10px; }
+  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5pt; }
+  table.data-tbl th, table.data-tbl td { border: 1px solid #000; padding: 4px 5px; }
+  table.data-tbl th { font-weight: bold; text-align: center; }
+  .count-line { font-style: italic; font-size: 12.5pt; margin: 6px 0 12px 4px; }
+  table.sign-tbl { width: 100%; border-collapse: collapse; margin-top: 8px; page-break-inside: avoid; }
+  table.sign-tbl td { width: 33.33%; text-align: center; vertical-align: top; border: none; font-size: 12pt; }
+</style>
+</head>
+<body>
+  <table class="header-tbl">
+    <tr>
+      <td style="width:45%;">
+        <div style="font-size:12pt;">UBND TỈNH HƯNG YÊN</div>
+        <div class="school-name">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      </td>
+      <td style="width:55%;">
+        <div style="font-weight:bold; font-size:12pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div class="motto">Độc lập - Tự do - Hạnh phúc</div>
+      </td>
+    </tr>
+  </table>
+  <div class="date-line">${getFormattedTodayVN()}</div>
+  <div class="title">TỔNG HỢP KẾT QUẢ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN</div>
+  <div class="meta-line">
+    Lớp: ${escapeHtml(cls.code)} &nbsp;&nbsp;&nbsp;&nbsp;
+    Nghề: ${escapeHtml(majorName)} &nbsp;&nbsp;&nbsp;&nbsp;
+    Trình độ: ${escapeHtml(levelLabel)}
+  </div>
+ 
+  <table class="data-tbl">
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:42px;">TT</th>
+        <th rowspan="2" style="width:210px;">Họ và tên HSSV</th>
+        <th rowspan="2" style="width:105px;">Ngày sinh</th>
+        <th style="width:110px;">Điểm thi</th>
+        <th rowspan="2">Ghi chú</th>
+      </tr>
+      <tr>
+        <th>${escapeHtml(sub.name)}</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+
+  <div class="count-line">Danh sách có ${(cls.students || []).length} ${studentUnit}./.</div>
+
+  <table class="sign-tbl">
+    <tr>
+      <td>
+        <strong>NGƯỜI LẬP</strong><br><br><br><br><br>
+        <strong>${escapeHtml(signerName)}</strong>
+      </td>
+      <td>
+        <strong>PHÒNG KT-ĐBCL</strong><br><br><br><br><br>
+        <strong></strong>
+      </td>
+      <td>
+        <strong>BAN GIÁM HIỆU</strong><br><br><br><br><br>
+        <strong></strong>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function printExamResultSheet() {
+  const html = buildExamResultSheetHtml();
+  if (!html) return;
+  const w = window.open("", "_blank", "width=950,height=780");
+  if (!w) return alert("Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép Pop-up!");
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 250);
+}
+
+function exportExamResultExcel() {
+  const html = buildExamResultSheetHtml();
+  if (!html) return;
+  const cls = getActiveClass();
+  const sub = typeof getSelectedSubject === "function" ? getSelectedSubject() : getActiveSubject();
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `KetQuaThi_${(cls.code || "Lop").replace(/\s+/g, "_")}_${(sub.code || "Mon").replace(/\s+/g, "_")}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 
 function printGraduationOfficial() {
   const cls = getActiveClass();
