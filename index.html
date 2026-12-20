@@ -9877,17 +9877,20 @@ function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
   if (typeof renderScoreTable === "function") renderScoreTable();
 }
 
-function buildExamRoomListHtml() {
   const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
   if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) {
     alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần xuất/in trước!");
     return null;
   }
   const room = currentExamRooms[roomIdx];
+  const actualClassesInRoom = Array.from(new Set((room.students || []).map(x => x.classCode).filter(Boolean))).join(", ");
   const examDate = document.getElementById("erExamDate")?.value.trim() || "...................................";
   const examFormat = document.getElementById("erExamFormat")?.value.trim() || ".........................................";
-  const batchName = getErBatchSafe()?.name || "...........................";
+  const batchObj = typeof getErBatchSafe === "function" ? getErBatchSafe() : null;
+  const batchSelectText = document.getElementById("batchSelect")?.selectedOptions?.[0]?.textContent || "";
+  const batchName = (batchObj && (batchObj.name || batchObj.title || batchObj.label)) || batchSelectText.trim() || "...........................";
   const roundSuffix = room.roundType === "thi2" ? " (THI LẦN 2)" : "";
+
 
   const rowsHtml = room.students.map((st, idx) => `
     <tr style="height:24pt;">
@@ -9942,7 +9945,7 @@ function buildExamRoomListHtml() {
     </tr>
     <tr>
       <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0;">
-        <strong>Lớp:</strong> ${escapeHtml(room.classCodes)} &nbsp;&nbsp;&nbsp;&nbsp;
+        <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;&nbsp;
         <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
         <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
       </td>
