@@ -2488,9 +2488,9 @@ function onLoginRoleChange() {
   document.getElementById("loginTeacherFields").style.display = role === "TEACHER" ? "flex" : "none";
   const adminFields = document.getElementById("loginAdminFields");
   if (adminFields) {
-    adminFields.style.display = (role === "ADMIN" || role === "HSSV") ? "flex" : "none";
+    adminFields.style.display = (role === "ADMIN" || role === "HSSV" || role === "KHAOTHI") ? "flex" : "none";
     const passInp = document.getElementById("loginAdminPass");
-    if (passInp) passInp.placeholder = role === "HSSV" ? "Nhập mật khẩu Phòng Công tác HSSV..." : "Nhập mật khẩu Phòng Đào tạo...";
+    if (passInp) passInp.placeholder = role === "HSSV" ? "Nhập mật khẩu Phòng Công tác HSSV..." : (role === "KHAOTHI" ? "Nhập mật khẩu Phòng Khảo thí & ĐBCL..." : "Nhập mật khẩu Phòng Đào tạo...");
   }
 }
 
@@ -2519,9 +2519,9 @@ async function submitLogin() {
     return alert("✅ Đã chuyển sang chế độ Khách (Chỉ xem).");
   }
 
-  const adminName = sanitizeInputText(document.getElementById("loginAdminName").value, 100) || (role === "HSSV" ? "Phòng Công tác HSSV" : "Phòng Đào tạo");
-const userId = (role === "ADMIN" || role === "HSSV") ? role : sanitizeInputText(document.getElementById("loginTeacherQuery").value, 100);
-const password = (role === "ADMIN" || role === "HSSV") ? document.getElementById("loginAdminPass").value : document.getElementById("loginTeacherPass").value;
+  const adminName = sanitizeInputText(document.getElementById("loginAdminName").value, 100) || (role === "HSSV" ? "Phòng Công tác HSSV" : (role === "KHAOTHI" ? "Phòng Khảo thí & ĐBCL" : "Phòng Đào tạo"));
+const userId = (role === "ADMIN" || role === "HSSV" || role === "KHAOTHI") ? role : sanitizeInputText(document.getElementById("loginTeacherQuery").value, 100);
+const password = (role === "ADMIN" || role === "HSSV" || role === "KHAOTHI") ? document.getElementById("loginAdminPass").value : document.getElementById("loginTeacherPass").value;
 
   if (role === "TEACHER" && !userId) return alert("Vui lòng nhập Mã GV hoặc Họ tên!");
   if (!password) return alert("Vui lòng nhập mật khẩu!");
@@ -9574,7 +9574,33 @@ function exportFullCourseMatrixWord() {
 // ============================================================
 // LOGIC PHÒNG KT-ĐBCL: XẾP PHÒNG GHÉP 45 SV, NHẬP ĐIỂM TRẢ LỚP GỐC & IN/XUẤT BIỂU MẪU
 // ============================================================
+// ============================================================
+// LOGIC PHÒNG KT-ĐBCL: XẾP PHÒNG GHÉP 45 SV, TỰ ĐỘNG LỌC THI LẦN 2 & IN/XUẤT BIỂU MẪU
+// ============================================================
 let currentExamRooms = [];
+
+function getErClassesSafe() {
+  if (typeof getCurrentBatch === "function" && getCurrentBatch()) {
+    return getCurrentBatch().classes || [];
+  }
+  if (typeof getActiveBatch === "function" && getActiveBatch()) {
+    return getActiveBatch().classes || [];
+  }
+  if (typeof appState !== "undefined" && Array.isArray(appState.batches) && appState.batches.length > 0) {
+    const b = appState.batches.find(x => x.id === appState.activeBatchId) || appState.batches[0];
+    return (b && b.classes) || [];
+  }
+  return (typeof appState !== "undefined" && appState.classes) ? appState.classes : [];
+}
+
+function getErBatchSafe() {
+  if (typeof getCurrentBatch === "function" && getCurrentBatch()) return getCurrentBatch();
+  if (typeof getActiveBatch === "function" && getActiveBatch()) return getActiveBatch();
+  if (typeof appState !== "undefined" && Array.isArray(appState.batches) && appState.batches.length > 0) {
+    return appState.batches.find(x => x.id === appState.activeBatchId) || appState.batches[0];
+  }
+  return null;
+}
 
 document.addEventListener("click", function(e) {
   const btn = e.target.closest(".tab-btn");
@@ -9591,9 +9617,27 @@ function getVietnameseNameSortKey(fullName) {
   return firstName + " " + lastAndMiddle;
 }
 
+function isEligibleForExamRound(cls, subCode, st, roundType) {
+  const status = typeof getStudentStudyStatus === "function" ? getStudentStudyStatus(st) : (st.status || "DANG_HOC");
+  if (status !== "DANG_HOC") return false;
+  const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
+  const notElig = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
+  if (notElig) return false;
+
+  if (roundType === "thi2") {
+    // Thi lần 2: Tự động lọc SV có điểm Thi L1 < 5.0, hoặc Vắng thi (VT), hoặc chưa có điểm Thi L1
+    const rawL1 = g.thi1 !== undefined && g.thi1 !== null ? String(g.thi1).trim().replace(",", ".") : "";
+    if (rawL1 === "") return true;
+    if (/^(v|vt|vcp|vkp|vắng)$/i.test(rawL1)) return true;
+    const num1 = parseFloat(rawL1);
+    if (!isNaN(num1) && num1 < 5.0) return true;
+    return false;
+  }
+  return true;
+}
+
 function initExamRoomTab() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const subSel = document.getElementById("erSubjectSelect");
   if (!subSel) return;
 
@@ -9605,18 +9649,32 @@ function initExamRoomTab() {
     });
   });
 
-  subSel.innerHTML = Array.from(subMap.entries()).map(([code, name]) =>
-    `<option value="${escapeHtml(code)}">${escapeHtml(code)} - ${escapeHtml(name)}</option>`
-  ).join("");
+  if (subMap.size === 0) {
+    subSel.innerHTML = `<option value="">-- Chưa có môn học nào trong khóa này --</option>`;
+  } else {
+    subSel.innerHTML = Array.from(subMap.entries()).map(([code, name]) =>
+      `<option value="${escapeHtml(code)}">${escapeHtml(code)} - ${escapeHtml(name)}</option>`
+    ).join("");
+  }
 
   if (prevVal && subMap.has(prevVal)) subSel.value = prevVal;
+
+  const roundSel = document.getElementById("erScoreTarget");
+  if (roundSel && !roundSel.dataset.boundRound) {
+    roundSel.dataset.boundRound = "1";
+    roundSel.addEventListener("change", function() {
+      refreshExamRoomClassChecklist();
+      if (currentExamRooms.length > 0) generateExamRooms();
+    });
+  }
+
   refreshExamRoomClassChecklist();
 }
 
 function refreshExamRoomClassChecklist() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const subCode = document.getElementById("erSubjectSelect")?.value || "";
+  const roundType = document.getElementById("erScoreTarget")?.value || "thi1";
   const box = document.getElementById("erClassChecklist");
   if (!box) return;
 
@@ -9627,16 +9685,11 @@ function refreshExamRoomClassChecklist() {
   }
 
   box.innerHTML = matchingClasses.map(c => {
-    const validCount = (c.students || []).filter(st => {
-      const status = typeof getStudentStudyStatus === "function" ? getStudentStudyStatus(st) : (st.status || "DANG_HOC");
-      if (status !== "DANG_HOC") return false;
-      const g = (c.grades && c.grades[subCode] && c.grades[subCode][st.id]) || {};
-      const notElig = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
-      return !notElig;
-    }).length;
+    const validCount = (c.students || []).filter(st => isEligibleForExamRound(c, subCode, st, roundType)).length;
+    const labelText = roundType === "thi2" ? "thi lại L2" : "đủ ĐK thi";
     return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 8px; border-radius:5px; font-size:12px; cursor:pointer;">
-      <input type="checkbox" class="er-class-cb" value="${escapeHtml(c.id)}" checked />
-      <strong>${escapeHtml(c.code)}</strong> <span style="color:#0f766e;">(${validCount}/${(c.students || []).length} đủ ĐK)</span>
+      <input type="checkbox" class="er-class-cb" value="${escapeHtml(c.id)}" ${validCount > 0 ? "checked" : ""} />
+      <strong>${escapeHtml(c.code)}</strong> <span style="color:#0f766e;">(${validCount}/${(c.students || []).length} ${labelText})</span>
     </label>`;
   }).join("");
 }
@@ -9646,9 +9699,9 @@ function toggleAllErClasses(checked) {
 }
 
 function generateExamRooms() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const subCode = document.getElementById("erSubjectSelect")?.value || "";
+  const roundType = document.getElementById("erScoreTarget")?.value || "thi1";
   const maxPerRoom = Math.max(1, parseInt(document.getElementById("erMaxPerRoom")?.value || "45", 10));
   const selectedIds = Array.from(document.querySelectorAll(".er-class-cb:checked")).map(cb => cb.value);
 
@@ -9662,12 +9715,7 @@ function generateExamRooms() {
     if (!cls) return;
     const subObj = (cls.subjects || []).find(s => s.code === subCode);
     (cls.students || []).forEach(st => {
-      const status = typeof getStudentStudyStatus === "function" ? getStudentStudyStatus(st) : (st.status || "DANG_HOC");
-      if (status !== "DANG_HOC") return;
-      const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
-      const notElig = typeof isStudentNotEligibleExam === "function" ? isStudentNotEligibleExam(g) : Boolean(g.banned);
-      if (notElig) return;
-
+      if (!isEligibleForExamRound(cls, subCode, st, roundType)) return;
       pool.push({
         classId: cls.id,
         classCode: cls.code,
@@ -9684,7 +9732,11 @@ function generateExamRooms() {
   });
 
   if (pool.length === 0) {
-    return alert("Không có thí sinh nào đủ điều kiện dự thi trong các lớp đã chọn!");
+    currentExamRooms = [];
+    document.getElementById("erRoomSelect").innerHTML = `<option value="">-- Không có thí sinh --</option>`;
+    document.getElementById("erSummaryBadge").textContent = "0 thí sinh đủ điều kiện";
+    document.getElementById("examRoomTbody").innerHTML = `<tr><td colspan="10" style="text-align:center;color:#b91c1c;padding:16px;">Không có thí sinh nào thuộc diện dự thi ${roundType === "thi2" ? "Lần 2" : "Lần 1"} trong các lớp đã chọn!</td></tr>`;
+    return;
   }
 
   pool.sort((a, b) => getVietnameseNameSortKey(a.name).localeCompare(getVietnameseNameSortKey(b.name), "vi"));
@@ -9702,6 +9754,7 @@ function generateExamRooms() {
     const classCodes = Array.from(new Set(chunk.map(x => x.classCode))).join(", ");
     currentExamRooms.push({
       roomName: roomName,
+      roundType: roundType,
       subCode: subCode,
       subName: chunk[0].subName,
       classCodes: classCodes,
@@ -9714,7 +9767,8 @@ function generateExamRooms() {
     `<option value="${idx}">${escapeHtml(r.roomName)} (${r.students.length} thí sinh - Lớp: ${escapeHtml(r.classCodes)})</option>`
   ).join("");
 
-  document.getElementById("erSummaryBadge").textContent = `Tổng: ${pool.length} thí sinh đủ ĐK → Chia thành ${currentExamRooms.length} phòng thi`;
+  const roundLabel = roundType === "thi2" ? "Thi Lần 2" : "Thi Lần 1";
+  document.getElementById("erSummaryBadge").textContent = `${roundLabel}: ${pool.length} thí sinh → Chia thành ${currentExamRooms.length} phòng thi`;
   renderExamRoomTable();
 }
 
@@ -9725,8 +9779,7 @@ function renderExamRoomTable() {
   if (!tbody || isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
 
   const room = currentExamRooms[roomIdx];
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const canEnterExam = currentSession && (currentSession.role === "ADMIN" || currentSession.role === "KHAOTHI");
 
   tbody.innerHTML = room.students.map((item, i) => {
@@ -9758,8 +9811,7 @@ function renderExamRoomTable() {
 }
 
 function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const cls = classes.find(c => c.id === classId);
   if (!cls) return;
   if (!cls.grades) cls.grades = {};
@@ -9794,7 +9846,8 @@ function buildExamRoomListHtml() {
   const room = currentExamRooms[roomIdx];
   const examDate = document.getElementById("erExamDate")?.value.trim() || "...................................";
   const examFormat = document.getElementById("erExamFormat")?.value.trim() || ".........................................";
-  const batchName = (typeof getActiveBatch === "function" && getActiveBatch()?.name) || "...........................";
+  const batchName = getErBatchSafe()?.name || "...........................";
+  const roundSuffix = room.roundType === "thi2" ? " (THI LẦN 2)" : "";
 
   const rowsHtml = room.students.map((st, idx) => `
     <tr style="height:24pt;">
@@ -9844,7 +9897,7 @@ function buildExamRoomListHtml() {
     </tr>
     <tr>
       <td colspan="8" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:8pt 0 6pt 0;">
-        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN
+        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
       </td>
     </tr>
     <tr>
@@ -9943,20 +9996,24 @@ function exportExamRoomExcel() {
 }
 
 function openAppealFormModal() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const modal = document.getElementById("appealFormModal");
+  if (!modal) {
+    alert("Chưa tìm thấy khung Đơn phúc khảo trong giao diện!");
+    return;
+  }
+  const classes = getErClassesSafe();
   const clsSel = document.getElementById("apClassSelect");
   if (clsSel) {
     clsSel.innerHTML = `<option value="">-- Xuất / In mẫu trắng (HSSV tự điền tay) --</option>` +
       classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code)} - ${escapeHtml(c.major || '')}</option>`).join("");
   }
   populateAppealStudents();
-  document.getElementById("appealFormModal").style.display = "flex";
+  modal.style.display = "flex";
+  modal.classList.add("open", "show");
 }
 
 function populateAppealStudents() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const classes = getErClassesSafe();
   const cid = document.getElementById("apClassSelect")?.value || "";
   const stSel = document.getElementById("apStudentSelect");
   const subSel = document.getElementById("apSubject1Select");
@@ -9974,8 +10031,8 @@ function populateAppealStudents() {
 }
 
 function buildAppealFormHtml() {
-  const batch = typeof getActiveBatch === "function" ? getActiveBatch() : null;
-  const classes = (batch && batch.classes) ? batch.classes : (appState.classes || []);
+  const batch = getErBatchSafe();
+  const classes = getErClassesSafe();
   const cid = document.getElementById("apClassSelect")?.value || "";
   const sid = document.getElementById("apStudentSelect")?.value || "";
   const subCode = document.getElementById("apSubject1Select")?.value || "";
@@ -10092,6 +10149,7 @@ function exportAppealFormExcel() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
 
 </script>
 </body>
