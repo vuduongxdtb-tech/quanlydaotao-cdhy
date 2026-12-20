@@ -9587,18 +9587,21 @@ function exportFullCourseMatrixWord() {
 let currentExamRooms = [];
 
 function getErClassesSafe() {
+  const toArr = (v) => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.values(v) : []);
   if (typeof getCurrentBatch === "function" && getCurrentBatch()) {
-    return getCurrentBatch().classes || [];
+    return toArr(getCurrentBatch().classes);
   }
   if (typeof getActiveBatch === "function" && getActiveBatch()) {
-    return getActiveBatch().classes || [];
+    return toArr(getActiveBatch().classes);
   }
-  if (typeof appState !== "undefined" && Array.isArray(appState.batches) && appState.batches.length > 0) {
-    const b = appState.batches.find(x => x.id === appState.activeBatchId) || appState.batches[0];
-    return (b && b.classes) || [];
+  if (typeof appState !== "undefined" && appState.batches) {
+    const batches = toArr(appState.batches);
+    const b = batches.find(x => x && x.id === appState.activeBatchId) || batches[0];
+    if (b && b.classes) return toArr(b.classes);
   }
-  return (typeof appState !== "undefined" && appState.classes) ? appState.classes : [];
+  return (typeof appState !== "undefined" && appState.classes) ? toArr(appState.classes) : [];
 }
+
 
 function getErBatchSafe() {
   if (typeof getCurrentBatch === "function" && getCurrentBatch()) return getCurrentBatch();
