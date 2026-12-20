@@ -752,6 +752,9 @@
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" style="background:#0f766e;border-color:#0f766e;" onclick="generateExamRooms()">⚡ Tự động Xếp phòng (Tối đa 45 SV)</button>
+        <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;font-weight:700;" onclick="saveExamRoomToCloudSafe()">💾 Lưu Điểm thi lên Cloud</button>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0284c7;font-weight:700;" onclick="reloadExamRoomFromCloudSafe()">🔄 Tải mới từ Cloud</button>
+
         <button class="btn btn-outline btn-sm" style="border-color:#0369a1;color:#0369a1;" onclick="printExamRoomList()">🖨 In DS Phòng thi</button>
         <button class="btn btn-outline btn-sm" style="border-color:#1d4ed8;color:#1d4ed8;" onclick="exportExamRoomWord()">📘 Xuất Word DS Phòng thi</button>
         <button class="btn btn-outline btn-sm" style="border-color:#15803d;color:#15803d;" onclick="exportExamRoomExcel()">📗 Xuất Excel DS Phòng thi</button>
@@ -9654,6 +9657,76 @@ function exportFullCourseMatrixWord() {
 // ============================================================
 let currentExamRooms = [];
 
+function getErStorageKey() {
+  const batchId = (typeof getErBatchSafe === "function" && getErBatchSafe()?.id) || "default";
+  const subCode = document.getElementById("erSubjectSelect")?.value || "all";
+  const roundType = document.getElementById("erScoreTarget")?.value || "thi1";
+  return `${batchId}__${subCode}__${roundType}`;
+}
+
+function persistExamRoomsToAppState() {
+  if (typeof appState === "undefined") return;
+  if (!appState.examSchedules || typeof appState.examSchedules !== "object") {
+    appState.examSchedules = {};
+  }
+  const key = getErStorageKey();
+  appState.examSchedules[key] = {
+    examDate: document.getElementById("erExamDate")?.value || "",
+    examFormat: document.getElementById("erExamFormat")?.value || "Tự luận",
+    maxPerRoom: document.getElementById("erMaxPerRoom")?.value || "45",
+    rooms: JSON.parse(JSON.stringify(currentExamRooms || []))
+  };
+  if (typeof saveStateLocal === "function") saveStateLocal();
+}
+
+function restoreExamRoomsFromAppState() {
+  if (typeof appState === "undefined" || !appState.examSchedules) {
+    currentExamRooms = [];
+    if (typeof renderExamRoomControls === "function") renderExamRoomControls();
+    return;
+  }
+  const key = getErStorageKey();
+  const saved = appState.examSchedules[key];
+  if (saved && Array.isArray(saved.rooms) && saved.rooms.length > 0) {
+    currentExamRooms = saved.rooms;
+    if (saved.examDate && document.getElementById("erExamDate")) document.getElementById("erExamDate").value = saved.examDate;
+    if (saved.examFormat && document.getElementById("erExamFormat")) document.getElementById("erExamFormat").value = saved.examFormat;
+    if (saved.maxPerRoom && document.getElementById("erMaxPerRoom")) document.getElementById("erMaxPerRoom").value = saved.maxPerRoom;
+    if (typeof renderExamRoomControls === "function") renderExamRoomControls();
+    if (typeof renderExamRoomTable === "function") renderExamRoomTable();
+  } else {
+    currentExamRooms = [];
+    if (typeof renderExamRoomControls === "function") renderExamRoomControls();
+    const tbody = document.getElementById("examRoomTbody");
+    if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#64748b; padding:18px;">Hãy chọn Môn học, tích chọn các lớp thi và bấm <strong>"⚡ Tự động Xếp phòng (Tối đa 45 SV)"</strong>.</td></tr>`;
+  }
+}
+
+async function saveExamRoomToCloudSafe() {
+  persistExamRoomsToAppState();
+  if (typeof saveAllToCloud === "function") {
+    await saveAllToCloud();
+  } else if (typeof syncFullToCloud === "function") {
+    await syncFullToCloud();
+  } else {
+    const cloudBtn = Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("Lưu & Đồng bộ lên Cloud"));
+    if (cloudBtn) cloudBtn.click();
+    else alert("Đã lưu dữ liệu phòng thi & điểm thi vào bộ nhớ cục bộ!");
+  }
+}
+
+async function reloadExamRoomFromCloudSafe() {
+  if (!confirm("Tải lại dữ liệu mới nhất từ Cloud để tránh ghi đè điểm của người khác?\n(Các thay đổi chưa bấm Lưu lên Cloud sẽ được cập nhật theo bản mới nhất trên máy chủ)")) return;
+  if (typeof loadFromCloud === "function") {
+    await loadFromCloud(true);
+    if (typeof initExamRoomTab === "function") initExamRoomTab();
+    restoreExamRoomsFromAppState();
+  } else {
+    location.reload();
+  }
+}
+
+
 function getErClassesSafe() {
   const toArr = (v) => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.values(v) : []);
   if (typeof getCurrentBatch === "function" && getCurrentBatch()) {
@@ -9747,6 +9820,8 @@ function initExamRoomTab() {
   }
 
   refreshExamRoomClassChecklist();
+restoreExamRoomsFromAppState();
+
 }
 
 function refreshExamRoomClassChecklist() {
@@ -9843,6 +9918,7 @@ function generateExamRooms() {
     renderExamRoomControls();
   renderExamRoomTable();
 }
+  persistExamRoomsToAppState();
 
 function renderExamRoomControls() {
   const roomSel = document.getElementById("erRoomSelect");
@@ -9916,6 +9992,7 @@ function removeSelectedExamRoomStudents() {
   const chkAll = document.getElementById("erCheckAllRows");
   if (chkAll) chkAll.checked = false;
 
+  persistExamRoomsToAppState(); 
   renderExamRoomControls();
   renderExamRoomTable();
 }
@@ -9930,7 +10007,9 @@ function removeSingleExamRoomStudent(studentRowIdx) {
 
   room.students.splice(studentRowIdx, 1);
   room.classCodes = Array.from(new Set(room.students.map(x => x.classCode))).join(", ");
+  renderExamRoomControls();  persistExamRoomsToAppState();
   renderExamRoomControls();
+  renderExamRoomTable();
   renderExamRoomTable();
 }
 
@@ -9968,7 +10047,8 @@ function renderExamRoomTable() {
       <td class="text-left" style="font-weight:600;">${escapeHtml(item.name)}</td>
       <td style="text-align:center;">${escapeHtml(item.dob)}</td>
       <td style="text-align:center;"><span style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;">${escapeHtml(item.classCode)}</span></td>
-      <td style="text-align:center;"><input type="text" value="${escapeHtml(item.examPaperCode || '')}" style="width:75px;text-align:center;" onchange="currentExamRooms[${roomIdx}].students[${i}].examPaperCode=this.value" /></td>
+      <td style="text-align:center;"><input type="text" value="${escapeHtml(item.examPaperCode || '')}" style="width:75px;text-align:center;" onchange="currentExamRooms[${roomIdx}].students[${i}].examPaperCode=this.value; persistExamRoomsToAppState();"
+ /></td>
       <td style="text-align:center; background:#fefce8;">
         <input type="text" ${dis1} value="${escapeHtml(String(v1))}" style="width:65px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${escapeJs(item.classId)}','${escapeJs(item.subCode)}','${escapeJs(item.studentId)}','thi1',this.value)" />
       </td>
