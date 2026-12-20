@@ -9898,7 +9898,7 @@ function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
   if (typeof saveStateLocal === "function") saveStateLocal();
   if (typeof renderScoreTable === "function") renderScoreTable();
 }
-
+function buildExamRoomListHtml() {
   const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
   if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) {
     alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần xuất/in trước!");
