@@ -1818,47 +1818,48 @@
 </div>
 
 <!-- MODAL IN / XUẤT ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI -->
-<div id="appealFormModal" class="modal-backdrop" style="display:none;">
-  <div class="modal-box" style="max-width:520px;">
-    <div class="modal-header">
+<!-- MODAL IN / XUẤT ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI -->
+<div id="appealFormModal" class="modal-backdrop" style="display:none; background:rgba(15,23,42,0.65); z-index:9999;">
+  <div class="modal-box" style="max-width:520px; width:95%; background:#ffffff; border-radius:8px; overflow:hidden; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3);">
+    <div class="modal-header" style="background:#0f172a; color:#ffffff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">
       <h3 style="margin:0; font-size:15px;">📄 ĐƠN ĐỀ NGHỊ PHÚC KHẢO BÀI THI</h3>
-      <button class="btn btn-outline btn-sm" onclick="closeModal('appealFormModal')">✕</button>
+      <button type="button" class="btn btn-outline btn-sm" style="background:#ffffff; color:#0f172a; font-weight:bold;" onclick="closeAppealModal()">✕</button>
     </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:8px; font-size:12.5px;">
+    <div class="modal-body" style="background:#ffffff; padding:14px 16px; display:flex; flex-direction:column; gap:10px; font-size:13px; color:#1e293b;">
       <div>
-        <label style="font-weight:700;">Chọn Lớp (để tự điền thông tin HSSV hoặc để trống xuất mẫu trắng):</label>
-        <select id="apClassSelect" style="width:100%; margin-top:3px;" onchange="populateAppealStudents()">
+        <label style="font-weight:700; display:block; margin-bottom:4px;">Chọn Lớp (để tự điền thông tin HSSV hoặc để trống xuất mẫu trắng):</label>
+        <select id="apClassSelect" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;" onchange="populateAppealStudents()">
           <option value="">-- Xuất / In mẫu trắng (HSSV tự điền tay) --</option>
         </select>
       </div>
       <div>
-        <label style="font-weight:700;">Chọn Thí sinh (nếu có):</label>
-        <select id="apStudentSelect" style="width:100%; margin-top:3px;">
+        <label style="font-weight:700; display:block; margin-bottom:4px;">Chọn Thí sinh (nếu có):</label>
+        <select id="apStudentSelect" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
           <option value="">-- Để trống --</option>
         </select>
       </div>
       <div>
-        <label style="font-weight:700;">Môn học / Mô-đun phúc khảo 1:</label>
-        <select id="apSubject1Select" style="width:100%; margin-top:3px;">
+        <label style="font-weight:700; display:block; margin-bottom:4px;">Môn học / Mô-đun phúc khảo 1:</label>
+        <select id="apSubject1Select" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
           <option value="">-- Để trống --</option>
         </select>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
-          <label style="font-weight:700;">Ngày thi:</label>
-          <input type="text" id="apExamDate" placeholder="VD: 20/12/2026" style="width:100%; margin-top:3px;" />
+          <label style="font-weight:700; display:block; margin-bottom:4px;">Ngày thi:</label>
+          <input type="text" id="apExamDate" placeholder="VD: 20/12/2026" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;" />
         </div>
         <div>
-          <label style="font-weight:700;">Phòng thi / SBD:</label>
-          <input type="text" id="apRoomSbd" placeholder="VD: Phòng 01 - SBD 012" style="width:100%; margin-top:3px;" />
+          <label style="font-weight:700; display:block; margin-bottom:4px;">Phòng thi / SBD:</label>
+          <input type="text" id="apRoomSbd" placeholder="VD: Phòng 01 - SBD 012" style="width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;" />
         </div>
       </div>
     </div>
-    <div class="modal-footer" style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-      <button class="btn btn-outline" onclick="closeModal('appealFormModal')">Đóng</button>
-      <button class="btn btn-primary" style="background:#7e22ce;border-color:#7e22ce;" onclick="printAppealFormSheet()">🖨 In Đơn</button>
-      <button class="btn btn-outline" style="border-color:#1d4ed8;color:#1d4ed8;" onclick="exportAppealFormWord()">📘 Xuất Word</button>
-      <button class="btn btn-outline" style="border-color:#15803d;color:#15803d;" onclick="exportAppealFormExcel()">📗 Xuất Excel</button>
+    <div class="modal-footer" style="background:#f8fafc; padding:10px 16px; border-top:1px solid #e2e8f0; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+      <button type="button" class="btn btn-outline" onclick="closeAppealModal()">Đóng</button>
+      <button type="button" class="btn btn-primary" style="background:#7e22ce; border-color:#7e22ce;" onclick="printAppealFormSheet()">🖨 In Đơn</button>
+      <button type="button" class="btn btn-outline" style="border-color:#1d4ed8; color:#1d4ed8;" onclick="exportAppealFormWord()">📘 Xuất Word</button>
+      <button type="button" class="btn btn-outline" style="border-color:#15803d; color:#15803d;" onclick="exportAppealFormExcel()">📗 Xuất Excel</button>
     </div>
   </div>
 </div>
@@ -10004,6 +10005,13 @@ function exportExamRoomExcel() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+function closeAppealModal() {
+  const modal = document.getElementById("appealFormModal");
+  if (modal) {
+    modal.style.display = "none";
+    modal.classList.remove("open", "show");
+  }
+}
 
 function openAppealFormModal() {
   const modal = document.getElementById("appealFormModal");
@@ -10121,7 +10129,7 @@ function buildAppealFormHtml() {
 
 function printAppealFormSheet() {
   const html = buildAppealFormHtml();
-  closeModal("appealFormModal");
+  closeAppealModal();
   const w = window.open("", "_blank", "width=900,height=780");
   if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
   w.document.open();
@@ -10133,7 +10141,7 @@ function printAppealFormSheet() {
 function exportAppealFormWord() {
   const html = buildAppealFormHtml();
   const sid = document.getElementById("apStudentSelect")?.value || "MauTrong";
-  closeModal("appealFormModal");
+  closeAppealModal();
   const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -10148,7 +10156,7 @@ function exportAppealFormWord() {
 function exportAppealFormExcel() {
   const html = buildAppealFormHtml();
   const sid = document.getElementById("apStudentSelect")?.value || "MauTrong";
-  closeModal("appealFormModal");
+  closeAppealModal();
   const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -10159,6 +10167,7 @@ function exportAppealFormExcel() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
 
 
 </script>
