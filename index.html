@@ -8788,6 +8788,13 @@ function onGateRoleChange() {
     if (userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)" || userInp.value === "Cán bộ Phòng CT HSSV") userInp.value = "";
     passGroup.style.display = "block";
     if (passInp) passInp.disabled = false;
+  } else if (role === "KHAOTHI") {
+    userLabel.textContent = "Họ và tên Cán bộ Phòng Khảo thí & ĐBCL";
+    userInp.placeholder = "Nhập họ tên cán bộ Phòng KT-ĐBCL...";
+    if (!userInp.value || userInp.value === "Vũ Văn Dương" || userInp.value === "Ban Giám hiệu (Chỉ xem)" || userInp.value === "Cán bộ Phòng CT HSSV") userInp.value = "Cán bộ Phòng KT-ĐBCL";
+    passGroup.style.display = "block";
+    if (passInp) passInp.disabled = false;
+
   } else if (role === "ADMIN") {
     userLabel.textContent = "Họ và tên Cán bộ Phòng Đào tạo";
     userInp.placeholder = "VD: Vũ Văn Dương";
