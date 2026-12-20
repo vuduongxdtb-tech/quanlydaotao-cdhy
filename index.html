@@ -2898,11 +2898,14 @@ async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
       const enrichedDesc = isCriticalAction ? `${actionDesc} ${getClientDeviceAuditInfo()}` : actionDesc;
       const res = await apiPostCloud({
         action: "saveFull",
+   baseUpdatedAt: Number(appState.lastUpdatedAt || 0),
+
         jsonStr: JSON.stringify(appState),
         teacherName: currentTeacher,
         classCode: cls ? cls.code : "",
         actionDesc: enrichedDesc
       });
+appState.lastUpdatedAt = Date.now();
       setSyncStatus(`✅ Đã lưu (${res.time})`, "#bbf7d0");
     } catch (err) {
       setSyncStatus("❌ Lỗi lưu: " + err.message, "#fecaca");
