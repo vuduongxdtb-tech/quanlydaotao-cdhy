@@ -1001,8 +1001,8 @@
             </div>
           </div>
           <div style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;">
-            <strong>Quy định xếp loại rèn luyện (Thang 100 điểm - Thông tư 17/2017/TT-BLĐTBXH):</strong>
-            Xuất sắc: <strong>90–100</strong> | Tốt: <strong>80–89</strong> | Khá: <strong>65–79</strong> | Trung bình: <strong>50–64</strong> | Yếu: <strong>35–49</strong> | Kém: <strong>&lt; 35</strong>.
+           <strong>Quy định xếp loại rèn luyện (Thang 100 điểm - Thông tư 40/2026/TT-BGDĐT):</strong>
+Xuất sắc: <strong>90-100</strong> | Tốt: <strong>80-89</strong> | Khá: <strong>70-79</strong> | Trung bình: <strong>50-69</strong> | Yếu: <strong>&lt;50</strong> <em>(Đã bỏ mức Kém)</em><br>
             <em>(Điểm Năm học = TBC các học kỳ trong năm; Điểm Toàn khóa = TBC tất cả các học kỳ).</em>
           </div>
         </div>
@@ -1012,6 +1012,50 @@
             <tbody id="conductTbody"></tbody>
           </table>
         </div>
+  <!-- BẢNG TỔNG HỢP ĐÁNH GIÁ & XÉT HỌC BỔNG TỪNG HỌC KỲ (TT 40/2026/TT-BGDĐT & TT 79/2026/TT-BGDĐT) -->
+  <div class="card" style="margin-top:12px; border-top:3px solid #0284c7;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <div>
+        <h3 style="margin:0; font-size:14px; color:#0369a1;">🏆 BẢNG TỔNG HỢP KẾT QUẢ HỌC TẬP, RÈN LUYỆN & XÉT HỌC BỔNG THEO HỌC KỲ</h3>
+        <div style="font-size:11.5px; color:#475569;">Tự động áp Điểm TBC Học kỳ (Hệ 10, Hệ 4) & Điểm Rèn luyện theo Thông tư 40/2026/TT-BGDĐT</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label style="font-size:12px; font-weight:700;">Chọn Học kỳ:</label>
+        <select id="selSemesterScholarship" style="font-weight:700; color:#0369a1;" onchange="renderSemesterScholarshipTable()">
+          <option value="1">Học kỳ 1</option>
+          <option value="2">Học kỳ 2</option>
+          <option value="3">Học kỳ 3</option>
+          <option value="4">Học kỳ 4</option>
+          <option value="5">Học kỳ 5</option>
+          <option value="6">Học kỳ 6</option>
+        </select>
+        <label style="font-size:12px; display:flex; align-items:center; gap:4px; cursor:pointer; font-weight:600;">
+          <input type="checkbox" id="chkOnlyEligibleScholarship" onchange="renderSemesterScholarshipTable()" /> Chỉ hiện HSSV đạt chuẩn xét Học bổng
+        </label>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d; color:#15803d; font-weight:700;" onclick="exportSemesterScholarshipExcel()">📗 Xuất Excel Xét Học bổng</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="semesterScholarshipTable">
+        <thead>
+          <tr>
+            <th style="width:38px;">TT</th>
+            <th style="width:105px;">Mã SV</th>
+            <th style="min-width:165px;">Họ và tên</th>
+            <th style="width:65px;">Số TC kỳ</th>
+            <th style="width:75px;">ĐTB HK (H10)</th>
+            <th style="width:75px;">ĐTB HK (H4)</th>
+            <th style="width:95px;">Xếp loại HT</th>
+            <th style="width:80px; background:#f0fdf4;">Điểm RL</th>
+            <th style="width:95px; background:#f0fdf4;">Xếp loại RL</th>
+            <th style="width:135px; background:#eff6ff;">Mức Học bổng dự kiến</th>
+          </tr>
+        </thead>
+        <tbody id="semesterScholarshipTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
       </div>
 
       <!-- TAB 5: KHUNG CHƯƠNG TRÌNH & KẾ HOẠCH TOÀN KHÓA -->
@@ -4923,11 +4967,12 @@ function classifyConductScore(score) {
   const s = Number(score);
   if (s >= 90) return "Xuất sắc";
   if (s >= 80) return "Tốt";
-  if (s >= 65) return "Khá";
+  if (s >= 70) return "Khá";
   if (s >= 50) return "Trung bình";
-  if (s >= 35) return "Yếu";
-  return "Kém";
+  return "Yếu";
 }
+
+
 
 function getConductBadgeColor(rank) {
   if (rank === "Xuất sắc") return "color:#15803d;font-weight:700;";
@@ -5097,7 +5142,149 @@ function renderConductTable() {
     <div class="stat-card" style="border-left-color:#d97706;"><h4>Loại Khá (65–79)</h4><div class="val">${cntKha} SV</div></div>
     <div class="stat-card" style="border-left-color:#64748b;"><h4>Trung bình / Yếu - Kém</h4><div class="val">${cntTB} TB / ${cntYeuKem} Y-K</div></div>
   `;
+  if (typeof renderSemesterScholarshipTable === "function") renderSemesterScholarshipTable();
 }
+
+function classifyAcademicRank4(gpa4) {
+  if (gpa4 === null || isNaN(gpa4)) return "-";
+  if (gpa4 >= 3.60) return "Xuất sắc";
+  if (gpa4 >= 3.20) return "Giỏi";
+  if (gpa4 >= 2.50) return "Khá";
+  if (gpa4 >= 2.00) return "Trung bình";
+  if (gpa4 >= 1.00) return "Yếu";
+  return "Kém";
+}
+
+function getStudentSemesterAcademicSummary(cls, stId, semNum) {
+  let sum10 = 0, sum4 = 0, sumTc = 0, hasFailedOrRetake = false;
+  (cls.subjects || []).forEach(sub => {
+    if (Number(sub.semester || 1) !== semNum) return;
+    const tc = Number(sub.credits || 0);
+    if (tc <= 0) return;
+    const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][stId];
+    if (!g) return;
+
+    if (g.thi2 !== undefined && g.thi2 !== null && g.thi2 !== "") hasFailedOrRetake = true;
+
+    let d10 = null, d4 = null;
+    if (typeof calcSubjectResult === "function") {
+      const r = calcSubjectResult(sub, g);
+      if (r && r.final10 !== null && !isNaN(r.final10)) { d10 = Number(r.final10); d4 = Number(r.gpa4 ?? r.final4 ?? 0); }
+    } else if (typeof computeSubjectScore === "function") {
+      const r = computeSubjectScore(sub, g);
+      if (r && r.d10 !== null && !isNaN(r.d10)) { d10 = Number(r.d10); d4 = Number(r.d4 ?? 0); }
+    }
+
+    if (d10 !== null && !isNaN(d10)) {
+      if (d10 < 4.0) hasFailedOrRetake = true;
+      if (d4 === null || isNaN(d4)) {
+        d4 = d10 >= 8.5 ? 4.0 : d10 >= 7.8 ? 3.5 : d10 >= 7.0 ? 3.0 : d10 >= 6.3 ? 2.5 : d10 >= 5.5 ? 2.0 : d10 >= 4.8 ? 1.5 : d10 >= 4.0 ? 1.0 : 0;
+      }
+      sum10 += d10 * tc;
+      sum4 += d4 * tc;
+      sumTc += tc;
+    }
+  });
+
+  if (sumTc === 0) return { credits: 0, gpa10: null, gpa4: null, rank: "-", hasFailedOrRetake };
+  const gpa10 = Math.round((sum10 / sumTc) * 100) / 100;
+  const gpa4 = Math.round((sum4 / sumTc) * 100) / 100;
+  return { credits: sumTc, gpa10, gpa4, rank: classifyAcademicRank4(gpa4), hasFailedOrRetake };
+}
+
+function updateConductFromSemesterTable(stId, semNum, val) {
+  const cls = getActiveClass();
+  if (!cls) return;
+  if (!cls.conduct) cls.conduct = {};
+  if (!cls.conduct[stId]) cls.conduct[stId] = {};
+  cls.conduct[stId][semNum] = val === "" ? null : Number(val);
+  if (typeof saveState === "function") saveState(`Cập nhật điểm rèn luyện HK${semNum} (${cls.code})`);
+  if (typeof renderConductTable === "function") renderConductTable();
+}
+
+function renderSemesterScholarshipTable() {
+  const tbody = document.getElementById("semesterScholarshipTbody");
+  const semSel = document.getElementById("selSemesterScholarship");
+  const onlyEligible = document.getElementById("chkOnlyEligibleScholarship")?.checked;
+  const cls = getActiveClass();
+  if (!tbody || !semSel || !cls) return;
+
+  const numSem = cls.numSemesters || (cls.system === "Cao đẳng" ? 6 : 4);
+  Array.from(semSel.options).forEach(opt => {
+    opt.style.display = Number(opt.value) <= numSem ? "" : "none";
+  });
+  if (Number(semSel.value) > numSem) semSel.value = "1";
+
+  const semNum = Number(semSel.value || 1);
+  const cPerm = typeof getPermissionForConduct === "function" ? getPermissionForConduct(cls.id) : { allowed: true };
+  const canEdit = cPerm.allowed;
+
+  let rowsData = (cls.students || []).map(st => {
+    const acad = getStudentSemesterAcademicSummary(cls, st.id, semNum);
+    const cond = computeStudentConduct(cls, st.id);
+    const semCond = (cond.semesters && cond.semesters[semNum]) || { score: null, rank: "" };
+    const rlScore = semCond.score;
+    const rlRank = semCond.rank || "-";
+
+    let hbLevel = "Không đạt";
+    let hbPriority = 0;
+    if (acad.credits > 0 && !acad.hasFailedOrRetake && acad.gpa4 !== null && rlScore !== null) {
+      if (acad.gpa4 >= 3.60 && rlScore >= 90) { hbLevel = "Loại Xuất sắc"; hbPriority = 3; }
+      else if (acad.gpa4 >= 3.20 && rlScore >= 80) { hbLevel = "Loại Giỏi"; hbPriority = 2; }
+      else if (acad.gpa4 >= 2.50 && rlScore >= 70) { hbLevel = "Loại Khá"; hbPriority = 1; }
+    }
+    return { st, acad, rlScore, rlRank, hbLevel, hbPriority };
+  });
+
+  if (onlyEligible) {
+    rowsData = rowsData.filter(r => r.hbPriority > 0);
+  }
+
+  rowsData.sort((a, b) => (b.hbPriority - a.hbPriority) || ((b.acad.gpa4 || 0) - (a.acad.gpa4 || 0)) || ((b.rlScore || 0) - (a.rlScore || 0)));
+
+  if (rowsData.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:#64748b; padding:14px;">Chưa có dữ liệu điểm hoặc chưa có HSSV đạt điều kiện xét học bổng ở Học kỳ ${semNum}.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rowsData.map((r, i) => {
+    const hbStyle = r.hbPriority === 3 ? "background:#dcfce7;color:#15803d;font-weight:700;"
+                  : r.hbPriority === 2 ? "background:#dbeafe;color:#1d4ed8;font-weight:700;"
+                  : r.hbPriority === 1 ? "background:#fef9c3;color:#a16207;font-weight:700;"
+                  : "color:#64748b;";
+    return `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td style="text-align:center; font-weight:700;">${escapeHtml(r.st.id)}</td>
+      <td class="text-left" style="font-weight:600;">${escapeHtml(r.st.name)}</td>
+      <td style="text-align:center;">${r.acad.credits || "-"}</td>
+      <td style="text-align:center; font-weight:700;">${r.acad.gpa10 !== null ? r.acad.gpa10.toFixed(2) : "-"}</td>
+      <td style="text-align:center; font-weight:700; color:#0369a1;">${r.acad.gpa4 !== null ? r.acad.gpa4.toFixed(2) : "-"}</td>
+      <td style="text-align:center; font-weight:600;">${r.acad.rank}${r.acad.hasFailedOrRetake ? ' <span style="color:#dc2626;font-size:10px;">(Nợ/Thi L2)</span>' : ''}</td>
+      <td style="text-align:center; background:#f0fdf4;">
+        <input type="number" step="1" min="0" max="100" ${!canEdit ? "disabled" : ""} value="${r.rlScore !== null ? r.rlScore : ""}" style="width:58px; text-align:center; font-weight:700;" onchange="updateConductFromSemesterTable('${escapeJs(r.st.id)}', ${semNum}, this.value)" />
+      </td>
+      <td style="text-align:center; background:#f0fdf4; ${getConductBadgeColor(r.rlRank)}">${r.rlRank}</td>
+      <td style="text-align:center; ${hbStyle}">${r.hbLevel}</td>
+    </tr>`;
+  }).join("");
+}
+
+function exportSemesterScholarshipExcel() {
+  const cls = getActiveClass();
+  const semNum = document.getElementById("selSemesterScholarship")?.value || "1";
+  const table = document.getElementById("semesterScholarshipTable");
+  if (!cls || !table) return;
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"/></head><body>
+    <h3 style="text-align:center;font-family:'Times New Roman';">DANH SÁCH TỔNG HỢP KẾT QUẢ HỌC TẬP, RÈN LUYỆN & XÉT HỌC BỔNG HỌC KỲ ${semNum} - LỚP ${escapeHtml(cls.code)}</h3>
+    ${table.outerHTML}
+  </body></html>`;
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `XetHocBong_HK${semNum}_${cls.code}.xls`;
+  a.click();
+}
+
 
 function updateConductScore(stId, sem, rawVal) {
   const cls = getActiveClass();
