@@ -2981,6 +2981,7 @@ async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
       const enrichedDesc = isCriticalAction ? `${actionDesc} ${getClientDeviceAuditInfo()}` : actionDesc;
       const res = await apiPostCloud({
         action: "saveFull",
+   role: (currentSession && currentSession.role) || "",
    baseUpdatedAt: Number(appState.lastUpdatedAt || 0),
 
         jsonStr: JSON.stringify(appState),
