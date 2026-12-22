@@ -8231,7 +8231,8 @@ function renderTeachingHoursTable() {
       <td><strong>${calc.directTeaching.toFixed(1)}</strong></td>
       <td><input type="number" step="0.1" min="0" class="score-input" value="${r.examHours ?? 0}" onchange="updateTeachingHourField('${r.id}','examHours',this.value)" /></td>
       <td style="background:#f0fdf4;color:#15803d;"><strong>${calc.totalStandard.toFixed(1)}</strong></td>
-      <td class="no-print"><button class="btn btn-danger btn-sm" onclick="deleteTeachingHourRow('${r.id}')">Xóa</button></td>
+      <td class="no-print" style="white-space:nowrap;"><button type="button" class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0284c7;padding:2px 5px;margin-right:3px;" title="Chia giờ môn học này cho 2 hoặc 3 giảng viên cùng dạy" onclick="openSplitTeachingHourModal('${r.id}')">✂️ Chia GV</button><button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="deleteTeachingHourRow('${r.id}')">Xóa</button></td>
+
     </tr>`;
   }).join("");
 
@@ -8296,6 +8297,158 @@ function buildOfficialTeachingHoursHtml() {
     </thead>
     <tbody>${body}</tbody>
   </table>`;
+}
+function openSplitTeachingHourModal(rowId) {
+  ensureTeachingHoursState();
+  const row = (appState.teachingHourRows || []).find(r => r.id === rowId);
+  if (!row) return;
+
+  const origLt = Number(row.ltHours) || 0;
+  const origTh = Number(row.thHours) || 0;
+  if (origLt === 0 && origTh === 0) {
+    alert("Dòng này chưa có giờ Lý thuyết (LT) hoặc Thực hành (TH) để chia!");
+    return;
+  }
+
+  let modal = document.getElementById("splitTeachingHourModal");
+  if (modal) modal.remove();
+
+  const teacherOpts = (appState.teachers || [])
+    .map(t => `<option value="${escapeHtml(t.name)}"></option>`).join("");
+
+  modal = document.createElement("div");
+  modal.id = "splitTeachingHourModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;";
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:8px;max-width:560px;width:100%;padding:16px;box-shadow:0 10px 25px rgba(0,0,0,0.25);font-size:13px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+        <strong style="font-size:14.5px;color:#0369a1;">✂️ CHIA GIỜ GIẢNG CHO NHIỀU GIẢNG VIÊN CÙNG DẠY</strong>
+        <button type="button" style="border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;" onclick="document.getElementById('splitTeachingHourModal').remove()">✕</button>
+      </div>
+      <div style="background:#f0f9ff;padding:8px 10px;border-radius:6px;border:1px solid #bae6fd;margin-bottom:10px;line-height:1.45;">
+        <div><strong>Lớp:</strong> ${escapeHtml(row.classCode || "")} &nbsp;|&nbsp; <strong>Học phần:</strong> ${escapeHtml(row.subjectLabel || "")}</div>
+        <div><strong>Tổng định mức môn học:</strong> <span style="color:#0369a1;font-weight:700;">${origLt} tiết LT</span> + <span style="color:#15803d;font-weight:700;">${origTh} tiết TH</span></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+        <label style="font-weight:700;">Số GV cùng dạy:</label>
+        <select id="splitGvCount" style="padding:4px 8px;font-weight:700;" onchange="renderSplitGvInputs(${origLt}, ${origTh})">
+          <option value="2" selected>2 Giảng viên</option>
+          <option value="3">3 Giảng viên</option>
+        </select>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0284c7;font-weight:700;" onclick="autoEvenSplitGv(${origLt}, ${origTh})">⚖️ Chia đều tự động</button>
+      </div>
+      <datalist id="splitTeacherList">${teacherOpts}</datalist>
+      <div id="splitGvRowsContainer"></div>
+      <div id="splitGvValidationMsg" style="font-size:12px;margin-top:6px;font-weight:600;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('splitTeachingHourModal').remove()">Hủy bỏ</button>
+        <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;font-weight:700;" onclick="applySplitTeachingHour('${row.id}', ${origLt}, ${origTh})">✅ Xác nhận Chia giờ</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  renderSplitGvInputs(origLt, origTh, row.teacherName || "");
+}
+
+function renderSplitGvInputs(origLt, origTh, firstTeacherName) {
+  const cnt = parseInt(document.getElementById("splitGvCount")?.value || "2", 10);
+  const box = document.getElementById("splitGvRowsContainer");
+  if (!box) return;
+
+  const evenLt = Math.round((origLt / cnt) * 10) / 10;
+  const evenTh = Math.round((origTh / cnt) * 10) / 10;
+
+  let html = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+    <thead>
+      <tr style="background:#f1f5f9;">
+        <th style="border:1px solid #cbd5e1;padding:5px;width:45px;">TT</th>
+        <th style="border:1px solid #cbd5e1;padding:5px;">Họ và tên Giảng viên</th>
+        <th style="border:1px solid #cbd5e1;padding:5px;width:85px;">Số tiết LT</th>
+        <th style="border:1px solid #cbd5e1;padding:5px;width:85px;">Số tiết TH</th>
+      </tr>
+    </thead><tbody>`;
+
+  for (let i = 0; i < cnt; i++) {
+    const defName = i === 0 ? (firstTeacherName || "") : "";
+    const ltVal = i === cnt - 1 ? Math.max(0, Math.round((origLt - evenLt * (cnt - 1)) * 10) / 10) : evenLt;
+    const thVal = i === cnt - 1 ? Math.max(0, Math.round((origTh - evenTh * (cnt - 1)) * 10) / 10) : evenTh;
+    html += `<tr>
+      <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;font-weight:700;">GV ${i + 1}</td>
+      <td style="border:1px solid #cbd5e1;padding:4px;"><input type="text" class="split-gv-name" list="splitTeacherList" value="${escapeHtml(defName)}" placeholder="Chọn/nhập tên GV ${i + 1}" style="width:100%;padding:3px 5px;" /></td>
+      <td style="border:1px solid #cbd5e1;padding:4px;"><input type="number" step="0.5" min="0" class="split-gv-lt" value="${ltVal}" style="width:100%;text-align:center;padding:3px;" oninput="checkSplitGvSum(${origLt}, ${origTh})" /></td>
+      <td style="border:1px solid #cbd5e1;padding:4px;"><input type="number" step="0.5" min="0" class="split-gv-th" value="${thVal}" style="width:100%;text-align:center;padding:3px;" oninput="checkSplitGvSum(${origLt}, ${origTh})" /></td>
+    </tr>`;
+  }
+  html += `</tbody></table>`;
+  box.innerHTML = html;
+  checkSplitGvSum(origLt, origTh);
+}
+
+function autoEvenSplitGv(origLt, origTh) {
+  const names = Array.from(document.querySelectorAll(".split-gv-name")).map(el => el.value);
+  renderSplitGvInputs(origLt, origTh, "");
+  document.querySelectorAll(".split-gv-name").forEach((el, idx) => { el.value = names[idx] || ""; });
+}
+
+function checkSplitGvSum(origLt, origTh) {
+  const msg = document.getElementById("splitGvValidationMsg");
+  if (!msg) return;
+  const sumLt = Array.from(document.querySelectorAll(".split-gv-lt")).reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+  const sumTh = Array.from(document.querySelectorAll(".split-gv-th")).reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+  const ok = Math.abs(sumLt - origLt) < 0.01 && Math.abs(sumTh - origTh) < 0.01;
+  msg.style.color = ok ? "#15803d" : "#dc2626";
+  msg.textContent = ok
+    ? `✅ Tổng sau khi chia: ${sumLt} LT + ${sumTh} TH (Khớp 100% định mức môn học)`
+    : `⚠️ Lưu ý: Tổng đang nhập là ${sumLt} LT + ${sumTh} TH (Định mức gốc là ${origLt} LT + ${origTh} TH)`;
+}
+
+function applySplitTeachingHour(rowId, origLt, origTh) {
+  const idx = (appState.teachingHourRows || []).findIndex(r => r.id === rowId);
+  if (idx === -1) return;
+  const baseRow = appState.teachingHourRows[idx];
+
+  const nameEls = Array.from(document.querySelectorAll(".split-gv-name"));
+  const ltEls = Array.from(document.querySelectorAll(".split-gv-lt"));
+  const thEls = Array.from(document.querySelectorAll(".split-gv-th"));
+
+  const items = [];
+  for (let i = 0; i < nameEls.length; i++) {
+    const tName = nameEls[i].value.trim();
+    const lt = parseFloat(ltEls[i].value) || 0;
+    const th = parseFloat(thEls[i].value) || 0;
+    if (!tName) {
+      alert(`Vui lòng nhập họ tên cho Giảng viên ${i + 1}!`);
+      return;
+    }
+    if (lt > 0 || th > 0) items.push({ tName, lt, th });
+  }
+  if (items.length < 2) {
+    alert("Cần ít nhất 2 giảng viên có số tiết lớn hơn 0 để chia giờ!");
+    return;
+  }
+
+  const sumLt = items.reduce((s, x) => s + x.lt, 0);
+  const sumTh = items.reduce((s, x) => s + x.th, 0);
+  if ((Math.abs(sumLt - origLt) >= 0.01 || Math.abs(sumTh - origTh) >= 0.01) &&
+      !confirm(`Tổng số tiết chia (${sumLt} LT + ${sumTh} TH) đang khác định mức gốc (${origLt} LT + ${origTh} TH).\nBạn vẫn muốn lưu theo số tiết đã nhập chứ?`)) {
+    return;
+  }
+
+  const newRows = items.map((it, i) => ({
+    ...JSON.parse(JSON.stringify(baseRow)),
+    id: i === 0 ? baseRow.id : ("HR_SPLIT_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 5)),
+    teacherName: it.tName,
+    ltHours: it.lt,
+    thHours: it.th,
+    coef: getClassSizeCoef296(baseRow.studentCount || 0, it.lt > 0 && it.th === 0),
+    examHours: i === 0 ? (baseRow.examHours || 0) : 0
+  }));
+
+  appState.teachingHourRows.splice(idx, 1, ...newRows);
+  document.getElementById("splitTeachingHourModal")?.remove();
+  saveState(`Chia giờ giảng (${items.length} GV): ${baseRow.subjectLabel} (${baseRow.classCode})`);
+  populateHoursFilters();
+  renderTeachingHoursTable();
 }
 
 function printTeachingHoursOfficial() {
