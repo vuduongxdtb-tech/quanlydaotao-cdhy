@@ -7976,11 +7976,105 @@ function syncHoursFromAssignments() {
     }
   }
 
-  saveState(`Nạp ${added} dòng giờ giảng từ phân công giảng dạy (Thông tư 05/2026/TT-BGDĐT & Quy định 296/QĐ-CĐHY)`);
+    const examSynced = syncExamHoursToTeachingRows();
+  const totalChanged = added + examSynced;
+  saveState(`Nạp ${added} dòng giờ giảng & đồng bộ ${examSynced} mục giờ coi/chấm thi (QĐ 296/QĐ-CĐHY)`);
   populateHoursFilters();
   renderTeachingHoursTable();
-  alert(added > 0 ? `✅ Đã nạp ${added} dòng giờ giảng từ phân công giảng dạy!` : "ℹ️ Dữ liệu giờ giảng đã đồng bộ đầy đủ theo phân công hiện tại.");
+  alert(totalChanged > 0
+    ? `✅ Đã nạp ${added} dòng giờ giảng và cập nhật ${examSynced} mục giờ Coi thi & Chấm thi (QĐ 296/QĐ-CĐHY)!`
+    : "ℹ️ Dữ liệu giờ giảng và giờ coi/chấm thi đã đồng bộ đầy đủ theo phân công hiện tại.");
 }
+
+function syncExamHoursToTeachingRows() {
+  ensureTeachingHoursState();
+  if (!appState.examSchedules || typeof appState.examSchedules !== "object") return 0;
+
+  // Xóa các dòng tự động đồng bộ coi/chấm thi cũ (HR_EXAM_) để cập nhật lại con số chính xác nhất
+  appState.teachingHourRows = (appState.teachingHourRows || []).filter(r => !String(r.id || "").startsWith("HR_EXAM_"));
+
+  const grouped = {};
+  Object.entries(appState.examSchedules).forEach(([key, sch]) => {
+    if (!sch || !Array.isArray(sch.rooms)) return;
+    const keyBatchId = key.split("__")[0] || "default";
+    const batchObj = Array.isArray(appState.batches)
+      ? appState.batches.find(b => b.id === keyBatchId)
+      : (appState.batches && appState.batches[keyBatchId]);
+
+    sch.rooms.forEach(r => {
+      const cohort = (batchObj && (batchObj.name || batchObj.title || batchObj.code)) || r.batchName || "";
+      const sem = parseInt(r.semester || (typeof getCurrentErSubjectSemester === "function" ? getCurrentErSubjectSemester(r.subCode) : "1"), 10) || 1;
+      const roomTag = `${r.roomName} - ${r.subName}`;
+
+      const addRecord = (rawName, hours, isProctor, papers) => {
+        const clean = String(rawName || "").trim();
+        if (!clean || hours <= 0) return;
+        const gKey = `${clean}__${cohort}__${sem}`;
+        if (!grouped[gKey]) {
+          grouped[gKey] = {
+            teacherName: clean,
+            cohort: cohort,
+            semester: sem,
+            proctorCa: 0,
+            proctorHrs: 0,
+            paperCnt: 0,
+            gradingHrs: 0,
+            details: []
+          };
+        }
+        if (isProctor) {
+          grouped[gKey].proctorCa += 1;
+          grouped[gKey].proctorHrs += hours;
+          grouped[gKey].details.push(`Coi ${roomTag}`);
+        } else {
+          grouped[gKey].paperCnt += papers;
+          grouped[gKey].gradingHrs += hours;
+          grouped[gKey].details.push(`Chấm ${roomTag} (${papers}b)`);
+        }
+      };
+
+      const pHrs = parseFloat(r.proctorHours !== undefined ? r.proctorHours : 0.45) || 0;
+      addRecord(r.proctor1, pHrs, true, 0);
+      addRecord(r.proctor2, pHrs, true, 0);
+
+      const defaultPapers = Array.isArray(r.students) ? r.students.length : 0;
+      const gCnt = r.gradingCount !== undefined ? Number(r.gradingCount) : defaultPapers;
+      const gRate = r.gradingRate !== undefined ? parseFloat(r.gradingRate) : 0.10;
+      const gHrs = Math.round(gCnt * gRate * 1000) / 1000;
+      addRecord(r.grader1, gHrs, false, gCnt);
+      addRecord(r.grader2, gHrs, false, gCnt);
+    });
+  });
+
+  let count = 0;
+  Object.values(grouped).forEach(item => {
+    const totalExamHrs = Math.round((item.proctorHrs + item.gradingHrs) * 1000) / 1000;
+    if (totalExamHrs <= 0) return;
+    const parts = [];
+    if (item.proctorCa > 0) parts.push(`Coi thi: ${item.proctorCa} ca`);
+    if (item.paperCnt > 0) parts.push(`Chấm thi: ${item.paperCnt} bài`);
+    const summaryNote = parts.join(", ");
+
+    appState.teachingHourRows.push({
+      id: "HR_EXAM_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      teacherName: item.teacherName,
+      classCode: "KT-ĐBCL",
+      cohort: item.cohort,
+      level: (appState.hoursConfig && appState.hoursConfig.highestLevel) || "CD",
+      studentCount: item.paperCnt,
+      semester: item.semester,
+      subjectLabel: `Quy đổi Coi/Chấm thi QĐ 296 (${summaryNote})`,
+      ltHours: 0,
+      thHours: 0,
+      coef: 1.0,
+      examHours: totalExamHrs
+    });
+    count++;
+  });
+
+  return count;
+}
+
 
 function addTeachingHourRow() {
   ensureTeachingHoursState();
