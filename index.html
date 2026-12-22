@@ -856,45 +856,74 @@
   <div class="card" style="background:#fffbeb; border:1px solid #fde68a; margin-bottom:8px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
       <div style="font-size:12px; color:#92400e;">
-        <strong>👨‍🏫 PHÂN CÔNG COI THI & QUY ĐỔI GIỜ CHUẨN</strong>
-        <span style="font-size:11px; color:#78350f;">(Mục A6, B5 Khoản 3 Điều 12 – Quyết định số 296/QĐ-CĐHY ngày 30/10/2026: Thi MH/MĐ = 0,3 giờ chuẩn/giờ thực hiện; Thi Tốt nghiệp = 1,0 giờ chuẩn/giờ thực hiện)</span>
+        <strong>👨‍🏫 PHÂN CÔNG COI THI, CHẤM THI & QUY ĐỔI GIỜ CHUẨN</strong>
+        <span style="font-size:11px; color:#78350f;">(Khoản 3 Điều 12 – QĐ 296/QĐ-CĐHY ngày 30/10/2026: Coi thi MH/MĐ = 0,3 gc/h, TN = 1,0 gc/h; Chấm thi MH/MĐ = 0,1 gc/bài, TN = 0,2–0,4 gc/bài)</span>
       </div>
       <div style="display:flex; gap:6px;">
-        <button type="button" class="btn btn-outline btn-sm" style="border-color:#b45309; color:#b45309; font-weight:700;" onclick="toggleProctorSummaryPanel()">⏱ Bảng Tổng hợp Giờ Coi thi (Theo Khóa / Học kỳ)</button>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#b45309; color:#b45309; font-weight:700;" onclick="toggleProctorSummaryPanel()">⏱ Bảng Tổng hợp Giờ Coi thi & Chấm thi (QĐ 296)</button>
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
+    <!-- HÀNG 1: PHÂN CÔNG COI THI -->
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; margin-bottom:6px;">
+      <span style="font-weight:700; color:#b45309; min-width:72px;">1. Coi thi:</span>
       <label>CBCT 1:
-        <input type="text" id="erProctor1" list="erTeacherDatalist" placeholder="Chọn/nhập tên GV 1" style="width:160px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+        <input type="text" id="erProctor1" list="erTeacherDatalist" placeholder="Chọn/nhập GV coi 1" style="width:155px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
       </label>
       <label>CBCT 2:
-        <input type="text" id="erProctor2" list="erTeacherDatalist" placeholder="Chọn/nhập tên GV 2" style="width:160px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+        <input type="text" id="erProctor2" list="erTeacherDatalist" placeholder="Chọn/nhập GV coi 2" style="width:155px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
       </label>
-      <label>Thời lượng / Loại kỳ thi (QĐ 296):
+      <label>Thời lượng / Loại kỳ thi:
         <select id="erExamSessionTime" style="font-weight:600;" onchange="onExamDurationPresetChange()">
-          <option value="MH_45" data-hours="0.225">Thi MH/MĐ - 45 phút (0,75h × 0,3 = 0,225 giờ chuẩn)</option>
-          <option value="MH_60" data-hours="0.30">Thi MH/MĐ - 60 phút (1,0h × 0,3 = 0,30 giờ chuẩn)</option>
-          <option value="MH_90" data-hours="0.45" selected>Thi MH/MĐ - 90 phút (1,5h × 0,3 = 0,45 giờ chuẩn)</option>
-          <option value="MH_120" data-hours="0.60">Thi MH/MĐ - 120 phút (2,0h × 0,3 = 0,60 giờ chuẩn)</option>
-          <option value="MH_180" data-hours="0.90">Thi MH/MĐ Thực hành - 180 phút (3,0h × 0,3 = 0,90 giờ chuẩn)</option>
-          <option value="MH_240" data-hours="1.20">Thi MH/MĐ Thực hành - 1 buổi 240 phút (4,0h × 0,3 = 1,20 giờ chuẩn)</option>
-          <option value="TN_60" data-hours="1.00">Thi Tốt nghiệp - 60 phút (1,0h × 1,0 = 1,00 giờ chuẩn)</option>
-          <option value="TN_90" data-hours="1.50">Thi Tốt nghiệp - 90 phút (1,5h × 1,0 = 1,50 giờ chuẩn)</option>
-          <option value="TN_120" data-hours="2.00">Thi Tốt nghiệp - 120 phút (2,0h × 1,0 = 2,00 giờ chuẩn)</option>
+          <option value="MH_45" data-hours="0.225">Thi MH/MĐ - 45 phút (0,75h × 0,3 = 0,225 gc)</option>
+          <option value="MH_60" data-hours="0.30">Thi MH/MĐ - 60 phút (1,0h × 0,3 = 0,30 gc)</option>
+          <option value="MH_90" data-hours="0.45" selected>Thi MH/MĐ - 90 phút (1,5h × 0,3 = 0,45 gc)</option>
+          <option value="MH_120" data-hours="0.60">Thi MH/MĐ - 120 phút (2,0h × 0,3 = 0,60 gc)</option>
+          <option value="MH_180" data-hours="0.90">Thi MH/MĐ Thực hành - 180 phút (3,0h × 0,3 = 0,90 gc)</option>
+          <option value="MH_240" data-hours="1.20">Thi MH/MĐ Thực hành - 240 phút (4,0h × 0,3 = 1,20 gc)</option>
+          <option value="TN_60" data-hours="1.00">Thi Tốt nghiệp - 60 phút (1,0h × 1,0 = 1,00 gc)</option>
+          <option value="TN_90" data-hours="1.50">Thi Tốt nghiệp - 90 phút (1,5h × 1,0 = 1,50 gc)</option>
+          <option value="TN_120" data-hours="2.00">Thi Tốt nghiệp - 120 phút (2,0h × 1,0 = 2,00 gc)</option>
         </select>
       </label>
       <label>Giờ chuẩn/CBCT:
-        <input type="number" id="erProctorHours" step="0.005" min="0" value="0.45" style="width:68px; text-align:center; font-weight:700; color:#b45309;" onchange="saveRoomProctorAssignment()" />
+        <input type="number" id="erProctorHours" step="0.005" min="0" value="0.45" style="width:65px; text-align:center; font-weight:700; color:#b45309;" onchange="saveRoomProctorAssignment()" />
+      </label>
+    </div>
+
+    <!-- HÀNG 2: PHÂN CÔNG CHẤM THI (MỤC A7-A9, B6-B8, D1) -->
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; padding-top:6px; border-top:1px dashed #fcd34d;">
+      <span style="font-weight:700; color:#0369a1; min-width:72px;">2. Chấm thi:</span>
+      <label>CB Chấm 1:
+        <input type="text" id="erGrader1" list="erTeacherDatalist" placeholder="Chọn/nhập GV chấm 1" style="width:155px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+      </label>
+      <label>CB Chấm 2:
+        <input type="text" id="erGrader2" list="erTeacherDatalist" placeholder="Chọn/nhập GV chấm 2" style="width:155px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+      </label>
+      <label>Hình thức chấm (QĐ 296):
+        <select id="erGradingType" style="font-weight:600;" onchange="onGradingPresetChange()">
+          <option value="MH_PAPER" data-rate="0.10" selected>Chấm MH/MĐ Tự luận / Trắc nghiệm giấy (0,1 gc/bài)</option>
+          <option value="MH_ORAL" data-rate="0.10">Chấm MH/MĐ Vấn đáp / Thực hành (0,1 gc/SV)</option>
+          <option value="MH_MACHINE" data-rate="0">Chấm MH/MĐ Trắc nghiệm trên máy (0 gc - QĐ 296)</option>
+          <option value="TN_PAPER" data-rate="0.20">Chấm Thi Tốt nghiệp Tự luận / Giấy (0,2 gc/bài)</option>
+          <option value="TN_ORAL" data-rate="0.40">Chấm Thi Tốt nghiệp Vấn đáp / Thực hành (0,4 gc/SV)</option>
+          <option value="PK_MH" data-rate="0.15">Chấm Phúc khảo MH/MĐ (1,5 × 0,1 = 0,15 gc/bài)</option>
+        </select>
+      </label>
+      <label>Số bài/CBChT:
+        <input type="number" id="erGradingCount" step="1" min="0" value="0" style="width:56px; text-align:center; font-weight:700; color:#0369a1;" title="Mặc định tự lấy sĩ số phòng thi (mỗi người chấm 1 lượt độc lập). Có thể sửa số bài thực tế được phân công." onchange="saveRoomProctorAssignment()" />
+      </label>
+      <label>Định mức/bài:
+        <input type="number" id="erGradingRate" step="0.01" min="0" value="0.10" style="width:58px; text-align:center; font-weight:700; color:#0369a1;" onchange="saveRoomProctorAssignment()" />
       </label>
     </div>
     <datalist id="erTeacherDatalist"></datalist>
 
-    <!-- BẢNG TỔNG HỢP QUY ĐỔI GIỜ COI THI THEO KHÓA & HỌC KỲ -->
+    <!-- BẢNG TỔNG HỢP QUY ĐỔI GIỜ COI THI & CHẤM THI THEO KHÓA & HỌC KỲ -->
     <div id="proctorSummaryBox" style="display:none; margin-top:10px; padding-top:8px; border-top:1px dashed #f59e0b;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
-          <strong style="color:#92400e;">📊 TỔNG HỢP GIỜ CHUẨN COI THI:</strong>
+          <strong style="color:#92400e;">📊 TỔNG HỢP GIỜ CHUẨN COI THI & CHẤM THI:</strong>
           <label>Khóa:
             <select id="erSummaryBatchFilter" style="font-weight:700; color:#0369a1;" onchange="renderProctorHoursSummary()">
               <option value="CURRENT">Khóa đang chọn</option>
@@ -913,16 +942,19 @@
             </select>
           </label>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d; color:#15803d; font-weight:700;" onclick="exportProctorHoursExcel()">📗 Xuất Excel Giờ Coi thi (QĐ 296)</button>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d; color:#15803d; font-weight:700;" onclick="exportProctorHoursExcel()">📗 Xuất Excel Giờ Coi & Chấm thi (QĐ 296)</button>
       </div>
       <div class="table-wrap">
         <table id="proctorHoursTable">
           <thead>
             <tr>
-              <th style="width:40px;">TT</th>
-              <th style="min-width:185px;">Họ và tên Giảng viên / Cán bộ</th>
-              <th style="width:85px;">Số ca coi thi</th>
-              <th style="width:115px;">Tổng giờ chuẩn</th>
+              <th style="width:38px;">TT</th>
+              <th style="min-width:175px;">Họ và tên Giảng viên / Cán bộ</th>
+              <th style="width:70px;">Số ca coi</th>
+              <th style="width:85px;">Giờ coi thi</th>
+              <th style="width:75px;">Số bài chấm</th>
+              <th style="width:85px;">Giờ chấm thi</th>
+              <th style="width:95px; background:#fef3c7;">Tổng giờ chuẩn</th>
               <th>Chi tiết phòng thi, môn học, Khóa & Học kỳ</th>
             </tr>
           </thead>
@@ -931,6 +963,7 @@
       </div>
     </div>
   </div>
+
 
   <div class="card">
     <div class="table-wrap">
@@ -10405,6 +10438,16 @@ function onExamDurationPresetChange() {
   saveRoomProctorAssignment();
 }
 
+function onGradingPresetChange() {
+  const sel = document.getElementById("erGradingType");
+  const rateInput = document.getElementById("erGradingRate");
+  const opt = sel?.selectedOptions?.[0];
+  if (opt && opt.dataset.rate !== undefined && rateInput) {
+    rateInput.value = opt.dataset.rate;
+  }
+  saveRoomProctorAssignment();
+}
+
 function getCurrentErSubjectSemester(subCode) {
   const classes = typeof getErClassesSafe === "function" ? getErClassesSafe() : [];
   for (const cls of classes) {
@@ -10421,6 +10464,12 @@ function loadRoomProctorInputs() {
   const p2 = document.getElementById("erProctor2");
   const sess = document.getElementById("erExamSessionTime");
   const hrs = document.getElementById("erProctorHours");
+  const g1 = document.getElementById("erGrader1");
+  const g2 = document.getElementById("erGrader2");
+  const gType = document.getElementById("erGradingType");
+  const gCount = document.getElementById("erGradingCount");
+  const gRate = document.getElementById("erGradingRate");
+
   if (!p1 || !p2 || isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
 
   const r = currentExamRooms[roomIdx];
@@ -10428,6 +10477,14 @@ function loadRoomProctorInputs() {
   p2.value = r.proctor2 || "";
   if (sess && r.sessionCode) sess.value = r.sessionCode;
   if (hrs) hrs.value = r.proctorHours !== undefined ? r.proctorHours : "0.45";
+
+  if (g1) g1.value = r.grader1 || "";
+  if (g2) g2.value = r.grader2 || "";
+  if (gType && r.gradingCode) gType.value = r.gradingCode;
+  const defaultPapers = Array.isArray(r.students) ? r.students.length : 0;
+  if (gCount) gCount.value = r.gradingCount !== undefined ? r.gradingCount : defaultPapers;
+  if (gRate) gRate.value = r.gradingRate !== undefined ? r.gradingRate : "0.10";
+
   renderProctorHoursSummary();
 }
 
@@ -10436,6 +10493,7 @@ function saveRoomProctorAssignment() {
   if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
   const r = currentExamRooms[roomIdx];
   const sess = document.getElementById("erExamSessionTime");
+  const gType = document.getElementById("erGradingType");
   const batchObj = typeof getErBatchSafe === "function" ? getErBatchSafe() : null;
   const batchSelectText = document.getElementById("batchSelect")?.selectedOptions?.[0]?.textContent || "";
 
@@ -10444,6 +10502,15 @@ function saveRoomProctorAssignment() {
   r.sessionCode = sess?.value || "MH_90";
   r.sessionTime = sess?.selectedOptions?.[0]?.textContent || "Thi MH/MĐ - 90 phút";
   r.proctorHours = parseFloat(document.getElementById("erProctorHours")?.value || "0.45") || 0;
+
+  r.grader1 = document.getElementById("erGrader1")?.value.trim() || "";
+  r.grader2 = document.getElementById("erGrader2")?.value.trim() || "";
+  r.gradingCode = gType?.value || "MH_PAPER";
+  const defaultPapers = Array.isArray(r.students) ? r.students.length : 0;
+  const rawCnt = document.getElementById("erGradingCount")?.value;
+  r.gradingCount = (rawCnt !== undefined && rawCnt !== "") ? (parseInt(rawCnt, 10) || 0) : defaultPapers;
+  r.gradingRate = parseFloat(document.getElementById("erGradingRate")?.value || "0.10") || 0;
+
   r.batchId = batchObj?.id || "default";
   r.batchName = (batchObj && (batchObj.name || batchObj.title)) || batchSelectText.trim();
   r.semester = getCurrentErSubjectSemester(r.subCode);
@@ -10482,40 +10549,68 @@ function renderProctorHoursSummary() {
     allGroups.push({ keyBatchId: curBatchId, examDate: document.getElementById("erExamDate")?.value || "", rooms: currentExamRooms });
   }
 
+  const ensureTeacher = (name) => {
+    if (!map[name]) {
+      map[name] = { name, proctorCount: 0, proctorHours: 0, paperCount: 0, gradingHours: 0, details: [] };
+    }
+    return map[name];
+  };
+
   allGroups.forEach(group => {
     if (batchFilter === "CURRENT" && group.keyBatchId !== curBatchId) return;
     group.rooms.forEach(r => {
       const rSem = String(r.semester || getCurrentErSubjectSemester(r.subCode) || "1");
       if (semFilter !== "ALL" && rSem !== semFilter) return;
 
-      const h = parseFloat(r.proctorHours !== undefined ? r.proctorHours : 0.45) || 0;
       const bLabel = r.batchName ? ` - ${r.batchName}` : "";
-      const info = `${r.roomName} (${r.subName} - HK${rSem}${bLabel}${group.examDate ? " - " + group.examDate : ""})`;
+      const baseTag = `${r.roomName} (${r.subName} - HK${rSem}${bLabel}${group.examDate ? " - " + group.examDate : ""})`;
 
+      const pHours = parseFloat(r.proctorHours !== undefined ? r.proctorHours : 0.45) || 0;
       [r.proctor1, r.proctor2].forEach(name => {
         const clean = (name || "").trim();
         if (!clean) return;
-        if (!map[clean]) map[clean] = { name: clean, count: 0, totalHours: 0, details: [] };
-        map[clean].count += 1;
-        map[clean].totalHours += h;
-        map[clean].details.push(info);
+        const rec = ensureTeacher(clean);
+        rec.proctorCount += 1;
+        rec.proctorHours += pHours;
+        rec.details.push(`Coi thi: ${baseTag} (+${pHours} gc)`);
+      });
+
+      const defaultPapers = Array.isArray(r.students) ? r.students.length : 0;
+      const gCnt = r.gradingCount !== undefined ? Number(r.gradingCount) : defaultPapers;
+      const gRate = r.gradingRate !== undefined ? parseFloat(r.gradingRate) : 0.10;
+      const gHours = Math.round(gCnt * gRate * 1000) / 1000;
+      [r.grader1, r.grader2].forEach(name => {
+        const clean = (name || "").trim();
+        if (!clean) return;
+        const rec = ensureTeacher(clean);
+        rec.paperCount += gCnt;
+        rec.gradingHours += gHours;
+        rec.details.push(`Chấm thi (${gCnt} bài): ${baseTag} (+${gHours} gc)`);
       });
     });
   });
 
-  const list = Object.values(map).sort((a, b) => b.totalHours - a.totalHours || a.name.localeCompare(b.name, "vi"));
+  const fmt = (n) => Number(n || 0).toFixed(3).replace(/\.?0+$/, "") || "0";
+  const list = Object.values(map).sort((a, b) => ((b.proctorHours + b.gradingHours) - (a.proctorHours + a.gradingHours)) || a.name.localeCompare(b.name, "vi"));
+
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:10px;">Chưa có dữ liệu phân công coi thi cho Khóa / Học kỳ đang chọn.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:10px;">Chưa có dữ liệu phân công coi thi / chấm thi cho Khóa / Học kỳ đang chọn.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `<tr>
-    <td style="text-align:center;">${idx + 1}</td>
-    <td class="text-left" style="font-weight:700;">${escapeHtml(item.name)}</td>
-    <td style="text-align:center; font-weight:700;">${item.count}</td>
-    <td style="text-align:center; font-weight:700; color:#b45309;">${item.totalHours.toFixed(3).replace(/\.?0+$/, "")} giờ</td>
-    <td class="text-left" style="font-size:11px; color:#334155;">${escapeHtml(item.details.join("; "))}</td>
-  </tr>`).join("");
+  tbody.innerHTML = list.map((item, idx) => {
+    const total = item.proctorHours + item.gradingHours;
+    return `<tr>
+      <td style="text-align:center;">${idx + 1}</td>
+      <td class="text-left" style="font-weight:700;">${escapeHtml(item.name)}</td>
+      <td style="text-align:center;">${item.proctorCount}</td>
+      <td style="text-align:center; font-weight:600; color:#b45309;">${fmt(item.proctorHours)}</td>
+      <td style="text-align:center;">${item.paperCount}</td>
+      <td style="text-align:center; font-weight:600; color:#0369a1;">${fmt(item.gradingHours)}</td>
+      <td style="text-align:center; font-weight:700; background:#fef3c7; color:#92400e;">${fmt(total)} giờ</td>
+      <td class="text-left" style="font-size:11px; color:#334155;">${escapeHtml(item.details.join("; "))}</td>
+    </tr>`;
+  }).join("");
 }
 
 function exportProctorHoursExcel() {
@@ -10533,8 +10628,8 @@ function exportProctorHoursExcel() {
     <div style="font-family:'Times New Roman'; font-size:12pt;">
       <div>UBND TỈNH HƯNG YÊN</div>
       <div><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></div>
-      <h3 style="text-align:center; margin:10pt 0 2pt 0;">BẢNG TỔNG HỢP PHÂN CÔNG & QUY ĐỔI GIỜ CHUẨN COI THI</h3>
-      <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:6pt;">(Theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
+      <h3 style="text-align:center; margin:10pt 0 2pt 0;">BẢNG TỔNG HỢP PHÂN CÔNG & QUY ĐỔI GIỜ CHUẨN COI THI, CHẤM THI</h3>
+      <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:6pt;">(Theo Khoản 3 Điều 12 Quy định ban hành kèm theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
       <div style="text-align:center; font-weight:bold; margin-bottom:8pt;">Khóa: ${escapeHtml(batchTitle)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Học kỳ: ${escapeHtml(semTitle)}</div>
       ${table.outerHTML}
     </div>
@@ -10543,9 +10638,10 @@ function exportProctorHoursExcel() {
   const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `BangQuyDoiGioCoiThi_QD296_${semFilter === "ALL" ? "TatCaHK" : "HK" + semFilter}.xls`;
+  a.download = `BangQuyDoiGioCoiChamThi_QD296_${semFilter === "ALL" ? "TatCaHK" : "HK" + semFilter}.xls`;
   a.click();
 }
+
 
 function buildExamRoomScoreSheetHtml() {
   const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
