@@ -841,12 +841,93 @@
         <span id="erSummaryBadge" style="font-size:12px; font-weight:600; color:#115e59;"></span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-outline btn-sm" style="border-color:#dc2626; color:#dc2626; font-weight:700;" onclick="removeSelectedExamRoomStudents()">🗑 Xóa SV đã chọn khỏi phòng</button>
+             <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1; border-color:#0369a1; font-weight:700;" onclick="printExamRoomScoreSheet()">🖨 In Điểm thi</button>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d; color:#15803d; font-weight:700;" onclick="exportExamRoomScoreExcel()">📗 Xuất Điểm thi</button>   
+<button type="button" class="btn btn-outline btn-sm" style="border-color:#dc2626; color:#dc2626; font-weight:700;" onclick="removeSelectedExamRoomStudents()">🗑 Xóa SV đã chọn khỏi phòng</button>
         <label style="font-size:12px; font-weight:700;">Cột nhập điểm thi:</label>
         <select id="erScoreTarget" onchange="renderExamRoomTable()" style="font-weight:700; color:#b91c1c;">
           <option value="thi1">Điểm thi Lần 1</option>
           <option value="thi2">Điểm thi Lần 2</option>
         </select>
+      </div>
+    </div>
+  </div>
+  <!-- KHUNG PHÂN CÔNG CÁN BỘ COI THI & QUY ĐỔI GIỜ CHUẨN (QĐ 296/QĐ-CĐHY) -->
+  <div class="card" style="background:#fffbeb; border:1px solid #fde68a; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+      <div style="font-size:12px; color:#92400e;">
+        <strong>👨‍🏫 PHÂN CÔNG COI THI & QUY ĐỔI GIỜ CHUẨN</strong>
+        <span style="font-size:11px; color:#78350f;">(Mục A6, B5 Khoản 3 Điều 12 – Quyết định số 296/QĐ-CĐHY ngày 30/10/2026: Thi MH/MĐ = 0,3 giờ chuẩn/giờ thực hiện; Thi Tốt nghiệp = 1,0 giờ chuẩn/giờ thực hiện)</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#b45309; color:#b45309; font-weight:700;" onclick="toggleProctorSummaryPanel()">⏱ Bảng Tổng hợp Giờ Coi thi (Theo Khóa / Học kỳ)</button>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
+      <label>CBCT 1:
+        <input type="text" id="erProctor1" list="erTeacherDatalist" placeholder="Chọn/nhập tên GV 1" style="width:160px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+      </label>
+      <label>CBCT 2:
+        <input type="text" id="erProctor2" list="erTeacherDatalist" placeholder="Chọn/nhập tên GV 2" style="width:160px; font-weight:600;" onchange="saveRoomProctorAssignment()" />
+      </label>
+      <label>Thời lượng / Loại kỳ thi (QĐ 296):
+        <select id="erExamSessionTime" style="font-weight:600;" onchange="onExamDurationPresetChange()">
+          <option value="MH_45" data-hours="0.225">Thi MH/MĐ - 45 phút (0,75h × 0,3 = 0,225 giờ chuẩn)</option>
+          <option value="MH_60" data-hours="0.30">Thi MH/MĐ - 60 phút (1,0h × 0,3 = 0,30 giờ chuẩn)</option>
+          <option value="MH_90" data-hours="0.45" selected>Thi MH/MĐ - 90 phút (1,5h × 0,3 = 0,45 giờ chuẩn)</option>
+          <option value="MH_120" data-hours="0.60">Thi MH/MĐ - 120 phút (2,0h × 0,3 = 0,60 giờ chuẩn)</option>
+          <option value="MH_180" data-hours="0.90">Thi MH/MĐ Thực hành - 180 phút (3,0h × 0,3 = 0,90 giờ chuẩn)</option>
+          <option value="MH_240" data-hours="1.20">Thi MH/MĐ Thực hành - 1 buổi 240 phút (4,0h × 0,3 = 1,20 giờ chuẩn)</option>
+          <option value="TN_60" data-hours="1.00">Thi Tốt nghiệp - 60 phút (1,0h × 1,0 = 1,00 giờ chuẩn)</option>
+          <option value="TN_90" data-hours="1.50">Thi Tốt nghiệp - 90 phút (1,5h × 1,0 = 1,50 giờ chuẩn)</option>
+          <option value="TN_120" data-hours="2.00">Thi Tốt nghiệp - 120 phút (2,0h × 1,0 = 2,00 giờ chuẩn)</option>
+        </select>
+      </label>
+      <label>Giờ chuẩn/CBCT:
+        <input type="number" id="erProctorHours" step="0.005" min="0" value="0.45" style="width:68px; text-align:center; font-weight:700; color:#b45309;" onchange="saveRoomProctorAssignment()" />
+      </label>
+    </div>
+    <datalist id="erTeacherDatalist"></datalist>
+
+    <!-- BẢNG TỔNG HỢP QUY ĐỔI GIỜ COI THI THEO KHÓA & HỌC KỲ -->
+    <div id="proctorSummaryBox" style="display:none; margin-top:10px; padding-top:8px; border-top:1px dashed #f59e0b;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
+          <strong style="color:#92400e;">📊 TỔNG HỢP GIỜ CHUẨN COI THI:</strong>
+          <label>Khóa:
+            <select id="erSummaryBatchFilter" style="font-weight:700; color:#0369a1;" onchange="renderProctorHoursSummary()">
+              <option value="CURRENT">Khóa đang chọn</option>
+              <option value="ALL">Tất cả các Khóa</option>
+            </select>
+          </label>
+          <label>Học kỳ:
+            <select id="erSummarySemFilter" style="font-weight:700; color:#0369a1;" onchange="renderProctorHoursSummary()">
+              <option value="ALL">Tất cả Học kỳ</option>
+              <option value="1">Học kỳ 1</option>
+              <option value="2">Học kỳ 2</option>
+              <option value="3">Học kỳ 3</option>
+              <option value="4">Học kỳ 4</option>
+              <option value="5">Học kỳ 5</option>
+              <option value="6">Học kỳ 6</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d; color:#15803d; font-weight:700;" onclick="exportProctorHoursExcel()">📗 Xuất Excel Giờ Coi thi (QĐ 296)</button>
+      </div>
+      <div class="table-wrap">
+        <table id="proctorHoursTable">
+          <thead>
+            <tr>
+              <th style="width:40px;">TT</th>
+              <th style="min-width:185px;">Họ và tên Giảng viên / Cán bộ</th>
+              <th style="width:85px;">Số ca coi thi</th>
+              <th style="width:115px;">Tổng giờ chuẩn</th>
+              <th>Chi tiết phòng thi, môn học, Khóa & Học kỳ</th>
+            </tr>
+          </thead>
+          <tbody id="proctorHoursTbody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -10122,7 +10203,11 @@ function generateExamRooms() {
     return;
   }
 
-  pool.sort((a, b) => getVietnameseNameSortKey(a.name).localeCompare(getVietnameseNameSortKey(b.name), "vi"));
+    pool.sort((a, b) => {
+    const clsCmp = String(a.classCode || "").localeCompare(String(b.classCode || ""), "vi");
+    return clsCmp !== 0 ? clsCmp : getVietnameseNameSortKey(a.name).localeCompare(getVietnameseNameSortKey(b.name), "vi");
+  });
+
 
   const padLen = Math.max(3, String(pool.length).length);
   pool.forEach((item, idx) => {
@@ -10291,7 +10376,283 @@ function renderExamRoomTable() {
       </td>
     </tr>`;
   }).join("");
+  if (typeof loadRoomProctorInputs === "function") loadRoomProctorInputs();
 }
+
+function populateProctorTeacherList() {
+  const dl = document.getElementById("erTeacherDatalist");
+  if (!dl) return;
+  const names = new Set();
+  if (typeof appState !== "undefined") {
+    (Array.isArray(appState.teachers) ? appState.teachers : Object.values(appState.teachers || {})).forEach(t => {
+      if (t && (t.name || t.fullName)) names.add((t.name || t.fullName).trim());
+    });
+    (Array.isArray(appState.users) ? appState.users : Object.values(appState.users || {})).forEach(u => {
+      if (u && (u.name || u.fullName)) names.add((u.name || u.fullName).trim());
+    });
+  }
+  dl.innerHTML = Array.from(names).sort((a, b) => a.localeCompare(b, "vi"))
+    .map(n => `<option value="${escapeHtml(n)}"></option>`).join("");
+}
+
+function onExamDurationPresetChange() {
+  const sel = document.getElementById("erExamSessionTime");
+  const hrsInput = document.getElementById("erProctorHours");
+  const opt = sel?.selectedOptions?.[0];
+  if (opt && opt.dataset.hours && hrsInput) {
+    hrsInput.value = opt.dataset.hours;
+  }
+  saveRoomProctorAssignment();
+}
+
+function getCurrentErSubjectSemester(subCode) {
+  const classes = typeof getErClassesSafe === "function" ? getErClassesSafe() : [];
+  for (const cls of classes) {
+    const sub = (cls.subjects || []).find(s => s.code === subCode);
+    if (sub && sub.semester) return String(sub.semester);
+  }
+  return "1";
+}
+
+function loadRoomProctorInputs() {
+  populateProctorTeacherList();
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
+  const p1 = document.getElementById("erProctor1");
+  const p2 = document.getElementById("erProctor2");
+  const sess = document.getElementById("erExamSessionTime");
+  const hrs = document.getElementById("erProctorHours");
+  if (!p1 || !p2 || isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
+
+  const r = currentExamRooms[roomIdx];
+  p1.value = r.proctor1 || "";
+  p2.value = r.proctor2 || "";
+  if (sess && r.sessionCode) sess.value = r.sessionCode;
+  if (hrs) hrs.value = r.proctorHours !== undefined ? r.proctorHours : "0.45";
+  renderProctorHoursSummary();
+}
+
+function saveRoomProctorAssignment() {
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
+  if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
+  const r = currentExamRooms[roomIdx];
+  const sess = document.getElementById("erExamSessionTime");
+  const batchObj = typeof getErBatchSafe === "function" ? getErBatchSafe() : null;
+  const batchSelectText = document.getElementById("batchSelect")?.selectedOptions?.[0]?.textContent || "";
+
+  r.proctor1 = document.getElementById("erProctor1")?.value.trim() || "";
+  r.proctor2 = document.getElementById("erProctor2")?.value.trim() || "";
+  r.sessionCode = sess?.value || "MH_90";
+  r.sessionTime = sess?.selectedOptions?.[0]?.textContent || "Thi MH/MĐ - 90 phút";
+  r.proctorHours = parseFloat(document.getElementById("erProctorHours")?.value || "0.45") || 0;
+  r.batchId = batchObj?.id || "default";
+  r.batchName = (batchObj && (batchObj.name || batchObj.title)) || batchSelectText.trim();
+  r.semester = getCurrentErSubjectSemester(r.subCode);
+
+  if (typeof persistExamRoomsToAppState === "function") persistExamRoomsToAppState();
+  renderProctorHoursSummary();
+}
+
+function toggleProctorSummaryPanel() {
+  const box = document.getElementById("proctorSummaryBox");
+  if (!box) return;
+  box.style.display = box.style.display === "none" ? "block" : "none";
+  if (box.style.display === "block") renderProctorHoursSummary();
+}
+
+function renderProctorHoursSummary() {
+  const tbody = document.getElementById("proctorHoursTbody");
+  if (!tbody) return;
+
+  const batchFilter = document.getElementById("erSummaryBatchFilter")?.value || "CURRENT";
+  const semFilter = document.getElementById("erSummarySemFilter")?.value || "ALL";
+  const curBatchId = (typeof getErBatchSafe === "function" && getErBatchSafe()?.id) || "default";
+
+  const map = {};
+  const allGroups = [];
+
+  if (typeof appState !== "undefined" && appState.examSchedules) {
+    Object.entries(appState.examSchedules).forEach(([key, sch]) => {
+      if (sch && Array.isArray(sch.rooms)) {
+        const keyBatchId = key.split("__")[0] || "default";
+        allGroups.push({ keyBatchId, examDate: sch.examDate || "", rooms: sch.rooms });
+      }
+    });
+  }
+  if (allGroups.length === 0 && Array.isArray(currentExamRooms)) {
+    allGroups.push({ keyBatchId: curBatchId, examDate: document.getElementById("erExamDate")?.value || "", rooms: currentExamRooms });
+  }
+
+  allGroups.forEach(group => {
+    if (batchFilter === "CURRENT" && group.keyBatchId !== curBatchId) return;
+    group.rooms.forEach(r => {
+      const rSem = String(r.semester || getCurrentErSubjectSemester(r.subCode) || "1");
+      if (semFilter !== "ALL" && rSem !== semFilter) return;
+
+      const h = parseFloat(r.proctorHours !== undefined ? r.proctorHours : 0.45) || 0;
+      const bLabel = r.batchName ? ` - ${r.batchName}` : "";
+      const info = `${r.roomName} (${r.subName} - HK${rSem}${bLabel}${group.examDate ? " - " + group.examDate : ""})`;
+
+      [r.proctor1, r.proctor2].forEach(name => {
+        const clean = (name || "").trim();
+        if (!clean) return;
+        if (!map[clean]) map[clean] = { name: clean, count: 0, totalHours: 0, details: [] };
+        map[clean].count += 1;
+        map[clean].totalHours += h;
+        map[clean].details.push(info);
+      });
+    });
+  });
+
+  const list = Object.values(map).sort((a, b) => b.totalHours - a.totalHours || a.name.localeCompare(b.name, "vi"));
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:10px;">Chưa có dữ liệu phân công coi thi cho Khóa / Học kỳ đang chọn.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map((item, idx) => `<tr>
+    <td style="text-align:center;">${idx + 1}</td>
+    <td class="text-left" style="font-weight:700;">${escapeHtml(item.name)}</td>
+    <td style="text-align:center; font-weight:700;">${item.count}</td>
+    <td style="text-align:center; font-weight:700; color:#b45309;">${item.totalHours.toFixed(3).replace(/\.?0+$/, "")} giờ</td>
+    <td class="text-left" style="font-size:11px; color:#334155;">${escapeHtml(item.details.join("; "))}</td>
+  </tr>`).join("");
+}
+
+function exportProctorHoursExcel() {
+  renderProctorHoursSummary();
+  const table = document.getElementById("proctorHoursTable");
+  if (!table) return;
+
+  const batchFilter = document.getElementById("erSummaryBatchFilter")?.value || "CURRENT";
+  const semFilter = document.getElementById("erSummarySemFilter")?.value || "ALL";
+  const curBatchText = document.getElementById("batchSelect")?.selectedOptions?.[0]?.textContent || "Tất cả các Khóa";
+  const batchTitle = batchFilter === "CURRENT" ? curBatchText : "Tất cả các Khóa";
+  const semTitle = semFilter === "ALL" ? "Tất cả các Học kỳ" : `Học kỳ ${semFilter}`;
+
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"/></head><body>
+    <div style="font-family:'Times New Roman'; font-size:12pt;">
+      <div>UBND TỈNH HƯNG YÊN</div>
+      <div><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></div>
+      <h3 style="text-align:center; margin:10pt 0 2pt 0;">BẢNG TỔNG HỢP PHÂN CÔNG & QUY ĐỔI GIỜ CHUẨN COI THI</h3>
+      <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:6pt;">(Theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
+      <div style="text-align:center; font-weight:bold; margin-bottom:8pt;">Khóa: ${escapeHtml(batchTitle)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Học kỳ: ${escapeHtml(semTitle)}</div>
+      ${table.outerHTML}
+    </div>
+  </body></html>`;
+
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `BangQuyDoiGioCoiThi_QD296_${semFilter === "ALL" ? "TatCaHK" : "HK" + semFilter}.xls`;
+  a.click();
+}
+
+function buildExamRoomScoreSheetHtml() {
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
+  if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) {
+    alert("Vui lòng chọn Phòng thi cần in/xuất điểm thi trước!");
+    return null;
+  }
+  const room = currentExamRooms[roomIdx];
+  const actualClassesInRoom = Array.from(new Set((room.students || []).map(x => x.classCode).filter(Boolean))).join(", ");
+  const examDate = document.getElementById("erExamDate")?.value.trim() || "...................................";
+  const batchSelectText = document.getElementById("batchSelect")?.selectedOptions?.[0]?.textContent || "";
+  const classes = getErClassesSafe();
+
+  const rowsHtml = room.students.map((st, idx) => {
+    const cls = classes.find(c => c.id === st.classId);
+    const g = (cls && cls.grades && cls.grades[st.subCode] && cls.grades[st.subCode][st.studentId]) || {};
+    const v1 = g.thi1 !== undefined && g.thi1 !== null ? g.thi1 : "";
+    const v2 = g.thi2 !== undefined && g.thi2 !== null ? g.thi2 : "";
+    return `<tr style="height:23pt;">
+      <td style="border:1pt solid #000; text-align:center;">${idx + 1}</td>
+      <td style="border:1pt solid #000; text-align:center; font-weight:bold;">${escapeHtml(st.sbd)}</td>
+      <td style="border:1pt solid #000; text-align:center;">${escapeHtml(st.studentId)}</td>
+      <td style="border:1pt solid #000; text-align:left; padding-left:5pt;">${escapeHtml(st.name)}</td>
+      <td style="border:1pt solid #000; text-align:center;">${escapeHtml(st.classCode)}</td>
+      <td style="border:1pt solid #000; text-align:center;">${escapeHtml(st.examPaperCode || "")}</td>
+      <td style="border:1pt solid #000; text-align:center; font-weight:bold;">${escapeHtml(String(v1))}</td>
+      <td style="border:1pt solid #000; text-align:center; font-weight:bold;">${escapeHtml(String(v2))}</td>
+      <td style="border:1pt solid #000; text-align:center;"></td>
+    </tr>`;
+  }).join("");
+
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+<head><meta charset="UTF-8" />
+<style>
+  @page { size: A4 portrait; margin: 12mm 12mm 12mm 15mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; }
+</style>
+</head>
+<body>
+  <table>
+    <tr>
+      <td colspan="4" style="text-align:center; font-size:11.5pt;">UBND TỈNH HƯNG YÊN<br><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></td>
+      <td colspan="5" style="text-align:center; font-size:11.5pt;"><strong>CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong></td>
+    </tr>
+    <tr>
+      <td colspan="9" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:8pt 0 4pt 0;">
+        PHIẾU ĐIỂM THI KẾT THÚC MÔN HỌC, MÔ-ĐUN
+      </td>
+    </tr>
+    <tr>
+      <td colspan="9" style="padding:2pt 0;">
+        <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;
+        <strong>Khóa:</strong> ${escapeHtml(batchSelectText)} &nbsp;&nbsp;&nbsp;
+        <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="9" style="padding:2pt 0 6pt 0;">
+        <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)} &nbsp;&nbsp;&nbsp;
+        <strong>Ngày thi:</strong> ${escapeHtml(examDate)}
+      </td>
+    </tr>
+    <tr style="height:26pt;">
+      <th style="border:1pt solid #000; text-align:center;">TT</th>
+      <th style="border:1pt solid #000; text-align:center;">SBD</th>
+      <th style="border:1pt solid #000; text-align:center;">Mã số HSSV</th>
+      <th style="border:1pt solid #000; text-align:center;">Họ và tên HSSV</th>
+      <th style="border:1pt solid #000; text-align:center;">Lớp</th>
+      <th style="border:1pt solid #000; text-align:center;">Mã đề</th>
+      <th style="border:1pt solid #000; text-align:center;">Điểm thi L1</th>
+      <th style="border:1pt solid #000; text-align:center;">Điểm thi L2</th>
+      <th style="border:1pt solid #000; text-align:center;">Ghi chú</th>
+    </tr>
+    ${rowsHtml}
+    <tr>
+      <td colspan="4" style="text-align:center; padding-top:12pt;"><strong>CÁN BỘ CHẤM THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+      <td colspan="5" style="text-align:center; padding-top:12pt;"><strong>CÁN BỘ CHẤM THI 2 / PHÒNG KT-ĐBCL</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+    </tr>
+  </table>
+</body></html>`;
+}
+
+function printExamRoomScoreSheet() {
+  const html = buildExamRoomScoreSheetHtml();
+  if (!html) return;
+  const w = window.open("", "_blank", "width=900,height=780");
+  if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 250);
+}
+
+function exportExamRoomScoreExcel() {
+  const html = buildExamRoomScoreSheetHtml();
+  if (!html) return;
+  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "0", 10);
+  const roomName = (currentExamRooms[roomIdx]?.roomName || "PhongThi").replace(/\s+/g, "");
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `PhieuDiemThi_${roomName}.xls`;
+  a.click();
+}
+
 
 
 function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
