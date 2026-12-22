@@ -10615,8 +10615,8 @@ function renderProctorHoursSummary() {
 
 function exportProctorHoursExcel() {
   renderProctorHoursSummary();
-  const table = document.getElementById("proctorHoursTable");
-  if (!table) return;
+  const tbody = document.getElementById("proctorHoursTbody");
+  if (!tbody) return;
 
   const batchFilter = document.getElementById("erSummaryBatchFilter")?.value || "CURRENT";
   const semFilter = document.getElementById("erSummarySemFilter")?.value || "ALL";
@@ -10624,16 +10624,131 @@ function exportProctorHoursExcel() {
   const batchTitle = batchFilter === "CURRENT" ? curBatchText : "Tất cả các Khóa";
   const semTitle = semFilter === "ALL" ? "Tất cả các Học kỳ" : `Học kỳ ${semFilter}`;
 
-  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"/></head><body>
-    <div style="font-family:'Times New Roman'; font-size:12pt;">
-      <div>UBND TỈNH HƯNG YÊN</div>
-      <div><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></div>
-      <h3 style="text-align:center; margin:10pt 0 2pt 0;">BẢNG TỔNG HỢP PHÂN CÔNG & QUY ĐỔI GIỜ CHUẨN COI THI, CHẤM THI</h3>
-      <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:6pt;">(Theo Khoản 3 Điều 12 Quy định ban hành kèm theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
-      <div style="text-align:center; font-weight:bold; margin-bottom:8pt;">Khóa: ${escapeHtml(batchTitle)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Học kỳ: ${escapeHtml(semTitle)}</div>
-      ${table.outerHTML}
-    </div>
-  </body></html>`;
+  const trs = Array.from(tbody.querySelectorAll("tr"));
+  const hasRealData = trs.length > 0 && trs[0].querySelectorAll("td").length >= 8;
+
+  let sumProctorCnt = 0, sumProctorHrs = 0, sumPaperCnt = 0, sumGradingHrs = 0, sumTotalHrs = 0;
+  let bodyRowsHtml = "";
+
+  if (!hasRealData) {
+    bodyRowsHtml = `<tr style="height:26pt;">
+      <td colspan="8" style="border:1pt solid #000; text-align:center; font-style:italic; color:#475569;">
+        Chưa có dữ liệu phân công coi thi / chấm thi cho Khóa và Học kỳ đang chọn.
+      </td>
+    </tr>`;
+  } else {
+    bodyRowsHtml = trs.map(tr => {
+      const tds = Array.from(tr.querySelectorAll("td"));
+      const c0 = tds[0]?.textContent.trim() || "";
+      const c1 = tds[1]?.textContent.trim() || "";
+      const c2 = parseFloat(tds[2]?.textContent.trim() || "0") || 0;
+      const c3 = parseFloat(tds[3]?.textContent.trim() || "0") || 0;
+      const c4 = parseFloat(tds[4]?.textContent.trim() || "0") || 0;
+      const c5 = parseFloat(tds[5]?.textContent.trim() || "0") || 0;
+      const c6 = parseFloat((tds[6]?.textContent || "0").replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+      const c7 = tds[7]?.textContent.trim() || "";
+
+      sumProctorCnt += c2;
+      sumProctorHrs += c3;
+      sumPaperCnt += c4;
+      sumGradingHrs += c5;
+      sumTotalHrs += c6;
+
+      const fmt = (n) => Number(n || 0).toFixed(3).replace(/\.?0+$/, "") || "0";
+      return `<tr style="height:24pt;">
+        <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${escapeHtml(c0)}</td>
+        <td style="border:1pt solid #000; text-align:left; padding-left:5pt; font-weight:bold; vertical-align:middle;">${escapeHtml(c1)}</td>
+        <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${c2}</td>
+        <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${fmt(c3)}</td>
+        <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${c4}</td>
+        <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${fmt(c5)}</td>
+        <td style="border:1pt solid #000; text-align:center; font-weight:bold; vertical-align:middle;">${fmt(c6)}</td>
+        <td style="border:1pt solid #000; text-align:left; padding:3pt 5pt; font-size:10.5pt; vertical-align:middle;">${escapeHtml(c7)}</td>
+      </tr>`;
+    }).join("");
+
+    const fmt = (n) => Number(n || 0).toFixed(3).replace(/\.?0+$/, "") || "0";
+    bodyRowsHtml += `<tr style="height:25pt; background:#f8fafc; font-weight:bold;">
+      <td colspan="2" style="border:1pt solid #000; text-align:center; vertical-align:middle;">TỔNG CỘNG</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${sumProctorCnt}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${fmt(sumProctorHrs)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${sumPaperCnt}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${fmt(sumGradingHrs)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${fmt(sumTotalHrs)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;"></td>
+    </tr>`;
+  }
+
+  const now = new Date();
+  const dateLine = `Hưng Yên, ngày ${String(now.getDate()).padStart(2, "0")} tháng ${String(now.getMonth() + 1).padStart(2, "0")} năm ${now.getFullYear()}`;
+
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+<head><meta charset="UTF-8"/>
+<style>
+  @page { size: A4 landscape; margin: 12mm 12mm 12mm 15mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; }
+</style>
+</head>
+<body>
+  <table>
+    <tr>
+      <td colspan="3" style="text-align:center; font-size:11.5pt; vertical-align:top;">
+        UBND TỈNH HƯNG YÊN<br>
+        <strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
+      </td>
+      <td colspan="5" style="text-align:center; font-size:11.5pt; vertical-align:top;">
+        <strong>CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
+        <strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:10pt 0 2pt 0;">
+        BẢNG TỔNG HỢP PHÂN CÔNG VÀ QUY ĐỔI GIỜ CHUẨN COI THI, CHẤM THI
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:center; font-style:italic; font-size:11pt; padding-bottom:4pt;">
+        (Căn cứ Khoản 3 Điều 12 Quy định ban hành kèm theo Quyết định số 296/QĐ-CĐHY ngày 30/10/2026 của Hiệu trưởng Trường Cao đẳng Hưng Yên)
+      </td>
+    </tr>
+    <tr>
+      <td colspan="8" style="text-align:center; font-weight:bold; font-size:11.5pt; padding-bottom:8pt;">
+        Khóa: ${escapeHtml(batchTitle)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Học kỳ: ${escapeHtml(semTitle)}
+      </td>
+    </tr>
+    <tr style="height:28pt; background:#f1f5f9;">
+      <th style="border:1pt solid #000; text-align:center; width:35pt;">TT</th>
+      <th style="border:1pt solid #000; text-align:center; width:145pt;">Họ và tên Giảng viên / Cán bộ</th>
+      <th style="border:1pt solid #000; text-align:center; width:55pt;">Số ca<br>coi thi</th>
+      <th style="border:1pt solid #000; text-align:center; width:65pt;">Giờ chuẩn<br>coi thi</th>
+      <th style="border:1pt solid #000; text-align:center; width:55pt;">Số bài<br>chấm</th>
+      <th style="border:1pt solid #000; text-align:center; width:65pt;">Giờ chuẩn<br>chấm thi</th>
+      <th style="border:1pt solid #000; text-align:center; width:75pt;">Tổng giờ<br>chuẩn</th>
+      <th style="border:1pt solid #000; text-align:center;">Chi tiết phòng thi, môn học, Khóa &amp; Học kỳ</th>
+    </tr>
+    ${bodyRowsHtml}
+    <tr>
+      <td colspan="4"></td>
+      <td colspan="4" style="text-align:center; font-style:italic; padding-top:10pt;">${dateLine}</td>
+    </tr>
+    <tr>
+      <td colspan="2" style="text-align:center; padding-top:4pt; vertical-align:top;">
+        <strong>NGƯỜI LẬP BẢNG</strong><br>
+        <em>(Ký, ghi rõ họ tên)</em>
+      </td>
+      <td colspan="3" style="text-align:center; padding-top:4pt; vertical-align:top;">
+        <strong>TRƯỞNG PHÒNG KT-ĐBCL</strong><br>
+        <em>(Ký, ghi rõ họ tên)</em>
+      </td>
+      <td colspan="3" style="text-align:center; padding-top:4pt; vertical-align:top;">
+        <strong>HIỆU TRƯỞNG</strong><br>
+        <em>(Ký, đóng dấu)</em>
+      </td>
+    </tr>
+  </table>
+</body></html>`;
 
   const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const a = document.createElement("a");
