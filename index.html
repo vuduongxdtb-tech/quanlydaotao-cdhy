@@ -11668,85 +11668,98 @@ function exportAppealFormExcel() {
 </script>
 <script>
 (function initPublicSecurityGuard() {
+  let isApplying = false;
+
   // 1. Ẩn danh sách 161 cán bộ ở Cổng đăng nhập công khai trước khi xác thực thành công
   function maskLoginTeacherList() {
     const loginScreen = document.getElementById("loginScreen");
     if (!loginScreen) return;
     const isLoggedIn = typeof currentSession !== "undefined" && currentSession && currentSession.role;
     loginScreen.querySelectorAll("select, datalist").forEach(el => {
+      if (el.id === "loginRole" || el.name === "role") return;
       if (!isLoggedIn) {
         if (!el.dataset.originalHtml) el.dataset.originalHtml = el.innerHTML;
-        if (el.tagName === "SELECT") {
+        if (el.tagName === "SELECT" && el.options.length > 5) {
           el.innerHTML = `<option value="">-- Nhập Mã cán bộ / Giảng viên để đăng nhập --</option>`;
-        } else {
+        } else if (el.tagName === "DATALIST" && el.innerHTML !== "") {
           el.innerHTML = "";
         }
-      } else if (el.dataset.originalHtml) {
+      } else if (el.dataset.originalHtml && el.innerHTML !== el.dataset.originalHtml) {
         el.innerHTML = el.dataset.originalHtml;
       }
     });
   }
 
-  // 2. Áp dụng trạng thái bảo mật cho chế độ Chỉ xem (GUEST)
+  // 2. Áp dụng trạng thái bảo mật cho chế độ Chỉ xem (GUEST) - có khóa chống lặp vô hạn
   function applyGuestPrivacyMode() {
-    const role = (typeof currentSession !== "undefined" && currentSession && currentSession.role) || "GUEST";
-    const isGuest = role === "GUEST" || !currentSession;
-    document.body.classList.toggle("role-guest", isGuest);
+    if (isApplying) return;
+    isApplying = true;
+    try {
+      const role = (typeof currentSession !== "undefined" && currentSession && currentSession.role) || "GUEST";
+      const isGuest = role === "GUEST" || !currentSession;
+      if (document.body.classList.contains("role-guest") !== isGuest) {
+        document.body.classList.toggle("role-guest", isGuest);
+      }
 
-    // Tự động nhận diện và ẩn mọi cột chứa Ngày sinh, CCCD, SĐT, Địa chỉ, Email trong tất cả bảng
-    document.querySelectorAll("table").forEach(tbl => {
-      const ths = Array.from(tbl.querySelectorAll("thead th"));
-      if (ths.length === 0) return;
-      const sensitiveIndexes = [];
-      ths.forEach((th, idx) => {
-        const txt = (th.textContent || "").toLowerCase();
-        if (
-          txt.includes("ngày sinh") ||
-          txt.includes("cccd") ||
-          txt.includes("cmnd") ||
-          txt.includes("điện thoại") ||
-          txt.includes("sđt") ||
-          txt.includes("địa chỉ") ||
-          txt.includes("nơi sinh") ||
-          txt.includes("email") ||
-          txt.includes("dân tộc")
-        ) {
-          sensitiveIndexes.push(idx);
-          th.classList.toggle("pii-col", isGuest);
+      document.querySelectorAll("table").forEach(tbl => {
+        const ths = Array.from(tbl.querySelectorAll("thead th"));
+        if (ths.length === 0) return;
+        const sensitiveIndexes = [];
+        ths.forEach((th, idx) => {
+          const txt = (th.textContent || "").toLowerCase();
+          if (
+            txt.includes("ngày sinh") ||
+            txt.includes("cccd") ||
+            txt.includes("cmnd") ||
+            txt.includes("điện thoại") ||
+            txt.includes("sđt") ||
+            txt.includes("địa chỉ") ||
+            txt.includes("nơi sinh") ||
+            txt.includes("email") ||
+            txt.includes("dân tộc")
+          ) {
+            sensitiveIndexes.push(idx);
+            if (th.classList.contains("pii-col") !== isGuest) {
+              th.classList.toggle("pii-col", isGuest);
+            }
+          }
+        });
+
+        if (sensitiveIndexes.length > 0) {
+          tbl.querySelectorAll("tbody tr").forEach(tr => {
+            const tds = tr.querySelectorAll("td");
+            sensitiveIndexes.forEach(idx => {
+              if (tds[idx] && tds[idx].classList.contains("pii-col") !== isGuest) {
+                tds[idx].classList.toggle("pii-col", isGuest);
+              }
+            });
+          });
         }
       });
-
-      if (sensitiveIndexes.length > 0) {
-        tbl.querySelectorAll("tbody tr").forEach(tr => {
-          const tds = tr.querySelectorAll("td");
-          sensitiveIndexes.forEach(idx => {
-            if (tds[idx]) tds[idx].classList.toggle("pii-col", isGuest);
-          });
-        });
-      }
-    });
+    } finally {
+      isApplying = false;
+    }
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    maskLoginTeacherList();
-    applyGuestPrivacyMode();
-  });
+  let timer = null;
+  function scheduleRun() {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      maskLoginTeacherList();
+      applyGuestPrivacyMode();
+    }, 150);
+  }
 
-  const observer = new MutationObserver(() => {
-    maskLoginTeacherList();
-    applyGuestPrivacyMode();
-  });
-
+  document.addEventListener("DOMContentLoaded", scheduleRun);
   if (document.body) {
+    const observer = new MutationObserver(scheduleRun);
     observer.observe(document.body, { childList: true, subtree: true });
-    maskLoginTeacherList();
-    applyGuestPrivacyMode();
+    scheduleRun();
   }
 })();
-</script>
-<script>
+
 (function initHoursAuditTool() {
-  // Tự động gắn nút Rà soát Số giờ vào thanh công cụ của Tab 5 (Khung Chương trình)
   function injectAuditButton() {
     const tab5 = document.getElementById("tab-curriculum");
     if (!tab5 || document.getElementById("btnAuditAllHours")) return;
@@ -11754,7 +11767,7 @@ function exportAppealFormExcel() {
     const btn = document.createElement("button");
     btn.id = "btnAuditAllHours";
     btn.type = "button";
-    btn.className = "btn btn-primary btn-sm no-print";
+    btn.className = "btn btn-primary btn-sm no-print admin-only";
     btn.style.cssText = "background:#b45309; border-color:#b45309; font-weight:700; margin:6px 0;";
     btn.innerHTML = "🔍 Rà soát & Chuẩn hóa Số giờ Môn học (Toàn trường)";
     btn.onclick = openHoursAuditModal;
@@ -11763,7 +11776,6 @@ function exportAppealFormExcel() {
     toolbar.insertBefore(btn, toolbar.firstChild);
   }
 
-  // Hàm đọc thông minh các cột giờ của 1 môn học/mô-đun (tương thích mọi tên biến)
   window.extractSubjectHoursMeta = function(sub) {
     const ltKey = ["lt", "ltHours", "theoryHours", "lyThuyet"].find(k => sub[k] !== undefined) || "lt";
     const thKey = ["th", "thHours", "practiceHours", "thucHanh"].find(k => sub[k] !== undefined) || "th";
@@ -11944,14 +11956,24 @@ function exportAppealFormExcel() {
     }
   };
 
-  document.addEventListener("DOMContentLoaded", injectAuditButton);
-  const obs = new MutationObserver(injectAuditButton);
+  let auditTimer = null;
+  function scheduleAuditBtn() {
+    if (auditTimer) return;
+    auditTimer = setTimeout(() => {
+      auditTimer = null;
+      injectAuditButton();
+    }, 200);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleAuditBtn);
   if (document.body) {
+    const obs = new MutationObserver(scheduleAuditBtn);
     obs.observe(document.body, { childList: true, subtree: true });
-    injectAuditButton();
+    scheduleAuditBtn();
   }
 })();
 </script>
+
 
 </body>
 </html>
