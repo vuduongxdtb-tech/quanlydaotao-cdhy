@@ -12563,6 +12563,120 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 })();
 
 </script>
+<script>
+(function upgradeStructuredOrgTree() {
+  window.collapsedTreeFolders = window.collapsedTreeFolders || {};
+
+  window.toggleTreeFolder = function(key) {
+    window.collapsedTreeFolders[key] = !window.collapsedTreeFolders[key];
+    if (typeof renderTree === "function") renderTree();
+  };
+
+  window.renderTree = function() {
+    const tree = document.getElementById("orgTree");
+    if (!tree || typeof appState === "undefined" || !appState.classes) return;
+
+    const classes = Object.values(appState.classes);
+    if (classes.length === 0) {
+      tree.innerHTML = `<div style="padding:10px;color:#64748b;font-size:12px;">Chưa có lớp học nào.</div>`;
+      return;
+    }
+
+    // Gom nhóm Tầng 1: Hệ đào tạo + Khóa (VD: Cao đẳng - Khóa K66B)
+    const byCohort = {};
+    classes.forEach(c => {
+      const sys = c.system || "Cao đẳng";
+      const coh = String(c.cohort || "K66B").trim();
+      const endYr = Number(c.startYear || 2026) + (sys === "Cao đẳng" ? 3 : 2);
+      const cohortKey = `${sys} - Khóa ${coh} (${c.startYear || 2026}-${endYr})`;
+      if (!byCohort[cohortKey]) byCohort[cohortKey] = { sys, coh, items: [] };
+      byCohort[cohortKey].items.push(c);
+    });
+
+    const sortedCohorts = Object.entries(byCohort).sort((a, b) => b[0].localeCompare(a[0], "vi"));
+    let html = "";
+
+    for (const [cohortTitle, group] of sortedCohorts) {
+      const hasActive = group.items.some(c => c.id === appState.activeClassId);
+      if (window.collapsedTreeFolders[cohortTitle] === undefined) {
+        window.collapsedTreeFolders[cohortTitle] = !hasActive && sortedCohorts.length > 1;
+      }
+      const isCollapsed = !!window.collapsedTreeFolders[cohortTitle];
+      const safeCohortKey = cohortTitle.replace(/'/g, "\\'");
+
+      // Xác định Quy chế áp dụng (K66 / K66B -> TT 04/2022; K67+ -> TT 79/2026)
+      const sampleCls = group.items[0];
+      const reg = typeof window.getActiveClassRegulation === "function"
+        ? window.getActiveClassRegulation(sampleCls)
+        : (/66|65|64/i.test(group.coh) ? "TT04_2022" : "TT79_2026");
+
+      const regBadge = reg === "TT04_2022"
+        ? `<span style="font-size:9.5px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;padding:1px 5px;border-radius:4px;font-weight:700;">TT 04/2022</span>`
+        : `<span style="font-size:9.5px;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 5px;border-radius:4px;font-weight:700;">TT 79/2026</span>`;
+
+      html += `<div style="margin-bottom:6px;border:1px solid ${hasActive ? '#7dd3fc' : '#cbd5e1'};border-radius:6px;background:#fff;overflow:hidden;">
+        <div onclick="toggleTreeFolder('${safeCohortKey}')" style="cursor:pointer;padding:6px 8px;background:${hasActive ? '#e0f2fe' : '#f1f5f9'};display:flex;align-items:center;justify-content:space-between;gap:4px;user-select:none;" title="Bấm để mở rộng hoặc thu gọn thư mục khóa">
+          <div style="font-weight:700;font-size:12px;color:#0f172a;line-height:1.3;">
+            ${isCollapsed ? "▶ 📁" : "▼ 📂"} ${escapeHtml(cohortTitle)}
+          </div>
+          <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+            ${regBadge}
+            <span style="font-size:10px;background:#334155;color:#fff;padding:1px 5px;border-radius:10px;font-weight:700;">${group.items.length} lớp</span>
+          </div>
+        </div>
+        <div style="display:${isCollapsed ? 'none' : 'block'};padding:4px 6px 6px 8px;border-top:1px solid #e2e8f0;">`;
+
+      // Gom nhóm Tầng 2 bên trong từng Khóa theo Ngành/Nghề
+      const byMajor = {};
+      group.items.forEach(c => {
+        const mName = (c.major || "Chuyên ngành khác").trim();
+        if (!byMajor[mName]) byMajor[mName] = [];
+        byMajor[mName].push(c);
+      });
+
+      Object.entries(byMajor).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([majorName, mClasses]) => {
+        const majorKey = `${cohortTitle}::${majorName}`;
+        const hasActiveMajor = mClasses.some(c => c.id === appState.activeClassId);
+        const isMajorCollapsed = !!window.collapsedTreeFolders[majorKey];
+        const safeMajorKey = majorKey.replace(/'/g, "\\'");
+
+        html += `<div style="margin-top:4px;">
+          <div onclick="toggleTreeFolder('${safeMajorKey}')" style="cursor:pointer;font-size:11px;font-weight:700;color:#0369a1;padding:3px 5px;border-radius:4px;background:${hasActiveMajor ? '#f0f9ff' : '#f8fafc'};display:flex;justify-content:space-between;align-items:center;user-select:none;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMajorCollapsed ? "▸" : "▾"} 🏷️ ${escapeHtml(majorName)}</span>
+            <span style="font-size:10px;color:#64748b;margin-left:4px;flex-shrink:0;">(${mClasses.length})</span>
+          </div>
+          <div style="display:${isMajorCollapsed ? 'none' : 'block'};padding-left:8px;border-left:1.5px dashed #bae6fd;margin-left:6px;margin-top:2px;">`;
+
+        mClasses.sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "vi")).forEach(c => {
+          const totalTc = (c.subjects || []).reduce((acc, s) => acc + Number(s.tc || 0), 0);
+          const isActive = c.id === appState.activeClassId ? "active" : "";
+          const safeId = String(c.id).replace(/'/g, "\\'");
+          html += `<div class="class-item ${isActive}" onclick="selectClass('${safeId}')" style="margin:2px 0;padding:4px 6px;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;">🎓 ${escapeHtml(c.code)}</span>
+            <span class="cls-tree-actions" onclick="event.stopPropagation()">
+              <span class="class-badge">${totalTc} TC</span>
+              <button class="cls-icon-btn" title="Sửa lớp ${escapeHtml(c.code)}" onclick="openEditClassModal('${safeId}')">✏️</button>
+              <button class="cls-icon-btn del admin-only" title="Xóa lớp ${escapeHtml(c.code)}" onclick="deleteClass('${safeId}')">🗑</button>
+            </span>
+          </div>`;
+        });
+
+        html += `</div></div>`;
+      });
+
+      html += `</div></div>`;
+    }
+
+    tree.innerHTML = html;
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(window.renderTree, 100));
+  } else {
+    setTimeout(window.renderTree, 100);
+  }
+})();
+</script>
 
 </body>
 </html>
