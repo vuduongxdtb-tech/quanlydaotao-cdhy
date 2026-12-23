@@ -3456,17 +3456,185 @@ function getExamEligibilityDetail(gradeObj) {
 // Quy đổi điểm học phần theo Điều 25 Thông tư số 79/2026/TT-BGDĐT:
 // Làm tròn điểm học phần đến 1 chữ số thập phân RỒI MỚI quy đổi sang điểm chữ và thang điểm 4
 // 8.5 - 10: A (4.0) | 7.0 - 8.4: B (3.0) | 5.5 - 6.9: C (2.0) | 4.0 - 5.4: D (1.0) | < 4.0: F (0.0)
-function convertScoreToLetterAndGpa4(score10) {
-  if (score10 === null || score10 === undefined || isNaN(score10)) {
-    return { letter: "", gpa4: null, passed: false };
+<script>
+(function initDualRegulationManager() {
+  function syncRegulationBadges() {
+    if (typeof appState === "undefined" || !appState.classes) return;
+
+    // 1. Gắn nhãn Quy chế lên từng Thư mục Khóa trên Cây đào tạo bên trái
+    const tree = document.getElementById("orgTree");
+    if (tree) {
+      tree.querySelectorAll(".tree-label").forEach(lbl => {
+        if (lbl.querySelector(".reg-tree-badge")) return;
+        const txt = lbl.textContent || "";
+        const m = txt.match(/Khóa\s*(\d+)/i);
+        const cohortNum = m ? parseInt(m[1], 10) : 66;
+        // Kiểm tra quy chế thực tế của lớp đầu tiên thuộc khóa này
+        const sampleCls = Object.values(appState.classes).find(c => String(c.cohort) === String(cohortNum));
+        const reg = getActiveClassRegulation(sampleCls);
+
+        const badge = document.createElement("span");
+        badge.className = "reg-tree-badge";
+        if (reg === "TT04_2022") {
+          badge.style.cssText = "font-size:10px; background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:700; flex-shrink:0;";
+          badge.textContent = "TT 04/2022";
+          badge.title = "Áp dụng Quy chế cũ (Thông tư 04/2022/TT-BLĐTBXH - Đạt từ 5.0đ)";
+        } else {
+          badge.style.cssText = "font-size:10px; background:#dcfce7; color:#166534; border:1px solid #86efac; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:700; flex-shrink:0;";
+          badge.textContent = "TT 79/2026";
+          badge.title = "Áp dụng Quy chế mới (Thông tư 79/2026/TT-BGDĐT - Đạt từ 4.0đ)";
+        }
+        const firstSpan = lbl.querySelector("span");
+        if (firstSpan) firstSpan.appendChild(badge);
+      });
+    }
+
+    // 2. Hiển thị Huy hiệu Quy chế & Nút Đối chiếu ngay trên thanh thông tin lớp đang chọn
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const infoBar = document.querySelector(".class-meta, #activeClassHeader, .main-content > .card:first-child");
+    if (activeCls && infoBar) {
+      let pill = document.getElementById("activeClassRegPill");
+      if (!pill) {
+        pill = document.createElement("div");
+        pill.id = "activeClassRegPill";
+        pill.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin:4px 0 6px 0; padding:4px 10px; border-radius:6px; font-size:12px; flex-wrap:wrap;";
+        infoBar.appendChild(pill);
+      }
+      const reg = getActiveClassRegulation(activeCls);
+      if (reg === "TT04_2022") {
+        pill.style.background = "#fff7ed";
+        pill.style.border = "1px solid #fdba74";
+        pill.style.color = "#9a3412";
+        pill.innerHTML = `
+          <span>📜 <strong>Quy chế áp dụng (${escapeHtml(activeCls.code)}):</strong> <span style="background:#ea580c;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;">Thông tư 04/2022/TT-BLĐTBXH (Quy chế cũ)</span> — Điểm đạt HP: <strong>&ge; 5,0đ</strong></span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px;font-size:11px;border-color:#ea580c;color:#9a3412;background:#fff;font-weight:700;" onclick="openRegulationModal()">⚙️ Đổi Quy chế / Đối chiếu TT 04 &amp; TT 79</button>
+        `;
+      } else {
+        pill.style.background = "#f0fdf4";
+        pill.style.border = "1px solid #86efac";
+        pill.style.color = "#166534";
+        pill.innerHTML = `
+          <span>📜 <strong>Quy chế áp dụng (${escapeHtml(activeCls.code)}):</strong> <span style="background:#15803d;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;">Thông tư 79/2026/TT-BGDĐT (Quy chế mới)</span> — Điểm đạt HP: <strong>&ge; 4,0đ</strong></span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px;font-size:11px;border-color:#15803d;color:#166534;background:#fff;font-weight:700;" onclick="openRegulationModal()">⚙️ Đổi Quy chế / Đối chiếu TT 04 &amp; TT 79</button>
+        `;
+      }
+    }
+
+    // 3. Cập nhật dòng mô tả dưới nút Đăng nhập để thể hiện vận hành song song 2 quy chế
+    const loginSub = document.querySelector("#loginScreen p, #loginScreen div");
+    if (loginSub) {
+      document.querySelectorAll("#loginScreen *").forEach(el => {
+        if (el.children.length === 0 && (el.textContent || "").includes("Áp dụng theo Thông tư 79/2026")) {
+          el.textContent = "Vận hành song song Thông tư 04/2022/TT-BLĐTBXH (K66 trở về trước) & Thông tư 79/2026/TT-BGDĐT (từ 10/11/2026)";
+        }
+      });
+    }
   }
-  const val = round1Decimal(score10);
-  if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
-  if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
-  if (val >= 5.5) return { letter: "C", gpa4: 2.0, passed: true };
-  if (val >= 4.0) return { letter: "D", gpa4: 1.0, passed: true };
-  return { letter: "F", gpa4: 0.0, passed: false };
-}
+
+  window.openRegulationModal = function() {
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    if (!activeCls) return;
+    const curReg = getActiveClassRegulation(activeCls);
+
+    let modal = document.getElementById("regulationCompareModal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "regulationCompareModal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:780px;width:100%;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+          <strong style="font-size:14.5px;color:#0369a1;">📜 THIẾT LẬP &amp; ĐỐI CHIẾU QUY CHẾ ĐÀO TẠO THEO KHÓA / LỚP</strong>
+          <button type="button" style="border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;" onclick="document.getElementById('regulationCompareModal').remove()">✕</button>
+        </div>
+
+        <div class="admin-only" style="background:#f8fafc;padding:10px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:12px;">
+          <div style="margin-bottom:6px;"><strong>Thiết lập Quy chế cho Lớp ${escapeHtml(activeCls.code)} (Khóa ${escapeHtml(String(activeCls.cohort))}):</strong></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="selClassRegulation" style="padding:4px 8px;font-weight:700;">
+              <option value="TT04_2022" ${curReg === "TT04_2022" ? "selected" : ""}>Thông tư 04/2022/TT-BLĐTBXH (Quy chế cũ - K66 trở về trước)</option>
+              <option value="TT79_2026" ${curReg === "TT79_2026" ? "selected" : ""}>Thông tư 79/2026/TT-BGDĐT (Quy chế mới - Từ 10/11/2026)</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1;border-color:#0369a1;" onclick="applyClassRegulation(false)">Áp dụng cho Lớp ${escapeHtml(activeCls.code)}</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;" onclick="applyClassRegulation(true)">Áp dụng cho TOÀN BỘ Khóa ${escapeHtml(String(activeCls.cohort))}</button>
+          </div>
+        </div>
+
+        <strong style="display:block;margin-bottom:6px;color:#0f172a;">Bảng đối chiếu chi tiết sự khác biệt giữa 02 Quy chế trên hệ thống:</strong>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1;padding:6px;width:170px;">Tiêu chí nghiệp vụ</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;background:#ffedd5;color:#9a3412;">Thông tư 04/2022/TT-BLĐTBXH<br>(Áp dụng Khóa 66 trở về trước)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;background:#dcfce7;color:#166534;">Thông tư 79/2026/TT-BGDĐT<br>(Áp dụng các khóa từ 10/11/2026)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm đạt học phần (Thang 10)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#9a3412;">Từ 5,0 điểm trở lên</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#166534;">Từ 4,0 điểm trở lên</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Quy đổi điểm chữ mức D (1.0)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">5,0 – 5,4 điểm</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">4,0 – 5,4 điểm</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm không đạt (F – 0.0)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 5,0 điểm (Phải thi lại L2 / học lại)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 4,0 điểm (Phải thi lại L2 / học lại)</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điều kiện dự thi kết thúc HP</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; ĐTB kiểm tra &ge; 5,0</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; đủ điểm thành phần</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  window.applyClassRegulation = function(applyToWholeCohort) {
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const val = document.getElementById("selClassRegulation")?.value || "TT04_2022";
+    if (!activeCls) return;
+
+    if (applyToWholeCohort) {
+      Object.values(appState.classes || {}).forEach(c => {
+        if (String(c.cohort) === String(activeCls.cohort)) c.regulation = val;
+      });
+    } else {
+      activeCls.regulation = val;
+    }
+
+    document.getElementById("regulationCompareModal")?.remove();
+    if (typeof saveState === "function") saveState(`Cập nhật quy chế ${val} cho ${applyToWholeCohort ? "Khóa " + activeCls.cohort : activeCls.code}`);
+    if (typeof renderAll === "function") renderAll();
+    syncRegulationBadges();
+  };
+
+  let regTimer = null;
+  function scheduleRegSync() {
+    if (regTimer) return;
+    regTimer = setTimeout(() => {
+      regTimer = null;
+      syncRegulationBadges();
+    }, 180);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleRegSync);
+  if (document.body) {
+    const obs = new MutationObserver(scheduleRegSync);
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleRegSync();
+  }
+})();
+</script>
+
 
 // Xếp loại học lực theo Điều 26 Thông tư số 79/2026/TT-BGDĐT (Học kỳ, Năm học & Toàn khóa):
 // Xuất sắc: Hệ 4 (3.50 - 4.00) | Hệ 10 (9.0 - 10)
@@ -11974,6 +12142,184 @@ function exportAppealFormExcel() {
 })();
 </script>
 
+<script>
+(function initDualRegulationManager() {
+  function syncRegulationBadges() {
+    if (typeof appState === "undefined" || !appState.classes) return;
+
+    // 1. Gắn nhãn Quy chế lên từng Thư mục Khóa trên Cây đào tạo bên trái
+    const tree = document.getElementById("orgTree");
+    if (tree) {
+      tree.querySelectorAll(".tree-label").forEach(lbl => {
+        if (lbl.querySelector(".reg-tree-badge")) return;
+        const txt = lbl.textContent || "";
+        const m = txt.match(/Khóa\s*(\d+)/i);
+        const cohortNum = m ? parseInt(m[1], 10) : 66;
+        // Kiểm tra quy chế thực tế của lớp đầu tiên thuộc khóa này
+        const sampleCls = Object.values(appState.classes).find(c => String(c.cohort) === String(cohortNum));
+        const reg = getActiveClassRegulation(sampleCls);
+
+        const badge = document.createElement("span");
+        badge.className = "reg-tree-badge";
+        if (reg === "TT04_2022") {
+          badge.style.cssText = "font-size:10px; background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:700; flex-shrink:0;";
+          badge.textContent = "TT 04/2022";
+          badge.title = "Áp dụng Quy chế cũ (Thông tư 04/2022/TT-BLĐTBXH - Đạt từ 5.0đ)";
+        } else {
+          badge.style.cssText = "font-size:10px; background:#dcfce7; color:#166534; border:1px solid #86efac; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:700; flex-shrink:0;";
+          badge.textContent = "TT 79/2026";
+          badge.title = "Áp dụng Quy chế mới (Thông tư 79/2026/TT-BGDĐT - Đạt từ 4.0đ)";
+        }
+        const firstSpan = lbl.querySelector("span");
+        if (firstSpan) firstSpan.appendChild(badge);
+      });
+    }
+
+    // 2. Hiển thị Huy hiệu Quy chế & Nút Đối chiếu ngay trên thanh thông tin lớp đang chọn
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const infoBar = document.querySelector(".class-meta, #activeClassHeader, .main-content > .card:first-child");
+    if (activeCls && infoBar) {
+      let pill = document.getElementById("activeClassRegPill");
+      if (!pill) {
+        pill = document.createElement("div");
+        pill.id = "activeClassRegPill";
+        pill.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin:4px 0 6px 0; padding:4px 10px; border-radius:6px; font-size:12px; flex-wrap:wrap;";
+        infoBar.appendChild(pill);
+      }
+      const reg = getActiveClassRegulation(activeCls);
+      if (reg === "TT04_2022") {
+        pill.style.background = "#fff7ed";
+        pill.style.border = "1px solid #fdba74";
+        pill.style.color = "#9a3412";
+        pill.innerHTML = `
+          <span>📜 <strong>Quy chế áp dụng (${escapeHtml(activeCls.code)}):</strong> <span style="background:#ea580c;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;">Thông tư 04/2022/TT-BLĐTBXH (Quy chế cũ)</span> — Điểm đạt HP: <strong>&ge; 5,0đ</strong></span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px;font-size:11px;border-color:#ea580c;color:#9a3412;background:#fff;font-weight:700;" onclick="openRegulationModal()">⚙️ Đổi Quy chế / Đối chiếu TT 04 &amp; TT 79</button>
+        `;
+      } else {
+        pill.style.background = "#f0fdf4";
+        pill.style.border = "1px solid #86efac";
+        pill.style.color = "#166534";
+        pill.innerHTML = `
+          <span>📜 <strong>Quy chế áp dụng (${escapeHtml(activeCls.code)}):</strong> <span style="background:#15803d;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;">Thông tư 79/2026/TT-BGDĐT (Quy chế mới)</span> — Điểm đạt HP: <strong>&ge; 4,0đ</strong></span>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 7px;font-size:11px;border-color:#15803d;color:#166534;background:#fff;font-weight:700;" onclick="openRegulationModal()">⚙️ Đổi Quy chế / Đối chiếu TT 04 &amp; TT 79</button>
+        `;
+      }
+    }
+
+    // 3. Cập nhật dòng mô tả dưới nút Đăng nhập để thể hiện vận hành song song 2 quy chế
+    const loginSub = document.querySelector("#loginScreen p, #loginScreen div");
+    if (loginSub) {
+      document.querySelectorAll("#loginScreen *").forEach(el => {
+        if (el.children.length === 0 && (el.textContent || "").includes("Áp dụng theo Thông tư 79/2026")) {
+          el.textContent = "Vận hành song song Thông tư 04/2022/TT-BLĐTBXH (K66 trở về trước) & Thông tư 79/2026/TT-BGDĐT (từ 10/11/2026)";
+        }
+      });
+    }
+  }
+
+  window.openRegulationModal = function() {
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    if (!activeCls) return;
+    const curReg = getActiveClassRegulation(activeCls);
+
+    let modal = document.getElementById("regulationCompareModal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "regulationCompareModal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:780px;width:100%;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+          <strong style="font-size:14.5px;color:#0369a1;">📜 THIẾT LẬP &amp; ĐỐI CHIẾU QUY CHẾ ĐÀO TẠO THEO KHÓA / LỚP</strong>
+          <button type="button" style="border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;" onclick="document.getElementById('regulationCompareModal').remove()">✕</button>
+        </div>
+
+        <div class="admin-only" style="background:#f8fafc;padding:10px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:12px;">
+          <div style="margin-bottom:6px;"><strong>Thiết lập Quy chế cho Lớp ${escapeHtml(activeCls.code)} (Khóa ${escapeHtml(String(activeCls.cohort))}):</strong></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="selClassRegulation" style="padding:4px 8px;font-weight:700;">
+              <option value="TT04_2022" ${curReg === "TT04_2022" ? "selected" : ""}>Thông tư 04/2022/TT-BLĐTBXH (Quy chế cũ - K66 trở về trước)</option>
+              <option value="TT79_2026" ${curReg === "TT79_2026" ? "selected" : ""}>Thông tư 79/2026/TT-BGDĐT (Quy chế mới - Từ 10/11/2026)</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1;border-color:#0369a1;" onclick="applyClassRegulation(false)">Áp dụng cho Lớp ${escapeHtml(activeCls.code)}</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;" onclick="applyClassRegulation(true)">Áp dụng cho TOÀN BỘ Khóa ${escapeHtml(String(activeCls.cohort))}</button>
+          </div>
+        </div>
+
+        <strong style="display:block;margin-bottom:6px;color:#0f172a;">Bảng đối chiếu chi tiết sự khác biệt giữa 02 Quy chế trên hệ thống:</strong>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1;padding:6px;width:170px;">Tiêu chí nghiệp vụ</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;background:#ffedd5;color:#9a3412;">Thông tư 04/2022/TT-BLĐTBXH<br>(Áp dụng Khóa 66 trở về trước)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;background:#dcfce7;color:#166534;">Thông tư 79/2026/TT-BGDĐT<br>(Áp dụng các khóa từ 10/11/2026)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm đạt học phần (Thang 10)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#9a3412;">Từ 5,0 điểm trở lên</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#166534;">Từ 4,0 điểm trở lên</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Quy đổi điểm chữ mức D (1.0)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">5,0 – 5,4 điểm</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">4,0 – 5,4 điểm</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm không đạt (F – 0.0)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 5,0 điểm (Phải thi lại L2 / học lại)</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 4,0 điểm (Phải thi lại L2 / học lại)</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điều kiện dự thi kết thúc HP</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; ĐTB kiểm tra &ge; 5,0</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; đủ điểm thành phần</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  window.applyClassRegulation = function(applyToWholeCohort) {
+    const activeCls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const val = document.getElementById("selClassRegulation")?.value || "TT04_2022";
+    if (!activeCls) return;
+
+    if (applyToWholeCohort) {
+      Object.values(appState.classes || {}).forEach(c => {
+        if (String(c.cohort) === String(activeCls.cohort)) c.regulation = val;
+      });
+    } else {
+      activeCls.regulation = val;
+    }
+
+    document.getElementById("regulationCompareModal")?.remove();
+    if (typeof saveState === "function") saveState(`Cập nhật quy chế ${val} cho ${applyToWholeCohort ? "Khóa " + activeCls.cohort : activeCls.code}`);
+    if (typeof renderAll === "function") renderAll();
+    syncRegulationBadges();
+  };
+
+  let regTimer = null;
+  function scheduleRegSync() {
+    if (regTimer) return;
+    regTimer = setTimeout(() => {
+      regTimer = null;
+      syncRegulationBadges();
+    }, 180);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleRegSync);
+  if (document.body) {
+    const obs = new MutationObserver(scheduleRegSync);
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleRegSync();
+  }
+})();
+</script>
 
 </body>
 </html>
