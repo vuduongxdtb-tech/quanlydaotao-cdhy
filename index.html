@@ -10694,22 +10694,107 @@ function removeSingleExamRoomStudent(studentRowIdx) {
   renderExamRoomTable();
 }
 
+function saveDualExaminerScore(clsId, subCode, stId, targetCol, graderSlot, rawVal) {
+  const classes = getErClassesSafe();
+  const cls = classes.find(c => c.id === clsId);
+  if (!cls) return;
+  if (!cls.grades) cls.grades = {};
+  if (!cls.grades[subCode]) cls.grades[subCode] = {};
+  if (!cls.grades[subCode][stId]) cls.grades[subCode][stId] = {};
+
+  const g = cls.grades[subCode][stId];
+  const suffix = targetCol === "thi2" ? "2" : "1";
+  const k1 = `cham1_${suffix}`;
+  const k2 = `cham2_${suffix}`;
+  const targetKey = graderSlot === 1 ? k1 : k2;
+
+  const cleanStr = String(rawVal || "").trim().toUpperCase();
+  if (cleanStr === "") {
+    delete g[targetKey];
+  } else if (["VCP", "CP", "VKP", "KP", "VT", "BT"].includes(cleanStr)) {
+    g[targetKey] = cleanStr;
+  } else {
+    const num = parseFloat(cleanStr.replace(",", "."));
+    if (isNaN(num) || num < 0 || num > 10) {
+      alert("Điểm chấm thi phải nằm trong khoảng từ 0 đến 10 (hoặc ký hiệu vắng thi hợp lệ)!");
+      renderExamRoomTable();
+      return;
+    }
+    g[targetKey] = Math.round(num * 100) / 100;
+  }
+
+  const s1 = g[k1];
+  const s2 = g[k2];
+  const n1 = typeof s1 === "number" ? s1 : (s1 !== undefined && s1 !== "" && !isNaN(Number(s1)) ? Number(s1) : null);
+  const n2 = typeof s2 === "number" ? s2 : (s2 !== undefined && s2 !== "" && !isNaN(Number(s2)) ? Number(s2) : null);
+
+  if (n1 !== null && n2 !== null) {
+    const diff = Math.round(Math.abs(n1 - n2) * 100) / 100;
+    if (diff < 1.0) {
+      // Độ lệch < 1.0 điểm: Tự động tính điểm thống nhất (trung bình cộng làm tròn 1 chữ số thập phân)
+      const unified = Math.round(((n1 + n2) / 2) * 10) / 10;
+      g[targetCol] = unified;
+    }
+    // Nếu diff >= 1.0 điểm: Cảnh báo đỏ và giữ nguyên không tự động chốt sang cột điểm chính thức
+  } else if (n1 !== null && (s2 === undefined || s2 === "")) {
+    g[targetCol] = n1;
+  } else if (n2 !== null && (s1 === undefined || s1 === "")) {
+    g[targetCol] = n2;
+  } else if (typeof s1 === "string" && ["VCP", "CP", "VKP", "KP", "VT", "BT"].includes(s1)) {
+    g[targetCol] = s1;
+  }
+
+  if (typeof persistExamRoomsToAppState === "function") persistExamRoomsToAppState();
+  if (typeof renderAll === "function") renderAll();
+  renderExamRoomTable();
+}
+
 function renderExamRoomTable() {
   const tbody = document.getElementById("examRoomTbody");
   const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
   const targetCol = document.getElementById("erScoreTarget")?.value || "thi1";
   renderExamRoomControls();
 
-  if (!tbody || isNaN(roomIdx) || !currentExamRooms[roomIdx]) return;
+  const room = (!isNaN(roomIdx) && currentExamRooms[roomIdx]) ? currentExamRooms[roomIdx] : null;
 
-  const room = currentExamRooms[roomIdx];
+  // Tự động cập nhật 3 cột tiêu đề Chấm 1, Chấm 2, Độ lệch vào <thead> của examRoomTable
+  const tableEl = document.getElementById("examRoomTable");
+  if (tableEl) {
+    const headTr = tableEl.querySelector("thead tr");
+    if (headTr && !headTr.querySelector(".dual-grader-th")) {
+      const ths = Array.from(headTr.querySelectorAll("th"));
+      const insertBeforeTh = ths[ths.length - 3] || null; // Chèn ngay trước cột Điểm thi L1
+      const g1Name = (room && room.grader1) ? `CB Chấm 1<br><span style="font-weight:500;font-size:10px;color:#0369a1;">(${escapeHtml(room.grader1)})</span>` : "Điểm CB<br>Chấm 1";
+      const g2Name = (room && room.grader2) ? `CB Chấm 2<br><span style="font-weight:500;font-size:10px;color:#0369a1;">(${escapeHtml(room.grader2)})</span>` : "Điểm CB<br>Chấm 2";
+
+      const mkTh = (html, cls) => {
+        const th = document.createElement("th");
+        th.className = "dual-grader-th " + cls;
+        th.style.cssText = "background:#e0f2fe; color:#0c4a6e; width:68px;";
+        th.innerHTML = html;
+        return th;
+      };
+      headTr.insertBefore(mkTh(g1Name, "th-g1"), insertBeforeTh);
+      headTr.insertBefore(mkTh(g2Name, "th-g2"), insertBeforeTh);
+      headTr.insertBefore(mkTh("Độ lệch<br>(Chấm 1-2)", "th-gdiff"), insertBeforeTh);
+    } else if (headTr) {
+      const th1 = headTr.querySelector(".th-g1");
+      const th2 = headTr.querySelector(".th-g2");
+      if (th1) th1.innerHTML = (room && room.grader1) ? `CB Chấm 1<br><span style="font-weight:500;font-size:10px;color:#0369a1;">(${escapeHtml(room.grader1)})</span>` : "Điểm CB<br>Chấm 1";
+      if (th2) th2.innerHTML = (room && room.grader2) ? `CB Chấm 2<br><span style="font-weight:500;font-size:10px;color:#0369a1;">(${escapeHtml(room.grader2)})</span>` : "Điểm CB<br>Chấm 2";
+    }
+  }
+
+  if (!tbody || !room) return;
+
   if (room.students.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#64748b; padding:18px;">Phòng thi này hiện không còn thí sinh nào.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="14" style="text-align:center; color:#64748b; padding:18px;">Phòng thi này hiện không còn thí sinh nào.</td></tr>`;
     return;
   }
 
   const classes = getErClassesSafe();
   const canEnterExam = currentSession && (currentSession.role === "ADMIN" || currentSession.role === "KHAOTHI");
+  const suffix = targetCol === "thi2" ? "2" : "1";
 
   tbody.innerHTML = room.students.map((item, i) => {
     const cls = classes.find(c => c.id === item.classId);
@@ -10717,10 +10802,33 @@ function renderExamRoomTable() {
     const v1 = g.thi1 !== undefined && g.thi1 !== null ? g.thi1 : "";
     const v2 = g.thi2 !== undefined && g.thi2 !== null ? g.thi2 : "";
 
+    const rawC1 = g[`cham1_${suffix}`] !== undefined && g[`cham1_${suffix}`] !== null ? g[`cham1_${suffix}`] : "";
+    const rawC2 = g[`cham2_${suffix}`] !== undefined && g[`cham2_${suffix}`] !== null ? g[`cham2_${suffix}`] : "";
+
+    const n1 = rawC1 !== "" && !isNaN(Number(rawC1)) ? Number(rawC1) : null;
+    const n2 = rawC2 !== "" && !isNaN(Number(rawC2)) ? Number(rawC2) : null;
+
+    let isDiscrepancy = false;
+    let diffHtml = `<span style="color:#94a3b8;">-</span>`;
+    if (n1 !== null && n2 !== null) {
+      const diff = Math.round(Math.abs(n1 - n2) * 100) / 100;
+      if (diff >= 1.0) {
+        isDiscrepancy = true;
+        diffHtml = `<span style="background:#dc2626;color:#fff;padding:2px 5px;border-radius:4px;font-weight:700;font-size:10.5px;white-space:nowrap;" title="Chênh lệch từ 1,0 điểm trở lên! Hai cán bộ chấm thi cần đối thoại / chấm lại.">⚠️ Lệch ${diff.toFixed(1)}đ</span>`;
+      } else {
+        diffHtml = `<span style="color:#15803d;font-weight:700;font-size:11px;white-space:nowrap;">✓ ${diff.toFixed(1)}đ</span>`;
+      }
+    }
+
+    const disGrader = !canEnterExam ? "disabled" : "";
     const dis1 = (!canEnterExam || targetCol !== "thi1") ? "disabled" : "";
     const dis2 = (!canEnterExam || targetCol !== "thi2") ? "disabled" : "";
+    const rowBg = isDiscrepancy ? "background:#fee2e2;" : "";
+    const safeClsJs = escapeJs(item.classId);
+    const safeSubJs = escapeJs(item.subCode);
+    const safeStJs = escapeJs(item.studentId);
 
-    return `<tr>
+    return `<tr style="${rowBg}">
       <td style="text-align:center;"><input type="checkbox" class="er-row-cb" value="${i}" /></td>
       <td style="text-align:center;">${i + 1}</td>
       <td style="text-align:center; font-weight:700; color:#0f766e;">${escapeHtml(item.sbd)}</td>
@@ -10728,13 +10836,19 @@ function renderExamRoomTable() {
       <td class="text-left" style="font-weight:600;">${escapeHtml(item.name)}</td>
       <td style="text-align:center;">${escapeHtml(item.dob)}</td>
       <td style="text-align:center;"><span style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;">${escapeHtml(item.classCode)}</span></td>
-      <td style="text-align:center;"><input type="text" value="${escapeHtml(item.examPaperCode || '')}" style="width:75px;text-align:center;" onchange="currentExamRooms[${roomIdx}].students[${i}].examPaperCode=this.value; persistExamRoomsToAppState();"
- /></td>
+      <td style="text-align:center;"><input type="text" value="${escapeHtml(item.examPaperCode || '')}" style="width:65px;text-align:center;" onchange="currentExamRooms[${roomIdx}].students[${i}].examPaperCode=this.value.trim();persistExamRoomsToAppState();" /></td>
+      <td style="text-align:center; background:#f0f9ff;">
+        <input type="text" ${disGrader} value="${escapeHtml(String(rawC1))}" placeholder="C1" style="width:52px;text-align:center;font-weight:700;${isDiscrepancy ? 'border:1.5px solid #dc2626;color:#dc2626;' : ''}" onchange="saveDualExaminerScore('${safeClsJs}','${safeSubJs}','${safeStJs}','${targetCol}',1,this.value)" />
+      </td>
+      <td style="text-align:center; background:#f0f9ff;">
+        <input type="text" ${disGrader} value="${escapeHtml(String(rawC2))}" placeholder="C2" style="width:52px;text-align:center;font-weight:700;${isDiscrepancy ? 'border:1.5px solid #dc2626;color:#dc2626;' : ''}" onchange="saveDualExaminerScore('${safeClsJs}','${safeSubJs}','${safeStJs}','${targetCol}',2,this.value)" />
+      </td>
+      <td style="text-align:center; background:#f8fafc;">${diffHtml}</td>
       <td style="text-align:center; background:#fefce8;">
-        <input type="text" ${dis1} value="${escapeHtml(String(v1))}" style="width:65px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${escapeJs(item.classId)}','${escapeJs(item.subCode)}','${escapeJs(item.studentId)}','thi1',this.value)" />
+        <input type="text" ${dis1} value="${escapeHtml(String(v1))}" style="width:54px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${safeClsJs}','${safeSubJs}','${safeStJs}','thi1',this.value)" />
       </td>
       <td style="text-align:center; background:#fff1f2;">
-        <input type="text" ${dis2} value="${escapeHtml(String(v2))}" style="width:65px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${escapeJs(item.classId)}','${escapeJs(item.subCode)}','${escapeJs(item.studentId)}','thi2',this.value)" />
+        <input type="text" ${dis2} value="${escapeHtml(String(v2))}" style="width:54px;text-align:center;font-weight:700;" onchange="saveExamRoomScoreToClass('${safeClsJs}','${safeSubJs}','${safeStJs}','thi2',this.value)" />
       </td>
       <td style="text-align:center; white-space:nowrap;">
         <span style="font-size:11px; color:#475569;">Lớp ${escapeHtml(item.classCode)}</span>
