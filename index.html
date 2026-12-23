@@ -531,6 +531,79 @@
   }
 </style>
 
+<style>
+  /* 1. CO GỌN TOÀN BỘ DÒNG & CỘT CỦA MỌI BẢNG TRÊN GIAO DIỆN */
+  table th,
+  table td {
+    padding: 2px 4px !important;
+    font-size: 11.5px !important;
+    line-height: 1.2 !important;
+    vertical-align: middle !important;
+  }
+
+  /* Bảng nhiều cột tự thu nhỏ chữ & chiều cao dòng thêm */
+  #gradeTable th, #gradeTable td,
+  #cumulativeTable th, #cumulativeTable td,
+  #conductTable th, #conductTable td,
+  #semesterScholarshipTable th, #semesterScholarshipTable td,
+  #teachingHoursTable th, #teachingHoursTable td,
+  #examRoomTable th, #examRoomTable td {
+    font-size: 11px !important;
+    padding: 2px 3px !important;
+    height: 23px !important;
+  }
+
+  /* Tiêu đề cột cho phép xuống dòng gọn để cột không bị phình ngang */
+  table thead th {
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    padding: 4px 3px !important;
+  }
+
+  /* 2. ÉP MÃ HSSV & HỌ VÀ TÊN LUÔN NẰM TRÊN 1 DÒNG DUY NHẤT */
+  table td:nth-child(2),
+  table td:nth-child(3),
+  table td.text-left {
+    white-space: nowrap !important;
+  }
+  table td:nth-child(2) {
+    min-width: 82px !important;
+  }
+  table td:nth-child(3) {
+    min-width: 155px !important;
+  }
+
+  /* Thu gọn ô nhập điểm/số liệu bên trong bảng */
+  table td input[type="text"],
+  table td input[type="number"],
+  table td select {
+    height: 20px !important;
+    padding: 1px 2px !important;
+    font-size: 11px !important;
+  }
+
+  /* 3. CHUẨN THỂ THỨC VĂN BẢN KHI IN ẤN (TỰ THU NHỎ CHỮ KHI NHIỀU CỘT, GIỮ 1 DÒNG MÃ SV + HỌ TÊN) */
+  @media print {
+    table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      font-family: "Times New Roman", Times, serif !important;
+    }
+    table th,
+    table td {
+      border: 1pt solid #000 !important;
+      padding: 2pt 3pt !important;
+      font-size: 9.5pt !important;
+      line-height: 1.15 !important;
+      color: #000 !important;
+    }
+    table td:nth-child(2),
+    table td:nth-child(3) {
+      white-space: nowrap !important;
+    }
+  }
+</style>
+
 </head>
 <body>
 <!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
