@@ -604,6 +604,31 @@
   }
 </style>
 
+<style>
+  /* BẢO MẬT CHẾ ĐỘ CHỈ XEM (GUEST): ẨN TOÀN BỘ NÚT TÁC VỤ & DỮ LIỆU CÁ NHÂN NHẠY CẢM */
+  body.role-guest .admin-only,
+  body.role-guest button[onclick*="deleteClass"],
+  body.role-guest button[onclick*="openAddClassModal"],
+  body.role-guest button[onclick*="openCloneModal"],
+  body.role-guest button[onclick*="exportAllJSON"],
+  body.role-guest button[onclick*="restoreInput"],
+  body.role-guest button[onclick*="openDocArchiveModal"],
+  body.role-guest button[onclick*="configureApiUrl"],
+  body.role-guest button[onclick*="toggleGradeLock"],
+  body.role-guest button[onclick*="openAddStudent"],
+  body.role-guest button[onclick*="importStudents"],
+  body.role-guest .cls-icon-btn {
+    display: none !important;
+  }
+
+  /* Ẩn các cột thông tin cá nhân (Ngày sinh, Giới tính, SĐT, CCCD, Địa chỉ...) của 519 HSSV ở chế độ Chỉ xem */
+  body.role-guest #tab-students table th:nth-child(n+4):not(:last-child),
+  body.role-guest #tab-students table td:nth-child(n+4):not(:last-child),
+  body.role-guest .pii-col {
+    display: none !important;
+  }
+</style>
+
 </head>
 <body>
 <!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
@@ -11527,5 +11552,84 @@ function exportAppealFormExcel() {
 
 
 </script>
+<script>
+(function initPublicSecurityGuard() {
+  // 1. Ẩn danh sách 161 cán bộ ở Cổng đăng nhập công khai trước khi xác thực thành công
+  function maskLoginTeacherList() {
+    const loginScreen = document.getElementById("loginScreen");
+    if (!loginScreen) return;
+    const isLoggedIn = typeof currentSession !== "undefined" && currentSession && currentSession.role;
+    loginScreen.querySelectorAll("select, datalist").forEach(el => {
+      if (!isLoggedIn) {
+        if (!el.dataset.originalHtml) el.dataset.originalHtml = el.innerHTML;
+        if (el.tagName === "SELECT") {
+          el.innerHTML = `<option value="">-- Nhập Mã cán bộ / Giảng viên để đăng nhập --</option>`;
+        } else {
+          el.innerHTML = "";
+        }
+      } else if (el.dataset.originalHtml) {
+        el.innerHTML = el.dataset.originalHtml;
+      }
+    });
+  }
+
+  // 2. Áp dụng trạng thái bảo mật cho chế độ Chỉ xem (GUEST)
+  function applyGuestPrivacyMode() {
+    const role = (typeof currentSession !== "undefined" && currentSession && currentSession.role) || "GUEST";
+    const isGuest = role === "GUEST" || !currentSession;
+    document.body.classList.toggle("role-guest", isGuest);
+
+    // Tự động nhận diện và ẩn mọi cột chứa Ngày sinh, CCCD, SĐT, Địa chỉ, Email trong tất cả bảng
+    document.querySelectorAll("table").forEach(tbl => {
+      const ths = Array.from(tbl.querySelectorAll("thead th"));
+      if (ths.length === 0) return;
+      const sensitiveIndexes = [];
+      ths.forEach((th, idx) => {
+        const txt = (th.textContent || "").toLowerCase();
+        if (
+          txt.includes("ngày sinh") ||
+          txt.includes("cccd") ||
+          txt.includes("cmnd") ||
+          txt.includes("điện thoại") ||
+          txt.includes("sđt") ||
+          txt.includes("địa chỉ") ||
+          txt.includes("nơi sinh") ||
+          txt.includes("email") ||
+          txt.includes("dân tộc")
+        ) {
+          sensitiveIndexes.push(idx);
+          th.classList.toggle("pii-col", isGuest);
+        }
+      });
+
+      if (sensitiveIndexes.length > 0) {
+        tbl.querySelectorAll("tbody tr").forEach(tr => {
+          const tds = tr.querySelectorAll("td");
+          sensitiveIndexes.forEach(idx => {
+            if (tds[idx]) tds[idx].classList.toggle("pii-col", isGuest);
+          });
+        });
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    maskLoginTeacherList();
+    applyGuestPrivacyMode();
+  });
+
+  const observer = new MutationObserver(() => {
+    maskLoginTeacherList();
+    applyGuestPrivacyMode();
+  });
+
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+    maskLoginTeacherList();
+    applyGuestPrivacyMode();
+  }
+})();
+</script>
+
 </body>
 </html>
