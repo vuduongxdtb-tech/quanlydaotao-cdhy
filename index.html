@@ -11630,6 +11630,214 @@ function exportAppealFormExcel() {
   }
 })();
 </script>
+<script>
+(function initHoursAuditTool() {
+  // Tự động gắn nút Rà soát Số giờ vào thanh công cụ của Tab 5 (Khung Chương trình)
+  function injectAuditButton() {
+    const tab5 = document.getElementById("tab-curriculum");
+    if (!tab5 || document.getElementById("btnAuditAllHours")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnAuditAllHours";
+    btn.type = "button";
+    btn.className = "btn btn-primary btn-sm no-print";
+    btn.style.cssText = "background:#b45309; border-color:#b45309; font-weight:700; margin:6px 0;";
+    btn.innerHTML = "🔍 Rà soát & Chuẩn hóa Số giờ Môn học (Toàn trường)";
+    btn.onclick = openHoursAuditModal;
+
+    const toolbar = tab5.querySelector(".toolbar-group, .card > div, div") || tab5;
+    toolbar.insertBefore(btn, toolbar.firstChild);
+  }
+
+  // Hàm đọc thông minh các cột giờ của 1 môn học/mô-đun (tương thích mọi tên biến)
+  window.extractSubjectHoursMeta = function(sub) {
+    const ltKey = ["lt", "ltHours", "theoryHours", "lyThuyet"].find(k => sub[k] !== undefined) || "lt";
+    const thKey = ["th", "thHours", "practiceHours", "thucHanh"].find(k => sub[k] !== undefined) || "th";
+    const ktKey = ["kt", "ktHours", "examHours", "kiemTra"].find(k => sub[k] !== undefined) || "kt";
+    const totalKey = ["hours", "totalHours", "tongGio"].find(k => sub[k] !== undefined) || "hours";
+
+    const lt = Number(sub[ltKey] || 0);
+    const th = Number(sub[thKey] || 0);
+    const kt = Number(sub[ktKey] || 0);
+    const total = Number(sub[totalKey] || 0);
+    const sumComp = Math.round((lt + th + kt) * 100) / 100;
+    const diff = Math.round((total - sumComp) * 100) / 100;
+
+    return { ltKey, thKey, ktKey, totalKey, lt, th, kt, total, sumComp, diff };
+  };
+
+  window.openHoursAuditModal = function() {
+    if (typeof appState === "undefined" || !appState.classes) return;
+
+    let modal = document.getElementById("hoursAuditModal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "hoursAuditModal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:1050px;width:100%;max-height:92vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px;color:#b45309;">🔍 RÀ SOÁT & CHUẨN HÓA SỐ GIỜ MÔN HỌC, MÔ-ĐUN TOÀN TRƯỜNG</strong>
+            <div style="font-size:11.5px;color:#475569;">Tự động phát hiện các học phần/mô-đun có Tổng giờ &ne; (Lý thuyết + Thực hành + Kiểm tra) ở tất cả các lớp</div>
+          </div>
+          <button type="button" style="border:none;background:none;font-size:20px;cursor:pointer;color:#64748b;" onclick="document.getElementById('hoursAuditModal').remove()">✕</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#fffbeb;padding:8px 10px;border-radius:6px;border:1px solid #fde68a;margin-bottom:10px;font-size:12px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label><input type="checkbox" id="auditOnlyMismatch" checked onchange="renderHoursAuditTable()" /> <strong>Chỉ hiển thị các môn bị lệch số giờ</strong></label>
+            <input type="text" id="auditSearchClass" placeholder="🔍 Lọc theo lớp (VD: CNOT1, CNOT2)..." style="width:210px;padding:3px 7px;" oninput="renderHoursAuditTable()" />
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1;border-color:#0369a1;font-weight:700;" onclick="batchFixHoursMismatch('UPDATE_TOTAL')">⚡ Chuẩn hóa: Tổng giờ = LT + TH + KT</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;font-weight:700;" onclick="batchFixHoursMismatch('FILL_TH')">⚡ Giữ Tổng giờ, bù phần thiếu vào TH</button>
+          </div>
+        </div>
+
+        <div id="auditSummaryBanner" style="font-size:12.5px;font-weight:700;margin-bottom:8px;"></div>
+
+        <div style="overflow-y:auto;flex:1;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1;padding:5px;width:36px;">TT</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:115px;">Lớp</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:75px;">Mã MH/MĐ</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Tên Môn học / Mô-đun</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:72px;">Tổng giờ</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:62px;">Giờ LT</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:62px;">Giờ TH</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:62px;">Giờ KT</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:75px;">Cộng thành phần</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:85px;">Chênh lệch</th>
+              </tr>
+            </thead>
+            <tbody id="hoursAuditTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    renderHoursAuditTable();
+  };
+
+  window.renderHoursAuditTable = function() {
+    const tbody = document.getElementById("hoursAuditTbody");
+    const banner = document.getElementById("auditSummaryBanner");
+    if (!tbody) return;
+
+    const onlyMismatch = document.getElementById("auditOnlyMismatch")?.checked ?? true;
+    const q = (document.getElementById("auditSearchClass")?.value || "").trim().toLowerCase();
+
+    const rows = [];
+    let mismatchCount = 0;
+
+    Object.values(appState.classes || {}).sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "vi")).forEach(cls => {
+      (cls.subjects || []).forEach((sub, sIdx) => {
+        const meta = extractSubjectHoursMeta(sub);
+        const isMismatch = Math.abs(meta.diff) > 0.01;
+        if (isMismatch) mismatchCount++;
+
+        if (onlyMismatch && !isMismatch) return;
+        if (q && !String(cls.code || "").toLowerCase().includes(q) && !String(sub.code || "").toLowerCase().includes(q) && !String(sub.name || "").toLowerCase().includes(q)) return;
+
+        rows.push({ cls, sub, sIdx, meta, isMismatch });
+      });
+    });
+
+    if (banner) {
+      banner.style.color = mismatchCount > 0 ? "#dc2626" : "#15803d";
+      banner.textContent = mismatchCount > 0
+        ? `⚠️ Phát hiện ${mismatchCount} học phần/mô-đun đang bị lệch giữa Tổng giờ và (LT + TH + KT). Bạn có thể sửa trực tiếp vào từng ô bên dưới hoặc bấm nút Chuẩn hóa hàng loạt ở trên:`
+        : `✅ Tuyệt vời! Toàn bộ 100% học phần/mô-đun của tất cả các lớp đều đã khớp chuẩn xác giữa Tổng giờ và (LT + TH + KT).`;
+    }
+
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10" style="border:1px solid #cbd5e1;padding:16px;text-align:center;color:#64748b;">Không có dòng dữ liệu nào phù hợp bộ lọc.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map((item, idx) => {
+      const { cls, sub, meta, isMismatch } = item;
+      const safeClsId = String(cls.id).replace(/'/g, "\\'");
+      const safeSubCode = String(sub.code).replace(/'/g, "\\'");
+      const diffBadge = isMismatch
+        ? `<span style="color:#dc2626;font-weight:700;">${meta.diff > 0 ? "Thiếu " + meta.diff + "h" : "Thừa " + Math.abs(meta.diff) + "h"}</span>`
+        : `<span style="color:#15803d;font-weight:600;">Khớp</span>`;
+
+      return `<tr style="background:${isMismatch ? '#fef2f2' : '#fff'};">
+        <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;font-weight:700;white-space:nowrap;">${escapeHtml(cls.code || "")}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;white-space:nowrap;">${escapeHtml(sub.code || "")}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px;">${escapeHtml(sub.name || "")}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;">
+          <input type="number" step="1" min="0" value="${meta.total}" style="width:58px;text-align:center;font-weight:700;" onchange="updateSingleSubjectHour('${safeClsId}','${safeSubCode}','${meta.totalKey}',this.value)" />
+        </td>
+        <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;">
+          <input type="number" step="1" min="0" value="${meta.lt}" style="width:52px;text-align:center;" onchange="updateSingleSubjectHour('${safeClsId}','${safeSubCode}','${meta.ltKey}',this.value)" />
+        </td>
+        <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;">
+          <input type="number" step="1" min="0" value="${meta.th}" style="width:52px;text-align:center;" onchange="updateSingleSubjectHour('${safeClsId}','${safeSubCode}','${meta.thKey}',this.value)" />
+        </td>
+        <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;">
+          <input type="number" step="1" min="0" value="${meta.kt}" style="width:52px;text-align:center;" onchange="updateSingleSubjectHour('${safeClsId}','${safeSubCode}','${meta.ktKey}',this.value)" />
+        </td>
+        <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;font-weight:700;">${meta.sumComp}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;white-space:nowrap;">${diffBadge}</td>
+      </tr>`;
+    }).join("");
+  };
+
+  window.updateSingleSubjectHour = function(clsId, subCode, fieldKey, rawVal) {
+    const cls = (appState.classes || {})[clsId];
+    if (!cls) return;
+    const sub = (cls.subjects || []).find(s => s.code === subCode);
+    if (!sub) return;
+    sub[fieldKey] = parseFloat(rawVal) || 0;
+    if (typeof saveState === "function") saveState(`Cập nhật số giờ ${sub.code} (${cls.code})`);
+    if (typeof renderAll === "function") renderAll();
+    renderHoursAuditTable();
+  };
+
+  window.batchFixHoursMismatch = function(mode) {
+    const label = mode === "UPDATE_TOTAL"
+      ? "Cập nhật lại Tổng giờ = (LT + TH + KT) cho tất cả các môn đang bị lệch?"
+      : "Giữ nguyên Tổng giờ và tự động bù phần giờ còn thiếu vào cột Thực hành (TH) cho tất cả các môn bị lệch?";
+    if (!confirm(label)) return;
+
+    let fixed = 0;
+    Object.values(appState.classes || {}).forEach(cls => {
+      (cls.subjects || []).forEach(sub => {
+        const meta = extractSubjectHoursMeta(sub);
+        if (Math.abs(meta.diff) > 0.01) {
+          if (mode === "UPDATE_TOTAL") {
+            sub[meta.totalKey] = meta.sumComp;
+          } else if (mode === "FILL_TH" && meta.diff > 0) {
+            sub[meta.thKey] = Math.round((meta.th + meta.diff) * 100) / 100;
+          }
+          fixed++;
+        }
+      });
+    });
+
+    if (fixed > 0) {
+      if (typeof saveState === "function") saveState(`Chuẩn hóa số giờ cho ${fixed} môn học/mô-đun toàn trường`);
+      if (typeof renderAll === "function") renderAll();
+      renderHoursAuditTable();
+      alert(`✅ Đã chuẩn hóa xong số giờ cho ${fixed} học phần/mô-đun!`);
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", injectAuditButton);
+  const obs = new MutationObserver(injectAuditButton);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    injectAuditButton();
+  }
+})();
+</script>
 
 </body>
 </html>
