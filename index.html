@@ -2858,9 +2858,21 @@ function getPermissionForClassSubject(clsId, subCode) {
   if (!currentSession || currentSession.role !== "TEACHER") {
     return { allowed: false, reason: "🔐 Hệ thống đang bật Phân quyền chặt chẽ. Vui lòng nhấn nút tài khoản trên cùng để Đăng nhập bằng Mã GV & Mật khẩu!" };
   }
-  const t = (appState.teachers || []).find(x => x.id === currentSession.id);
-  if (!t) return { allowed: false, reason: "❌ Tài khoản giáo viên không tồn tại." };
-  const ok = (t.teaching || []).some(item => item.classId === clsId && item.subjectCode === subCode);
+   const curId = String(currentSession.id || "").trim().toLowerCase();
+  const curName = String(currentSession.name || "").trim().toLowerCase();
+  const matchedTeachers = (appState.teachers || []).filter(x =>
+    String(x.id || "").trim().toLowerCase() === curId ||
+    (curName && String(x.name || "").trim().toLowerCase() === curName)
+  );
+  if (matchedTeachers.length === 0) return { allowed: false, reason: "❌ Tài khoản giáo viên không tồn tại." };
+  const t = matchedTeachers[0];
+  const normSub = String(subCode || "").replace(/\s+/g, "").toLowerCase();
+  const normCls = String(clsId || "").trim().toLowerCase();
+  const ok = matchedTeachers.some(tc => (tc.teaching || []).some(item =>
+    String(item.classId || "").trim().toLowerCase() === normCls &&
+    String(item.subjectCode || "").replace(/\s+/g, "").toLowerCase() === normSub
+  ));
+
   if (!ok) {
     return { allowed: false, reason: `⛔ Giảng viên ${t.name} (${t.id}) KHÔNG được phân công giảng dạy học phần ${subCode} của lớp ${clsId} (Chỉ xem).` };
   }
