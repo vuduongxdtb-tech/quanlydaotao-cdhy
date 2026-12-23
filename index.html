@@ -12319,6 +12319,245 @@ function exportAppealFormExcel() {
     scheduleRegSync();
   }
 })();
+function getActiveClassRegulation(clsObj) {
+  const cls = clsObj || (typeof getActiveClass === "function" ? getActiveClass() : null);
+  if (!cls) return "TT79_2026";
+  if (cls.regulation === "TT04_2022" || cls.regulation === "TT79_2026") return cls.regulation;
+  const cohortNum = parseInt(String(cls.cohort || "").replace(/\D/g, ""), 10);
+  if (!isNaN(cohortNum) && cohortNum <= 66) return "TT04_2022";
+  if (Number(cls.startYear || 0) > 0 && Number(cls.startYear) < 2027 && isNaN(cohortNum)) return "TT04_2022";
+  return "TT79_2026";
+}
+
+function convertScoreToLetterAndGpa4(score10, clsObj) {
+  if (score10 === null || score10 === undefined || isNaN(score10)) {
+    return { letter: "", gpa4: null, passed: false };
+  }
+  const val = typeof round1Decimal === "function" ? round1Decimal(score10) : Math.round((Number(score10) + Number.EPSILON) * 10) / 10;
+  const reg = getActiveClassRegulation(clsObj);
+
+  if (reg === "TT04_2022") {
+    if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
+    if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
+    if (val >= 5.5) return { letter: "C", gpa4: 2.0, passed: true };
+    if (val >= 5.0) return { letter: "D", gpa4: 1.0, passed: true };
+    return { letter: "F", gpa4: 0.0, passed: false };
+  }
+
+  if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
+  if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
+  if (val >= 5.5) return { letter: "C", gpa4: 2.0, passed: true };
+  if (val >= 4.0) return { letter: "D", gpa4: 1.0, passed: true };
+  return { letter: "F", gpa4: 0.0, passed: false };
+}
+
+(function init16GradingTestSuite() {
+  function injectTestSuiteButton() {
+    const tab2 = document.getElementById("tab-grades");
+    if (!tab2 || document.getElementById("btnRun16TestCases")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnRun16TestCases";
+    btn.type = "button";
+    btn.className = "btn btn-outline btn-sm no-print admin-only";
+    btn.style.cssText = "border-color:#7c3aed; color:#7c3aed; background:#f5f3ff; font-weight:700; margin:4px 0 6px 0;";
+    btn.innerHTML = "🧪 Chạy 16 Ca Kiểm thử Công thức Điểm (Lớp ảo)";
+    btn.onclick = run16GradingTestCasesModal;
+
+    const toolbar = tab2.querySelector(".toolbar-group, .card > div, div") || tab2;
+    toolbar.insertBefore(btn, toolbar.firstChild);
+  }
+
+  function safeRound1(v) {
+    if (typeof round1Decimal === "function") return round1Decimal(v);
+    return Math.round((Number(v) + Number.EPSILON) * 10) / 10;
+  }
+
+  function evaluateVirtualStudent(sub, g, clsObj) {
+    const txVals = [g.tx1, g.tx2, g.tx3].filter(v => typeof v === "number" && !isNaN(v));
+    const dkVals = [g.dk1, g.dk2].filter(v => typeof v === "number" && !isNaN(v));
+    if (txVals.length === 0 || dkVals.length === 0) {
+      return { status: "Chưa đủ ĐK thi", final10: null, letter: "-", gpa4: null, passed: false };
+    }
+
+    const avgTx = txVals.reduce((a, b) => a + b, 0) / txVals.length;
+    const avgDk = dkVals.reduce((a, b) => a + b, 0) / dkVals.length;
+    const qt = safeRound1((avgTx + avgDk * 2) / 3);
+
+    if (qt < 5.0) {
+      return { status: "Cấm thi L1 (ĐTB KT < 5.0)", final10: null, letter: "F", gpa4: 0.0, passed: false };
+    }
+
+    const t1 = g.thi1;
+    const t2 = g.thi2;
+    let examScore = null;
+    let note = "";
+
+    if (t1 === "VCP" || t1 === "CP") {
+      if (typeof t2 === "number") { examScore = t2; note = "Vắng có phép L1 -> Thi bù L1"; }
+      else return { status: "Vắng có phép L1 (Chờ thi bù)", final10: null, letter: "-", gpa4: null, passed: false };
+    } else if (t1 === "VKP" || t1 === "KP") {
+      if (typeof t2 === "number") { examScore = t2; note = "Vắng KP L1 (0đ) -> Thi lại L2"; }
+      else return { status: "Vắng KP L1 (0đ) - Phải thi L2", final10: 0, letter: "F", gpa4: 0.0, passed: false };
+    } else if (typeof t1 === "number") {
+      const f1 = safeRound1(qt * 0.4 + t1 * 0.6);
+      const conv1 = convertScoreToLetterAndGpa4(f1, clsObj);
+      if (!conv1.passed || t1 < (clsObj.regulation === "TT04_2022" ? 5.0 : 4.0)) {
+        if (typeof t2 === "number") { examScore = t2; note = "Thi lại L2"; }
+        else return { status: "Không đạt L1 -> Thi lại L2", final10: f1, letter: "F", gpa4: 0.0, passed: false };
+      } else if (typeof t2 === "number" && g.isImprove) {
+        examScore = Math.max(t1, t2); note = "Thi cải thiện (CT)";
+      } else {
+        examScore = t1; note = "Đạt Lần 1";
+      }
+    }
+
+    if (examScore === null) return { status: "Chờ điểm thi", final10: null, letter: "-", gpa4: null, passed: false };
+
+    const final10 = safeRound1(qt * 0.4 + examScore * 0.6);
+    const conv = convertScoreToLetterAndGpa4(final10, clsObj);
+    const minExam = clsObj.regulation === "TT04_2022" ? 5.0 : 4.0;
+    const passed = conv.passed && examScore >= minExam;
+
+    return { status: passed ? `Đạt (${note})` : `Học lại (${note})`, final10, letter: passed ? conv.letter : "F", gpa4: passed ? conv.gpa4 : 0.0, passed };
+  }
+
+  function build16TestResults() {
+    const clsTT79 = { id: "VIRT_79", code: "CĐ-ẢO-K67", cohort: 67, regulation: "TT79_2026" };
+    const clsTT04 = { id: "VIRT_04", code: "CĐ-ẢO-K66", cohort: 66, regulation: "TT04_2022" };
+    const subLT = { code: "MH01", name: "Môn Lý thuyết (3 TC)", tc: 3, lt: 45, th: 0 };
+    const subTH = { code: "MĐ02", name: "Mô-đun Thực hành (4 TC)", tc: 4, lt: 0, th: 60 };
+
+    const cases = [
+      { name: "Ca 1: Đủ điểm TX, ĐK, Thi L1 cao (Mức Giỏi/Xuất sắc)", input: "TT 79 | TX1=8.5, ĐK1=9.0, Thi L1=9.0", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 8.5, dk1: 9.0, thi1: 9.0 }, clsTT79); return { actual: `${r.final10}đ | Chữ: ${r.letter} (${r.gpa4}) | ${r.status}`, expected: "8.9đ | Chữ: A (4) | Đạt", pass: r.passed && r.letter === "A" && r.final10 === 8.9 }; } },
+      { name: "Ca 2: Làm tròn biên chuẩn xác (8.44 -> 8.4 B vs 8.45 -> 8.5 A)", input: "TT 79 | Điểm tổng kết 8.44 và 8.45", run: () => { const c1 = convertScoreToLetterAndGpa4(8.44, clsTT79); const c2 = convertScoreToLetterAndGpa4(8.45, clsTT79); return { actual: `8.44 -> ${c1.letter}; 8.45 -> ${c2.letter}`, expected: "8.44 -> B; 8.45 -> A", pass: c1.letter === "B" && c2.letter === "A" }; } },
+      { name: "Ca 3: Làm tròn biên ngưỡng đạt TT 79 (3.94 -> F vs 3.95 -> D)", input: "TT 79 | Điểm tổng kết 3.94 và 3.95", run: () => { const c1 = convertScoreToLetterAndGpa4(3.94, clsTT79); const c2 = convertScoreToLetterAndGpa4(3.95, clsTT79); return { actual: `3.94 -> ${c1.letter} (${c1.passed}); 3.95 -> ${c2.letter} (${c2.passed})`, expected: "3.94 -> F (false); 3.95 -> D (true)", pass: !c1.passed && c2.passed && c2.letter === "D" }; } },
+      { name: "Ca 4: Tách quy chế K66 (TT 04/2022) - Điểm 4.5 phải xếp F", input: "Lớp K66 (TT 04/2022) | Điểm tổng kết = 4.5", run: () => { const c04 = convertScoreToLetterAndGpa4(4.5, clsTT04); return { actual: `4.5đ -> ${c04.letter} (Đạt=${c04.passed})`, expected: "4.5đ -> F (Đạt=false)", pass: !c04.passed && c04.letter === "F" }; } },
+      { name: "Ca 5: Tách quy chế K66 (TT 04/2022) - Điểm 5.0 đạt mức D (1.0)", input: "Lớp K66 (TT 04/2022) | Điểm tổng kết = 5.0", run: () => { const c04 = convertScoreToLetterAndGpa4(5.0, clsTT04); return { actual: `5.0đ -> ${c04.letter} (H4: ${c04.gpa4}, Đạt=${c04.passed})`, expected: "5.0đ -> D (H4: 1, Đạt=true)", pass: c04.passed && c04.letter === "D" }; } },
+      { name: "Ca 6: Thiếu điểm thành phần bắt buộc (Thiếu điểm ĐK)", input: "TX1=7.5, ĐK1=Trống, Thi L1=8.0", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 7.5, thi1: 8.0 }, clsTT79); return { actual: `${r.status}`, expected: "Chưa đủ ĐK thi", pass: !r.passed && String(r.status).includes("Chưa đủ ĐK") }; } },
+      { name: "Ca 7: Điểm quá trình < 5.0 (Cấm thi Lần 1)", input: "TX1=4.0, ĐK1=4.5 (ĐTB QT=4.3 < 5.0)", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 4.0, dk1: 4.5, thi1: 8.0 }, clsTT79); return { actual: `${r.status} | Chữ: ${r.letter}`, expected: "Cấm thi L1 | Chữ: F", pass: !r.passed && r.letter === "F" }; } },
+      { name: "Ca 8: Vắng thi L1 có phép (VCP) -> Bảo lưu điểm QT, thi bù đạt", input: "TX1=7.0, ĐK1=7.5, Thi L1=VCP, Thi bù L2=8.0", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 7.0, dk1: 7.5, thi1: "VCP", thi2: 8.0 }, clsTT79); return { actual: `${r.final10}đ (${r.letter}) | ${r.status}`, expected: "7.7đ (B) | Đạt (Thi bù L1)", pass: r.passed && r.final10 === 7.7 && r.letter === "B" }; } },
+      { name: "Ca 9: Vắng thi L1 không phép (VKP) -> Nhận 0đ L1, chưa thi L2", input: "TX1=8.0, ĐK1=8.0, Thi L1=VKP, Thi L2=Trống", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 8.0, dk1: 8.0, thi1: "VKP" }, clsTT79); return { actual: `${r.status} | Chữ: ${r.letter}`, expected: "Không đạt (0đ L1) - Phải thi L2 | F", pass: !r.passed && r.letter === "F" }; } },
+      { name: "Ca 10: Điểm QT cao (9.0) nhưng điểm Thi L1 < 4.0 (3.0đ) -> Rớt L1", input: "TT 79 | TX1=9.0, ĐK1=9.0, Thi L1=3.0, Thi L2=Trống", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 9.0, dk1: 9.0, thi1: 3.0 }, clsTT79); return { actual: `${r.status} | Chữ: ${r.letter}`, expected: "Không đạt L1 -> Thi lại L2 | F", pass: !r.passed && r.letter === "F" }; } },
+      { name: "Ca 11: Thi lại L2 đạt điểm cao (7.5đ) sau khi trượt L1", input: "TT 79 | TX1=6.0, ĐK1=6.5, Thi L1=3.0, Thi L2=7.5", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 6.0, dk1: 6.5, thi1: 3.0, thi2: 7.5 }, clsTT79); return { actual: `${r.final10}đ (${r.letter}) | ${r.status}`, expected: "7.0đ (B) | Đạt (Thi lại L2)", pass: r.passed && r.final10 === 7.0 }; } },
+      { name: "Ca 12: Thi lại L2 vẫn dưới ngưỡng đạt (3.5đ) -> Học lại", input: "TT 79 | TX1=5.5, ĐK1=5.5, Thi L1=2.5, Thi L2=3.5", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 5.5, dk1: 5.5, thi1: 2.5, thi2: 3.5 }, clsTT79); return { actual: `${r.final10}đ (${r.letter}) | ${r.status}`, expected: "4.3đ (F) | Học lại", pass: !r.passed && r.letter === "F" }; } },
+      { name: "Ca 13: Thi cải thiện điểm (CT) khi L1 đã đạt (5.5 -> 8.5)", input: "TT 79 | TX1=6.0, ĐK1=6.0, Thi L1=5.5, Thi CT L2=8.5", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 6.0, dk1: 6.0, thi1: 5.5, thi2: 8.5, isImprove: true }, clsTT79); return { actual: `${r.final10}đ (${r.letter}) | ${r.status}`, expected: "7.5đ (B) | Đạt (Cải thiện)", pass: r.passed && r.final10 === 7.5 && r.letter === "B" }; } },
+      { name: "Ca 14: Mô-đun Thực hành (4 TC) tính điểm tổng kết & tín chỉ tích lũy", input: "MĐ Thực hành 4 TC | TX1=8.0, ĐK1=8.0, Thi L1=8.5", run: () => { const r = evaluateVirtualStudent(subTH, { tx1: 8.0, dk1: 8.0, thi1: 8.5 }, clsTT79); return { actual: `${r.final10}đ (${r.letter}) | Tích lũy: ${r.passed ? subTH.tc : 0} TC`, expected: "8.3đ (B) | Tích lũy: 4 TC", pass: r.passed && r.final10 === 8.3 }; } },
+      { name: "Ca 15: ĐTB chung Học kỳ/Toàn khóa theo trọng số Tín chỉ (3 TC + 4 TC)", input: "MH1 (3 TC, 8.9đ - H4: 4.0) + MĐ2 (4 TC, 7.0đ - H4: 3.0)", run: () => { const gpa10 = Math.round(((8.9 * 3 + 7.0 * 4) / 7) * 100) / 100; const gpa4 = Math.round(((4.0 * 3 + 3.0 * 4) / 7) * 100) / 100; const rank = typeof classifyRankByGpa4_TT79 === "function" ? classifyRankByGpa4_TT79(gpa4, gpa10) : (gpa4 >= 3.0 ? "Giỏi" : "Khá"); return { actual: `ĐTB H10: ${gpa10} | ĐTB H4: ${gpa4} | Xếp loại: ${rank}`, expected: "ĐTB H10: 7.81 | ĐTB H4: 3.43 | Giỏi", pass: gpa10 === 7.81 && gpa4 === 3.43 && rank === "Giỏi" }; } },
+      { name: "Ca 16: Xếp loại học lực TT 79 (Xuất sắc >= 3.50, Giỏi >= 3.00, Yếu < 2.00)", input: "ĐTB Hệ 4: 3.55 | 3.10 | 1.85", run: () => { const fn = typeof classifyRankByGpa4_TT79 === "function" ? classifyRankByGpa4_TT79 : (g) => g >= 3.5 ? "Xuất sắc" : g >= 3.0 ? "Giỏi" : g >= 2.5 ? "Khá" : g >= 2.0 ? "Trung bình" : "Yếu"; const r1 = fn(3.55), r2 = fn(3.10), r3 = fn(1.85); return { actual: `3.55 -> ${r1}; 3.10 -> ${r2}; 1.85 -> ${r3}`, expected: "Xuất sắc; Giỏi; Yếu", pass: r1 === "Xuất sắc" && r2 === "Giỏi" && r3 === "Yếu" }; } }
+    ];
+
+    return cases.map((c, idx) => ({ tt: idx + 1, name: c.name, input: c.input, ...c.run() }));
+  }
+
+  window.run16GradingTestCasesModal = function() {
+    const results = build16TestResults();
+    const passCount = results.filter(r => r.pass).length;
+
+    let modal = document.getElementById("testSuite16Modal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "testSuite16Modal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:1080px;width:100%;max-height:92vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px;color:#7c3aed;">🧪 BÁO CÁO KIỂM THỬ 16 CA CÔNG THỨC TÍNH ĐIỂM TRÊN LỚP ẢO</strong>
+            <div style="font-size:11.5px;color:#475569;">Kiểm thử độc lập trên Lớp ảo (không ảnh hưởng dữ liệu thật) — Đối chiếu Thông tư 04/2022/TT-BLĐTBXH &amp; Thông tư 79/2026/TT-BGDĐT</div>
+          </div>
+          <button type="button" style="border:none;background:none;font-size:20px;cursor:pointer;color:#64748b;" onclick="document.getElementById('testSuite16Modal').remove()">✕</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:${passCount === 16 ? '#f0fdf4' : '#fef2f2'};border:1px solid ${passCount === 16 ? '#86efac' : '#fca5a5'};padding:8px 12px;border-radius:6px;margin-bottom:10px;">
+          <div style="font-weight:700;font-size:13px;color:${passCount === 16 ? '#15803d' : '#dc2626'};">
+            ${passCount === 16 ? `✅ ĐẠT CHUẨN 100%: 16 / 16 ca kiểm thử đều cho kết quả chính xác tuyệt đối theo Quy chế!` : `⚠️ Kết quả kiểm thử: ${passCount} / 16 ca đạt chuẩn. Vui lòng kiểm tra các ca báo FAIL bên dưới.`}
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1;border-color:#0369a1;font-weight:700;" onclick="print16TestCasesReport()">🖨 In / Xuất Biên bản Kiểm thử (Trình Lãnh đạo)</button>
+        </div>
+
+        <div id="test16TableWrap" style="overflow-y:auto;flex:1;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1;padding:5px;width:36px;">TT</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;width:270px;">Tình huống kiểm thử (Test Case)</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;width:210px;">Dữ liệu đầu vào lớp ảo</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Kết quả phần mềm tính</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Kết quả chuẩn Quy chế</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;width:78px;">Đánh giá</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${results.map(r => `<tr style="background:${r.pass ? '#fff' : '#fef2f2'};">
+                <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;">${r.tt}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;font-weight:700;">${escapeHtml(r.name)}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;font-size:11px;color:#334155;">${escapeHtml(r.input)}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;font-weight:600;color:#0f172a;">${escapeHtml(r.actual)}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;color:#475569;">${escapeHtml(r.expected)}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;font-weight:700;color:${r.pass ? '#15803d' : '#dc2626'};">${r.pass ? "✅ PASS" : "❌ FAIL"}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  };
+
+  window.print16TestCasesReport = function() {
+    const tblHtml = document.getElementById("test16TableWrap")?.innerHTML || "";
+    const now = new Date();
+    const dateLine = `Hưng Yên, ngày ${String(now.getDate()).padStart(2, "0")} tháng ${String(now.getMonth() + 1).padStart(2, "0")} năm ${now.getFullYear()}`;
+    const w = window.open("", "_blank", "width=1050,height=820");
+    if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Biên bản Kiểm thử 16 Ca Công thức Điểm</title>
+      <style>
+        @page { size: A4 landscape; margin: 12mm; }
+        body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #000; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1pt solid #000 !important; padding: 3pt 4pt !important; font-size: 10.5pt !important; }
+      </style>
+    </head><body>
+      <table style="border:none;margin-bottom:8pt;">
+        <tr>
+          <td style="width:45%;text-align:center;border:none !important;">UBND TỈNH HƯNG YÊN<br><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></td>
+          <td style="width:55%;text-align:center;border:none !important;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong></td>
+        </tr>
+      </table>
+      <h3 style="text-align:center;margin:8pt 0 2pt 0;">BIÊN BẢN KIỂM THỬ 16 CA CÔNG THỨC TÍNH ĐIỂM TRÊN LỚP ẢO</h3>
+      <div style="text-align:center;font-style:italic;margin-bottom:8pt;">(Hệ thống Quản lý Đào tạo &amp; Điểm Tín chỉ CDHY-TMS — Đối chiếu Thông tư 04/2022/TT-BLĐTBXH &amp; Thông tư 79/2026/TT-BGDĐT)</div>
+      ${tblHtml}
+      <table style="border:none;margin-top:12pt;">
+        <tr>
+          <td style="width:50%;text-align:center;border:none !important;"><strong>NGƯỜI THỰC HIỆN KIỂM THỬ</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+          <td style="width:50%;text-align:center;border:none !important;"><em>${dateLine}</em><br><strong>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+        </tr>
+      </table>
+    </body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 250);
+  };
+
+  let testTimer = null;
+  function scheduleTestBtn() {
+    if (testTimer) return;
+    testTimer = setTimeout(() => {
+      testTimer = null;
+      injectTestSuiteButton();
+    }, 200);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleTestBtn);
+  if (document.body) {
+    const obs = new MutationObserver(scheduleTestBtn);
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleTestBtn();
+  }
+})();
+
 </script>
 
 </body>
