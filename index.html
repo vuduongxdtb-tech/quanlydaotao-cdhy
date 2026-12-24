@@ -13054,6 +13054,49 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<style>
+  /* 1. TẠO MÀU SẮC NHẸ NHÀNG, NỔI BẬT CHO THANH CÁC TAB CHỨC NĂNG */
+  .tabs, .tab-bar, [role="tablist"] {
+    background: #f0f9ff !important;
+    padding: 5px 6px !important;
+    border-radius: 8px !important;
+    border: 1px solid #bae6fd !important;
+    gap: 5px !important;
+  }
+
+  .tab-btn, .tabs button, .tab-bar button, [role="tab"] {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #7dd3fc !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    padding: 6px 11px !important;
+    transition: all 0.15s ease !important;
+  }
+
+  .tab-btn:hover, .tabs button:hover, .tab-bar button:hover, [role="tab"]:hover {
+    background: #bae6fd !important;
+    color: #0c4a6e !important;
+    transform: translateY(-1px);
+  }
+
+  .tab-btn.active, .tabs button.active, .tab-bar button.active, [role="tab"].active, [aria-selected="true"] {
+    background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+    color: #ffffff !important;
+    border-color: #0369a1 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+  }
+
+  /* 2. ĐỔI TẤT CẢ THƯ MỤC ĐỊA ĐIỂM ĐÀO TẠO (PHỐ HIẾN, QUỲNH PHỤ, VIỆT TIẾN...) SANG MÀU XANH TƯƠI NHƯ TRÀ LÝ */
+  #orgTree > div[style*="border-radius:7px"] {
+    border-color: #38bdf8 !important;
+  }
+  #orgTree > div[style*="border-radius:7px"] > div:first-child {
+    background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+    color: #ffffff !important;
+  }
+</style>
 
 </body>
 </html>
