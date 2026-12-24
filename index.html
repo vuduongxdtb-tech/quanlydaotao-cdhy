@@ -14828,6 +14828,418 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<style>
+  /* BỐ CỤC TÁCH RIÊNG HỆ CAO ĐẲNG & HỆ TRUNG CẤP - PHÂN NHÓM NGÀNH NGHỀ CHUYÊN NGHIỆP */
+  .er-split-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .er-systems-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+  .er-system-box {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .er-system-box.sys-cd {
+    border-color: #7dd3fc;
+  }
+  .er-system-box.sys-tc {
+    border-color: #6ee7b7;
+  }
+  .er-system-header {
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .sys-cd .er-system-header {
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+  }
+  .sys-tc .er-system-header {
+    background: linear-gradient(135deg, #0d9488, #0f766e);
+  }
+  .er-system-body {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    background: #f8fafc;
+  }
+  .er-major-group {
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .er-major-title {
+    background: #f1f5f9;
+    padding: 4px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .er-class-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 5px;
+    padding: 6px;
+  }
+  .er-cls-item {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 7px !important;
+    margin: 0 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 4px !important;
+    background: #ffffff !important;
+    cursor: pointer;
+    font-size: 11px !important;
+    transition: all 0.12s ease;
+  }
+  .er-cls-item:hover {
+    border-color: #38bdf8 !important;
+    background: #f0f9ff !important;
+  }
+  .er-cls-item.checked {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+  }
+  .er-cls-count {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+(function splitExamClassesBySystemAndMajor() {
+  function escStr(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function inferMajorFromCode(code) {
+    const u = code.toUpperCase();
+    if (u.includes("MTT")) return "May thời trang";
+    if (u.includes("ĐTCN")) return "Điện tử công nghiệp";
+    if (u.includes("ĐCN")) return "Điện công nghiệp";
+    if (u.includes("KTML")) return "Cắt gọt kim loại";
+    if (u.includes("CNOT")) return "Công nghệ ô tô";
+    if (u.includes("CNTT")) return "Công nghệ thông tin";
+    return "Ngành / Nghề khác";
+  }
+
+  function buildSplitExamLayout() {
+    // Tìm các thẻ <label> chứa chữ "đủ ĐK thi" chưa được đưa vào khung phân tách
+    const rawLabels = Array.from(document.querySelectorAll("label")).filter(
+      l => (l.textContent || "").includes("đủ ĐK thi") && !l.closest(".er-split-wrapper")
+    );
+    if (rawLabels.length === 0) return;
+
+    const container = rawLabels[0].parentElement;
+    if (!container) return;
+
+    // Tra cứu thông tin Hệ & Ngành/Nghề chuẩn từ appState.classes
+    const classLookup = {};
+    if (typeof appState !== "undefined" && appState.classes) {
+      Object.values(appState.classes).forEach(c => {
+        if (c.code) classLookup[c.code.trim().toUpperCase()] = c;
+      });
+    }
+
+    const structure = {
+      CD: { title: "🎓 HỆ CAO ĐẲNG", cssClass: "sys-cd", majors: {}, totalClasses: 0 },
+      TC: { title: "🏫 HỆ TRUNG CẤP", cssClass: "sys-tc", majors: {}, totalClasses: 0 }
+    };
+
+    rawLabels.forEach(lbl => {
+      const cb = lbl.querySelector('input[type="checkbox"]');
+      const fullTxt = (lbl.textContent || "").trim();
+      const match = fullTxt.match(/^([^\(]+)\(([^\)]+)\)/);
+      const clsCode = match ? match[1].trim() : fullTxt;
+      const countTxt = match ? match[2].trim() : "";
+
+      const clsObj = classLookup[clsCode.toUpperCase()];
+      const sysRaw = clsObj && clsObj.system ? clsObj.system.toLowerCase() : "";
+      const isCD = sysRaw.includes("cao đẳng") || clsCode.toUpperCase().startsWith("CĐ");
+      const sysKey = isCD ? "CD" : "TC";
+
+      const majorName = (clsObj && clsObj.major && clsObj.major.trim())
+        ? clsObj.major.trim()
+        : inferMajorFromCode(clsCode);
+
+      if (!structure[sysKey].majors[majorName]) structure[sysKey].majors[majorName] = [];
+      structure[sysKey].majors[majorName].push({ lbl, cb, clsCode, countTxt });
+      structure[sysKey].totalClasses++;
+    });
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "er-split-wrapper";
+
+    // Thanh thống kê tổng hợp trên cùng
+    const topBar = document.createElement("div");
+    topBar.style.cssText = "background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e;padding:5px 10px;border-radius:5px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;";
+    wrapper.appendChild(topBar);
+
+    function refreshCounter() {
+      let totalSelectedCls = 0;
+      let totalSelectedSv = 0;
+      wrapper.querySelectorAll(".er-cls-item").forEach(item => {
+        const cb = item.querySelector('input[type="checkbox"]');
+        const checked = !!(cb && cb.checked);
+        item.classList.toggle("checked", checked);
+        if (checked) {
+          totalSelectedCls++;
+          const m = (item.dataset.countTxt || "").match(/^(\d+)/);
+          if (m) totalSelectedSv += parseInt(m[1], 10);
+        }
+      });
+      topBar.innerHTML = `
+        <span>📊 Đã chọn: <strong style="color:#0284c7;">${totalSelectedCls} lớp</strong> &nbsp;|&nbsp; Tổng thí sinh đủ ĐK thi: <strong style="color:#15803d;">${totalSelectedSv} HSSV</strong></span>
+        <span style="font-size:11px;font-weight:500;color:#475569;">Tách riêng Hệ Cao đẳng &amp; Hệ Trung cấp — Phân nhóm theo từng Ngành / Nghề</span>
+      `;
+    }
+
+    const sysGrid = document.createElement("div");
+    sysGrid.className = "er-systems-grid";
+
+    ["CD", "TC"].forEach(sysKey => {
+      const sysData = structure[sysKey];
+      if (sysData.totalClasses === 0) return;
+
+      const sysBox = document.createElement("div");
+      sysBox.className = `er-system-box ${sysData.cssClass}`;
+
+      const sysHeader = document.createElement("div");
+      sysHeader.className = "er-system-header";
+      sysHeader.innerHTML = `
+        <span>${sysData.title} (${sysData.totalClasses} lớp)</span>
+        <span style="display:flex;gap:4px;">
+          <button type="button" style="border:none;background:#fff;color:#0f172a;font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:4px;cursor:pointer;">Chọn cả hệ</button>
+          <button type="button" style="border:none;background:rgba(255,255,255,0.25);color:#fff;font-weight:600;font-size:10.5px;padding:2px 7px;border-radius:4px;cursor:pointer;">Bỏ hệ</button>
+        </span>
+      `;
+
+      const sysBody = document.createElement("div");
+      sysBody.className = "er-system-body";
+
+      Object.entries(sysData.majors).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([majorName, items]) => {
+        const majorCard = document.createElement("div");
+        majorCard.className = "er-major-group";
+
+        const majorHead = document.createElement("div");
+        majorHead.className = "er-major-title";
+        majorHead.innerHTML = `
+          <span>🏷️ Nghề: ${escStr(majorName)} (${items.length} lớp)</span>
+          <span style="display:flex;gap:3px;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:0px 5px;font-size:10px;background:#fff;border-color:#7dd3fc;color:#0369a1;">Chọn nghề</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:0px 5px;font-size:10px;background:#fff;color:#64748b;">Bỏ</button>
+          </span>
+        `;
+
+        const clsList = document.createElement("div");
+        clsList.className = "er-class-list";
+
+        items.sort((a, b) => a.clsCode.localeCompare(b.clsCode, "vi")).forEach(it => {
+          const { lbl, cb, clsCode, countTxt } = it;
+          lbl.className = "er-cls-item";
+          lbl.dataset.countTxt = countTxt;
+          lbl.innerHTML = "";
+
+          const left = document.createElement("span");
+          left.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-weight:700;color:#0f172a;white-space:nowrap;";
+          if (cb) {
+            cb.style.margin = "0";
+            cb.addEventListener("change", refreshCounter);
+            left.appendChild(cb);
+          }
+          left.appendChild(document.createTextNode(clsCode));
+
+          const badge = document.createElement("span");
+          badge.className = "er-cls-count";
+          badge.textContent = countTxt.replace("đủ ĐK thi", "đủ ĐK");
+
+          lbl.appendChild(left);
+          lbl.appendChild(badge);
+          clsList.appendChild(lbl);
+        });
+
+        const [btnMajorAll, btnMajorNone] = majorHead.querySelectorAll("button");
+        btnMajorAll.onclick = () => {
+          clsList.querySelectorAll('input[type="checkbox"]').forEach(c => {
+            if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+          });
+          refreshCounter();
+        };
+        btnMajorNone.onclick = () => {
+          clsList.querySelectorAll('input[type="checkbox"]').forEach(c => {
+            if (c.checked) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
+          });
+          refreshCounter();
+        };
+
+        majorCard.appendChild(majorHead);
+        majorCard.appendChild(clsList);
+        sysBody.appendChild(majorCard);
+      });
+
+      const [btnSysAll, btnSysNone] = sysHeader.querySelectorAll("button");
+      btnSysAll.onclick = () => {
+        sysBody.querySelectorAll('input[type="checkbox"]').forEach(c => {
+          if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+        });
+        refreshCounter();
+      };
+      btnSysNone.onclick = () => {
+        sysBody.querySelectorAll('input[type="checkbox"]').forEach(c => {
+          if (c.checked) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
+        });
+        refreshCounter();
+      };
+
+      sysBox.appendChild(sysHeader);
+      sysBox.appendChild(sysBody);
+      sysGrid.appendChild(sysBox);
+    });
+
+    wrapper.appendChild(sysGrid);
+    container.innerHTML = "";
+    container.style.maxHeight = "360px";
+    container.style.overflowY = "auto";
+    container.appendChild(wrapper);
+    refreshCounter();
+  }
+
+  let t = null;
+  function scheduleBuild() {
+    if (t) return;
+    t = setTimeout(() => { t = null; buildSplitExamLayout(); }, 100);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleBuild);
+  if (document.body) {
+    new MutationObserver(scheduleBuild).observe(document.body, { childList: true, subtree: true });
+    scheduleBuild();
+  }
+  setInterval(buildSplitExamLayout, 500);
+})();
+</script>
+<script>
+(function upgradeExamFormatSelectorFull() {
+  function initExamFormatBox() {
+    document.querySelectorAll("input, select").forEach(el => {
+      if (el.dataset.cdhyFormatDone === "1") return;
+      const parentTxt = (el.parentElement?.textContent || "").toLowerCase();
+      if (!parentTxt.includes("3. hình thức thi") && !parentTxt.includes("hình thức thi:")) return;
+
+      const curVal = (el.value || "Tự luận").trim();
+      const origId = el.id || "";
+      const origClass = el.className || "";
+      const origStyle = el.getAttribute("style") || "width:100%;";
+
+      // Tạo hộp chọn chuẩn hiện đủ 5 hình thức thi + ô nhập tay khi chọn "Khác"
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex; flex-direction:column; gap:4px; width:100%;";
+
+      const sel = document.createElement("select");
+      if (origId) sel.id = origId;
+      sel.className = origClass;
+      sel.setAttribute("style", origStyle);
+      sel.dataset.cdhyFormatDone = "1";
+      sel.innerHTML = `
+        <option value="Tự luận">Tự luận</option>
+        <option value="Trắc nghiệm">Trắc nghiệm</option>
+        <option value="Trắc nghiệm kết hợp tự luận">Trắc nghiệm kết hợp tự luận</option>
+        <option value="Thực hành">Thực hành</option>
+        <option value="OTHER">Khác (Tự đánh)...</option>
+      `;
+
+      const customInp = document.createElement("input");
+      customInp.type = "text";
+      customInp.className = origClass;
+      customInp.placeholder = "Nhập hình thức thi khác...";
+      customInp.style.cssText = "display:none; width:100%; padding:4px 7px; border:1.5px solid #0284c7; border-radius:4px; font-weight:600;";
+      customInp.dataset.cdhyFormatDone = "1";
+
+      const presetVals = ["Tự luận", "Trắc nghiệm", "Trắc nghiệm kết hợp tự luận", "Thực hành"];
+      if (presetVals.includes(curVal)) {
+        sel.value = curVal;
+      } else if (curVal) {
+        const opt = document.createElement("option");
+        opt.dataset.customOpt = "1";
+        opt.value = curVal;
+        opt.textContent = `Khác: ${curVal}`;
+        sel.appendChild(opt);
+        sel.value = curVal;
+        customInp.value = curVal;
+        customInp.style.display = "block";
+      }
+
+      sel.addEventListener("change", () => {
+        if (sel.value === "OTHER") {
+          customInp.style.display = "block";
+          customInp.focus();
+        } else {
+          customInp.style.display = "none";
+        }
+      });
+
+      customInp.addEventListener("input", () => {
+        const txt = customInp.value.trim();
+        let opt = sel.querySelector('option[data-custom-opt="1"]');
+        if (!opt) {
+          opt = document.createElement("option");
+          opt.dataset.customOpt = "1";
+          sel.appendChild(opt);
+        }
+        opt.value = txt;
+        opt.textContent = txt ? `Khác: ${txt}` : "Khác (Tự đánh)...";
+        sel.value = txt;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      el.replaceWith(wrap);
+      wrap.appendChild(sel);
+      wrap.appendChild(customInp);
+    });
+  }
+
+  let t = null;
+  function schedule() {
+    if (t) return;
+    t = setTimeout(() => { t = null; initExamFormatBox(); }, 100);
+  }
+  document.addEventListener("DOMContentLoaded", schedule);
+  if (document.body) {
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+})();
+</script>
 
 </body>
 </html>
