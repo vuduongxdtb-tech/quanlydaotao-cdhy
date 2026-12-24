@@ -12684,18 +12684,22 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     const reg = window.getActiveClassRegulation();
     const isOld = reg === "TT04_2022";
 
-    document.querySelectorAll("span, div, p, small, strong").forEach(el => {
-      if (el.children.length > 0) return;
-      const txt = el.textContent || "";
-
-      // 1. Đồng bộ dòng Tính chất GPA ở thanh thông tin môn học
+    // 1. Duyệt trực tiếp mọi nút chữ thuần túy (bỏ qua việc thẻ cha có chứa <strong> hay <span> con)
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      const txt = node.nodeValue || "";
       if (txt.includes("Tính điểm tích lũy GPA (")) {
-        el.textContent = isOld
+        node.nodeValue = isOld
           ? txt.replace(/Tính điểm tích lũy GPA \([^)]+\)/, "Tính điểm tích lũy GPA (TT 04/2022/TT-BLĐTBXH - Quy chế cũ, đạt ≥ 5,0đ)")
           : txt.replace(/Tính điểm tích lũy GPA \([^)]+\)/, "Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT - Quy chế mới, đạt ≥ 4,0đ)");
       }
+    }
 
-      // 2. Đồng bộ dòng ví dụ làm tròn 1 số lẻ trước khi quy đổi chữ
+    // 2. Đồng bộ dòng đóng khung ví dụ làm tròn 1 số lẻ trước khi quy đổi chữ
+    document.querySelectorAll("span, div, p, small, strong").forEach(el => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
       if (txt.startsWith("Làm tròn 1 số lẻ trước khi quy đổi chữ")) {
         el.textContent = isOld
           ? "Làm tròn 1 số lẻ trước khi quy đổi chữ theo TT 04/2022 (VD: 4,94 → 4,9 → F; 4,96 → 5,0 → D)"
@@ -12704,7 +12708,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     });
   };
 
-  // Gắn kích hoạt tức thì ngay khi bấm nút Áp dụng chuyển đổi Quy chế trong hộp thoại
+  // Gắn kích hoạt tức thì ngay khi bấm nút Áp dụng chuyển đổi Quy chế
   const origApply = window.applyClassRegulation;
   if (typeof origApply === "function") {
     window.applyClassRegulation = function(applyToWholeCohort) {
@@ -12733,6 +12737,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+
 
 </body>
 </html>
