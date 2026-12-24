@@ -13437,6 +13437,47 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function polishTab1Labels() {
+  function cleanLabels() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      let txt = node.nodeValue || "";
+      let changed = false;
+
+      // 1. Bỏ cụm chữ "không giới hạn" (kể cả dấu ngoặc đơn hoặc dấu gạch nối đi kèm)
+      if (/không giới hạn/i.test(txt)) {
+        txt = txt
+          .replace(/\s*\(\s*không giới hạn\s*\)/gi, "")
+          .replace(/\s*[-–—]\s*không giới hạn/gi, "")
+          .replace(/\s*không giới hạn\s*/gi, " ");
+        changed = true;
+      }
+
+      // 2. Đổi "Danh sách sinh viên" / "danh sách sinh viên" -> "Danh sách HSSV"
+      if (/danh sách sinh viên/i.test(txt)) {
+        txt = txt.replace(/danh sách sinh viên/gi, "Danh sách HSSV");
+        changed = true;
+      }
+
+      if (changed) node.nodeValue = txt;
+    }
+  }
+
+  let timer = null;
+  function scheduleClean() {
+    if (timer) return;
+    timer = setTimeout(() => { timer = null; cleanLabels(); }, 120);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleClean);
+  if (document.body) {
+    new MutationObserver(scheduleClean).observe(document.body, { childList: true, subtree: true });
+    scheduleClean();
+  }
+})();
+</script>
 
 </body>
 </html>
