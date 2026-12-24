@@ -14655,6 +14655,179 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setInterval(cleanLoginScreen, 200);
 })();
 </script>
+<script>
+(function fixExamFormatDatalistAndClassGrid() {
+  // 1. Nạp đủ 5 lựa chọn chuẩn vào danh sách gợi ý (<datalist>) của ô "3. Hình thức thi:"
+  function updateExamFormatDatalist() {
+    document.querySelectorAll("input").forEach(inp => {
+      const boxTxt = (inp.parentElement?.textContent || "").toLowerCase();
+      if (!boxTxt.includes("hình thức thi")) return;
+
+      let listId = inp.getAttribute("list");
+      let dl = listId ? document.getElementById(listId) : null;
+      if (!dl) {
+        listId = "cdhyExamFormatsDatalist";
+        dl = document.getElementById(listId);
+        if (!dl) {
+          dl = document.createElement("datalist");
+          dl.id = listId;
+          document.body.appendChild(dl);
+        }
+        inp.setAttribute("list", listId);
+      }
+
+      if (dl.options.length < 5) {
+        dl.innerHTML = `
+          <option value="Tự luận"></option>
+          <option value="Trắc nghiệm"></option>
+          <option value="Trắc nghiệm kết hợp tự luận"></option>
+          <option value="Thực hành"></option>
+          <option value="Khác (Tự nhập vào ô trên)"></option>
+        `;
+      }
+      inp.placeholder = "Chọn hoặc tự gõ Hình thức thi...";
+    });
+  }
+
+  // 2. Tự động gom nhóm khung "5. Tích chọn các lớp ghép chung ca thi" theo từng Nghề mỗi khi đổi môn
+  function regroupExamClassesByMajor() {
+    const labels = Array.from(document.querySelectorAll("label")).filter(l => (l.textContent || "").includes("đủ ĐK thi"));
+    if (labels.length === 0) return;
+
+    const container = labels[0].parentElement;
+    // Chỉ bỏ qua nếu khung lưới phân nhóm đang hiển thị sẵn
+    if (!container || container.querySelector(".er-grouped-wrapper")) return;
+
+    const classesMap = {};
+    if (typeof appState !== "undefined" && appState.classes) {
+      Object.values(appState.classes).forEach(c => {
+        if (c.code) classesMap[c.code.trim()] = c;
+      });
+    }
+
+    const groups = {};
+    labels.forEach(lbl => {
+      const cb = lbl.querySelector('input[type="checkbox"]');
+      const rawText = (lbl.textContent || "").trim();
+      const match = rawText.match(/^([^\(]+)\(([^\)]+)\)/);
+      const clsCode = match ? match[1].trim() : rawText;
+      const countInfo = match ? match[2].trim() : "";
+
+      const clsObj = classesMap[clsCode];
+      const majorName = clsObj && clsObj.major ? clsObj.major.trim() : "Các lớp học phần";
+      if (!groups[majorName]) groups[majorName] = [];
+      groups[majorName].push({ lbl, cb, clsCode, countInfo });
+    });
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "er-grouped-wrapper";
+
+    const summaryBar = document.createElement("div");
+    summaryBar.style.cssText = "background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e;padding:5px 10px;border-radius:5px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;";
+    wrapper.appendChild(summaryBar);
+
+    function updateSummary() {
+      let checkedClasses = 0;
+      let totalEligible = 0;
+      wrapper.querySelectorAll(".er-class-pill").forEach(pill => {
+        const cb = pill.querySelector('input[type="checkbox"]');
+        const isChecked = cb && cb.checked;
+        pill.classList.toggle("is-checked", !!isChecked);
+        if (isChecked) {
+          checkedClasses++;
+          const m = (pill.dataset.countInfo || "").match(/^(\d+)/);
+          if (m) totalEligible += parseInt(m[1], 10);
+        }
+      });
+      summaryBar.innerHTML = `
+        <span>📊 Đã chọn: <strong style="color:#0284c7;">${checkedClasses} lớp</strong> &nbsp;|&nbsp; Tổng thí sinh đủ điều kiện dự thi: <strong style="color:#15803d;">${totalEligible} HSSV</strong></span>
+        <span style="font-weight:500;color:#475569;font-size:11px;">(Phân nhóm gọn gàng theo từng Ngành / Nghề)</span>
+      `;
+    }
+
+    Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([majorName, items]) => {
+      const card = document.createElement("div");
+      card.className = "er-major-card";
+
+      const header = document.createElement("div");
+      header.className = "er-major-header";
+      header.innerHTML = `
+        <span>🏷️ Ngành / Nghề: ${escapeHtml(majorName)} (${items.length} lớp)</span>
+        <span style="display:flex;gap:4px;">
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px;font-size:10.5px;background:#fff;border-color:#7dd3fc;color:#0369a1;">Chọn cả nghề</button>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px;font-size:10.5px;background:#fff;color:#64748b;">Bỏ nghề</button>
+        </span>
+      `;
+
+      const grid = document.createElement("div");
+      grid.className = "er-major-grid";
+
+      items.sort((a, b) => a.clsCode.localeCompare(b.clsCode, "vi")).forEach(item => {
+        const { lbl, cb, clsCode, countInfo } = item;
+        lbl.className = "er-class-pill";
+        lbl.dataset.countInfo = countInfo;
+        lbl.innerHTML = "";
+
+        const leftSpan = document.createElement("span");
+        leftSpan.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        if (cb) {
+          cb.style.margin = "0";
+          cb.addEventListener("change", updateSummary);
+          leftSpan.appendChild(cb);
+        }
+        leftSpan.appendChild(document.createTextNode(clsCode));
+
+        const rightBadge = document.createElement("span");
+        rightBadge.className = "er-pill-badge";
+        rightBadge.textContent = countInfo.replace("đủ ĐK thi", "đủ ĐK");
+
+        lbl.appendChild(leftSpan);
+        lbl.appendChild(rightBadge);
+        grid.appendChild(lbl);
+      });
+
+      const [btnAll, btnNone] = header.querySelectorAll("button");
+      btnAll.onclick = () => {
+        grid.querySelectorAll('input[type="checkbox"]').forEach(c => {
+          if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+        });
+        updateSummary();
+      };
+      btnNone.onclick = () => {
+        grid.querySelectorAll('input[type="checkbox"]').forEach(c => {
+          if (c.checked) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
+        });
+        updateSummary();
+      };
+
+      card.appendChild(header);
+      card.appendChild(grid);
+      wrapper.appendChild(card);
+    });
+
+    container.innerHTML = "";
+    container.style.maxHeight = "310px";
+    container.appendChild(wrapper);
+    updateSummary();
+  }
+
+  let timer = null;
+  function scheduleFix() {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      updateExamFormatDatalist();
+      regroupExamClassesByMajor();
+    }, 100);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleFix);
+  if (document.body) {
+    new MutationObserver(scheduleFix).observe(document.body, { childList: true, subtree: true });
+    scheduleFix();
+  }
+})();
+</script>
 
 </body>
 </html>
