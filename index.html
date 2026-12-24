@@ -13251,6 +13251,192 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   };
 })();
 </script>
+<style>
+  /* 1. THU GỌN CHIỀU CAO DÒNG & KHOẢNG ĐỆM CHO TOÀN BỘ BẢNG BIỂU Ở MỌI TAB */
+  table {
+    border-collapse: collapse !important;
+  }
+  table th,
+  table td {
+    padding: 2px 4px !important;
+    line-height: 1.18 !important;
+    vertical-align: middle !important;
+  }
+  table thead th {
+    white-space: normal !important;
+    line-height: 1.12 !important;
+    padding: 3px 3px !important;
+  }
+  table tbody tr {
+    height: 22px !important;
+  }
+
+  /* 2. ÉP CỘT MÃ HSSV & HỌ VÀ TÊN LUÔN NẰM TRÊN 1 DÒNG DUY NHẤT Ở MỌI BẢNG */
+  .col-nowrap-id {
+    white-space: nowrap !important;
+    min-width: 78px !important;
+    text-align: center !important;
+  }
+  .col-nowrap-name {
+    white-space: nowrap !important;
+    min-width: 150px !important;
+    text-align: left !important;
+  }
+
+  /* 3. TỰ ĐỘNG CO CỠ CHỮ THEO ĐỘ RỘNG & SỐ LƯỢNG CỘT CỦA BẢNG */
+  table.tbl-dense-md th, table.tbl-dense-md td {
+    font-size: 11px !important;
+    padding: 2px 3px !important;
+  }
+  table.tbl-dense-lg th, table.tbl-dense-lg td {
+    font-size: 10px !important;
+    padding: 1.5px 2px !important;
+    letter-spacing: -0.2px;
+  }
+  table.tbl-dense-lg .col-nowrap-name {
+    min-width: 135px !important;
+  }
+
+  /* Thu gọn ô nhập điểm/số liệu để không làm phình dòng */
+  table td input[type="text"],
+  table td input[type="number"],
+  table td select {
+    height: 19px !important;
+    padding: 0 2px !important;
+    font-size: 11px !important;
+  }
+
+  /* 4. CHUẨN THỂ THỨC VĂN BẢN KHI IN TRỰC TIẾP TRÊN TRANG */
+  @media print {
+    table {
+      width: 100% !important;
+      font-family: "Times New Roman", Times, serif !important;
+    }
+    table th, table td {
+      border: 1pt solid #000 !important;
+      color: #000 !important;
+      padding: 1.5pt 2.5pt !important;
+      line-height: 1.12 !important;
+    }
+    table.tbl-dense-md th, table.tbl-dense-md td {
+      font-size: 9.5pt !important;
+    }
+    table.tbl-dense-lg th, table.tbl-dense-lg td {
+      font-size: 8.5pt !important;
+    }
+    .col-nowrap-id, .col-nowrap-name {
+      white-space: nowrap !important;
+    }
+  }
+</style>
+
+<script>
+(function enforceGlobalTableTypography() {
+  // 1. Tự động quét mọi bảng ở tất cả các Tab: nhận diện đúng cột Mã SV, Họ tên và số lượng cột để co chữ
+  function normalizeAllTables() {
+    document.querySelectorAll("table").forEach(tbl => {
+      const headerRows = tbl.querySelectorAll("thead tr");
+      if (headerRows.length === 0) return;
+
+      // Tính tổng số cột thực tế của bảng (kể cả colspan)
+      let maxCols = 0;
+      headerRows.forEach(tr => {
+        let count = 0;
+        tr.querySelectorAll("th, td").forEach(cell => {
+          count += parseInt(cell.getAttribute("colspan") || "1", 10);
+        });
+        if (count > maxCols) maxCols = count;
+      });
+
+      // Bảng từ 10-14 cột -> co chữ vừa (11px / 9.5pt); từ 15 cột trở lên -> co chữ nhỏ (10px / 8.5pt)
+      tbl.classList.toggle("tbl-dense-md", maxCols >= 10 && maxCols <= 14);
+      tbl.classList.toggle("tbl-dense-lg", maxCols >= 15);
+
+      // Xác định chính xác vị trí cột Mã HSSV và Họ và tên dựa trên tiêu đề cột
+      const firstRowCells = Array.from(headerRows[0].querySelectorAll("th, td"));
+      const idColIndexes = [];
+      const nameColIndexes = [];
+      let colCursor = 0;
+
+      firstRowCells.forEach(cell => {
+        const span = parseInt(cell.getAttribute("colspan") || "1", 10);
+        const txt = (cell.textContent || "").toLowerCase().trim();
+        if (span === 1) {
+          if (txt.includes("mã sv") || txt.includes("mã hssv") || txt === "mã số" || txt === "sbd") {
+            idColIndexes.push(colCursor);
+          } else if (txt.includes("họ và tên") || txt.includes("họ tên")) {
+            nameColIndexes.push(colCursor);
+          }
+        }
+        colCursor += span;
+      });
+
+      // Áp dụng khóa 1 dòng cho tất cả các ô dữ liệu thuộc cột Mã SV & Họ tên
+      if (idColIndexes.length > 0 || nameColIndexes.length > 0) {
+        tbl.querySelectorAll("tbody tr").forEach(tr => {
+          const tds = tr.querySelectorAll("td");
+          idColIndexes.forEach(idx => {
+            if (tds[idx] && !tds[idx].classList.contains("col-nowrap-id")) {
+              tds[idx].classList.add("col-nowrap-id");
+            }
+          });
+          nameColIndexes.forEach(idx => {
+            if (tds[idx] && !tds[idx].classList.contains("col-nowrap-name")) {
+              tds[idx].classList.add("col-nowrap-name");
+            }
+          });
+        });
+      }
+    });
+  }
+
+  // 2. Tự động chèn CSS chuẩn thể thức bảng biểu vào TẤT CẢ các cửa sổ In / Xuất biểu mẫu (window.open)
+  const origWindowOpen = window.open;
+  window.open = function(...args) {
+    const win = origWindowOpen.apply(this, args);
+    if (win && win.document) {
+      const origWrite = win.document.write.bind(win.document);
+      win.document.write = function(htmlStr) {
+        const printInjectCss = `
+          <style>
+            table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+            th, td { border: 1pt solid #000 !important; padding: 2pt 3pt !important; line-height: 1.15 !important; vertical-align: middle !important; }
+            tr { height: auto !important; }
+            td:nth-child(2), td:nth-child(3), td:nth-child(4), td:nth-child(5) { white-space: nowrap !important; }
+            @media print {
+              th, td { font-size: 9.5pt !important; }
+            }
+          </style>
+        `;
+        let enhancedHtml = String(htmlStr || "");
+        if (enhancedHtml.includes("</head>")) {
+          enhancedHtml = enhancedHtml.replace("</head>", printInjectCss + "</head>");
+        } else {
+          enhancedHtml = printInjectCss + enhancedHtml;
+        }
+        return origWrite(enhancedHtml);
+      };
+    }
+    return win;
+  };
+
+  let normTimer = null;
+  function scheduleNormalize() {
+    if (normTimer) return;
+    normTimer = setTimeout(() => {
+      normTimer = null;
+      normalizeAllTables();
+    }, 150);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleNormalize);
+  if (document.body) {
+    const obs = new MutationObserver(scheduleNormalize);
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleNormalize();
+  }
+})();
+</script>
 
 </body>
 </html>
