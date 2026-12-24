@@ -15297,6 +15297,196 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     gap: 6px !important;
   }
 </style>
+<style>
+  /* SỬA LỖI TRÀN LỀ TRÁI & TÁI BỐ CỤC THẺ THÔNG TIN LỚP CÂN ĐỐI 2 CỘT */
+  .main-content, #mainContent {
+    margin-left: 0 !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    box-sizing: border-box !important;
+  }
+
+  .main-content > .card:first-child,
+  .class-header-card {
+    position: relative !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 10px 14px !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr) !important;
+    gap: 12px !important;
+    align-items: center !important;
+    background: linear-gradient(to right, #ffffff, #f8fafc) !important;
+  }
+
+  .cdhy-header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .cdhy-header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    border-left: 1px dashed #cbd5e1;
+    padding-left: 12px;
+  }
+
+  .cdhy-mini-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+
+  .cdhy-stat-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 5px 6px;
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .cdhy-stat-num {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0369a1;
+    line-height: 1.2;
+  }
+
+  .cdhy-stat-lbl {
+    font-size: 10px;
+    color: #64748b;
+    font-weight: 600;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+
+  .cdhy-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    width: 100%;
+  }
+
+  @media (max-width: 1050px) {
+    .main-content > .card:first-child,
+    .class-header-card {
+      grid-template-columns: 1fr !important;
+    }
+    .cdhy-header-right {
+      border-left: none;
+      border-top: 1px dashed #cbd5e1;
+      padding-left: 0;
+      padding-top: 8px;
+      align-items: stretch;
+    }
+  }
+</style>
+
+<script>
+(function balanceClassHeaderLayout() {
+  function rebuildHeaderColumns() {
+    const headerCard = document.querySelector(".main-content > .card:first-child, .class-header-card");
+    if (!headerCard) return;
+
+    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const totalStudents = cls && Array.isArray(cls.students) ? cls.students.length : 0;
+    const totalSubjects = cls && Array.isArray(cls.subjects) ? cls.subjects.length : 0;
+    const totalCredits = cls && Array.isArray(cls.subjects)
+      ? cls.subjects.reduce((s, m) => s + Number(m.tc || 0), 0)
+      : 0;
+    const campusName = cls && cls.campus ? cls.campus : "Trà Lý";
+
+    // Gom các phần tử gốc bên trái vào cột trái nếu chưa gom
+    let leftCol = headerCard.querySelector(".cdhy-header-left");
+    let rightCol = headerCard.querySelector(".cdhy-header-right");
+
+    if (!leftCol) {
+      leftCol = document.createElement("div");
+      leftCol.className = "cdhy-header-left";
+      rightCol = document.createElement("div");
+      rightCol.className = "cdhy-header-right";
+
+      const actionWrap = document.createElement("div");
+      actionWrap.className = "cdhy-header-actions";
+
+      const children = Array.from(headerCard.children);
+      children.forEach(ch => {
+        if (ch.id === "activeClassRegPill") {
+          leftCol.appendChild(ch);
+          return;
+        }
+        // Tách cụm nút Sửa lớp / Xóa lớp / In Biểu mẫu sang cột phải
+        const btns = ch.querySelectorAll("button");
+        const isActionRow = btns.length >= 2 && Array.from(btns).some(b =>
+          (b.textContent || "").includes("Sửa lớp") ||
+          (b.textContent || "").includes("Xóa lớp") ||
+          (b.textContent || "").includes("In Biểu mẫu")
+        );
+        if (isActionRow) {
+          actionWrap.appendChild(ch);
+        } else {
+          leftCol.appendChild(ch);
+        }
+      });
+
+      const statsGrid = document.createElement("div");
+      statsGrid.className = "cdhy-mini-stats";
+      statsGrid.id = "cdhyHeaderMiniStats";
+
+      rightCol.appendChild(statsGrid);
+      rightCol.appendChild(actionWrap);
+
+      headerCard.innerHTML = "";
+      headerCard.appendChild(leftCol);
+      headerCard.appendChild(rightCol);
+    }
+
+    const statsBox = document.getElementById("cdhyHeaderMiniStats");
+    if (statsBox) {
+      statsBox.innerHTML = `
+        <div class="cdhy-stat-box">
+          <div class="cdhy-stat-num">${totalStudents}</div>
+          <div class="cdhy-stat-lbl">Sĩ số HSSV</div>
+        </div>
+        <div class="cdhy-stat-box">
+          <div class="cdhy-stat-num" style="color:#0d9488;">${totalSubjects}</div>
+          <div class="cdhy-stat-lbl">Học phần / MĐ</div>
+        </div>
+        <div class="cdhy-stat-box">
+          <div class="cdhy-stat-num" style="color:#7c3aed;">${totalCredits} TC</div>
+          <div class="cdhy-stat-lbl">Tổng tín chỉ</div>
+        </div>
+        <div class="cdhy-stat-box">
+          <div class="cdhy-stat-num" style="color:#b45309;font-size:12px;">🏢 ${escapeHtml(campusName)}</div>
+          <div class="cdhy-stat-lbl">Cơ sở đào tạo</div>
+        </div>
+      `;
+    }
+  }
+
+  let t = null;
+  function schedule() {
+    if (t) return;
+    t = setTimeout(() => { t = null; rebuildHeaderColumns(); }, 100);
+  }
+
+  document.addEventListener("DOMContentLoaded", schedule);
+  if (document.body) {
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+})();
+</script>
 
 </body>
 </html>
