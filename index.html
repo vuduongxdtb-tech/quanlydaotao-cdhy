@@ -11844,24 +11844,37 @@ function exportAppealFormExcel() {
   let isApplying = false;
 
   // 1. Ẩn danh sách 161 cán bộ ở Cổng đăng nhập công khai trước khi xác thực thành công
+   // 1. Giữ nguyên ô chọn Vai trò truy cập; chỉ ẩn danh sách 161 cán bộ ở ô chọn Giảng viên
   function maskLoginTeacherList() {
     const loginScreen = document.getElementById("loginScreen");
     if (!loginScreen) return;
     const isLoggedIn = typeof currentSession !== "undefined" && currentSession && currentSession.role;
-    loginScreen.querySelectorAll("select, datalist").forEach(el => {
-      if (el.id === "loginRole" || el.name === "role") return;
+    const selects = Array.from(loginScreen.querySelectorAll("select"));
+
+    selects.forEach((el, idx) => {
+      // Bỏ qua ô đầu tiên ("Vai trò truy cập") để giữ nguyên 5 lựa chọn vai trò
+      if (idx === 0 || el.id === "loginRole" || el.name === "role" || el.options.length <= 6) return;
+
       if (!isLoggedIn) {
         if (!el.dataset.originalHtml) el.dataset.originalHtml = el.innerHTML;
-        if (el.tagName === "SELECT" && el.options.length > 5) {
-          el.innerHTML = `<option value="">-- Nhập Mã cán bộ / Giảng viên để đăng nhập --</option>`;
-        } else if (el.tagName === "DATALIST" && el.innerHTML !== "") {
-          el.innerHTML = "";
-        }
+        el.innerHTML = `<option value="">-- Nhập Mã cán bộ / Giảng viên ở ô bên dưới --</option>`;
+        el.style.display = "none";
       } else if (el.dataset.originalHtml && el.innerHTML !== el.dataset.originalHtml) {
         el.innerHTML = el.dataset.originalHtml;
+        el.style.display = "";
+      }
+    });
+
+    loginScreen.querySelectorAll("datalist").forEach(dl => {
+      if (!isLoggedIn) {
+        if (!dl.dataset.originalHtml) dl.dataset.originalHtml = dl.innerHTML;
+        dl.innerHTML = "";
+      } else if (dl.dataset.originalHtml) {
+        dl.innerHTML = dl.dataset.originalHtml;
       }
     });
   }
+
 
   // 2. Áp dụng trạng thái bảo mật cho chế độ Chỉ xem (GUEST) - có khóa chống lặp vô hạn
   function applyGuestPrivacyMode() {
