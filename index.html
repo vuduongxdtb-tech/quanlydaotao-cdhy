@@ -13097,6 +13097,160 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     color: #ffffff !important;
   }
 </style>
+<script>
+(function enhanceSmartCampusClassCreator() {
+  window.createClassAtCampus = function(campusName) {
+    if (typeof appState === "undefined" || !appState.classes) return;
+    const allClasses = Object.values(appState.classes);
+
+    // Lấy danh sách các Ngành/Nghề và Khóa học đang có trong hệ thống để chọn nhanh
+    const existingMajors = Array.from(new Set(allClasses.map(c => (c.major || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
+    const existingCohorts = Array.from(new Set(["K66B", "K67", "K68", ...allClasses.map(c => String(c.cohort || "").trim()).filter(Boolean)]));
+
+    let modal = document.getElementById("smartCreateClassModal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "smartCreateClassModal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:520px;width:100%;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:12px;">
+          <strong style="font-size:14.5px;color:#0369a1;">🎓 TẠO LỚP MỚI TẠI CƠ SỞ: ${escapeHtml(campusName).toUpperCase()}</strong>
+          <button type="button" style="border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;" onclick="document.getElementById('smartCreateClassModal').remove()">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <div>
+            <label style="font-weight:700;display:block;margin-bottom:3px;">Mã lớp mới <span style="color:#dc2626;">*</span></label>
+            <input type="text" id="scClassCode" placeholder="VD: CĐ ĐCN1-K67" style="width:100%;padding:5px 8px;font-weight:700;" />
+          </div>
+          <div>
+            <label style="font-weight:700;display:block;margin-bottom:3px;">Hệ đào tạo</label>
+            <select id="scClassSystem" style="width:100%;padding:5px 8px;">
+              <option value="Cao đẳng">Cao đẳng (3 năm)</option>
+              <option value="Trung cấp">Trung cấp (2 năm)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <div>
+            <label style="font-weight:700;display:block;margin-bottom:3px;">Khóa học</label>
+            <input type="text" id="scClassCohort" list="scCohortList" value="K67" style="width:100%;padding:5px 8px;font-weight:600;" oninput="autoPreviewClassReg()" />
+            <datalist id="scCohortList">
+              ${existingCohorts.map(ch => `<option value="${escapeHtml(ch)}"></option>`).join("")}
+            </datalist>
+          </div>
+          <div>
+            <label style="font-weight:700;display:block;margin-bottom:3px;">Năm nhập học</label>
+            <input type="number" id="scStartYear" value="2027" style="width:100%;padding:5px 8px;" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label style="font-weight:700;display:block;margin-bottom:3px;">Ngành / Nghề đào tạo (Chọn sẵn hoặc gõ mới) <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="scClassMajor" list="scMajorList" placeholder="Chọn hoặc nhập tên Ngành/Nghề..." value="${escapeHtml(existingMajors[0] || '')}" style="width:100%;padding:5px 8px;font-weight:600;" oninput="autoFilterTemplateClasses()" />
+          <datalist id="scMajorList">
+            ${existingMajors.map(mj => `<option value="${escapeHtml(mj)}"></option>`).join("")}
+          </datalist>
+        </div>
+
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:8px 10px;margin-bottom:10px;">
+          <label style="font-weight:700;color:#0369a1;display:block;margin-bottom:4px;">📋 Nhân bản Khung chương trình từ lớp mẫu (Tùy chọn):</label>
+          <select id="scTemplateClass" style="width:100%;padding:5px 8px;background:#fff;">
+            <option value="">-- Không nhân bản (Tạo lớp trống tự nhập môn) --</option>
+            ${allClasses.sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "vi")).map(c =>
+              `<option value="${escapeHtml(c.id)}">Sao chép khung chương trình lớp ${escapeHtml(c.code)} (${escapeHtml(c.major || '')} - ${(c.subjects || []).length} môn)</option>`
+            ).join("")}
+          </select>
+          <div style="font-size:11px;color:#475569;margin-top:4px;">Giữ nguyên danh sách môn học/mô-đun, tín chỉ và số giờ LT/TH/KT (không sao chép danh sách sinh viên và điểm).</div>
+        </div>
+
+        <div id="scRegPreview" style="font-size:11.5px;padding:6px 8px;border-radius:5px;background:#f0fdf4;border:1px solid #86efac;color:#166534;margin-bottom:12px;">
+          📜 Quy chế áp dụng tự động: <strong>Thông tư 79/2026/TT-BGDĐT (Quy chế mới)</strong>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('smartCreateClassModal').remove()">Hủy bỏ</button>
+          <button type="button" class="btn btn-primary btn-sm" style="background:#0284c7;border-color:#0284c7;font-weight:700;padding:5px 14px;" onclick="submitSmartCreateClass('${escapeHtml(campusName).replace(/'/g, "\\'")}')">✅ Tạo lớp tại ${escapeHtml(campusName)}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    autoFilterTemplateClasses();
+  };
+
+  window.autoPreviewClassReg = function() {
+    const coh = (document.getElementById("scClassCohort")?.value || "").trim();
+    const box = document.getElementById("scRegPreview");
+    if (!box) return;
+    const isOld = /66|65|64/i.test(coh);
+    if (isOld) {
+      box.style.background = "#fff7ed";
+      box.style.borderColor = "#fdba74";
+      box.style.color = "#9a3412";
+      box.innerHTML = `📜 Quy chế áp dụng tự động: <strong>Thông tư 04/2022/TT-BLĐTBXH (Quy chế cũ - đạt ≥ 5,0đ)</strong>`;
+    } else {
+      box.style.background = "#f0fdf4";
+      box.style.borderColor = "#86efac";
+      box.style.color = "#166534";
+      box.innerHTML = `📜 Quy chế áp dụng tự động: <strong>Thông tư 79/2026/TT-BGDĐT (Quy chế mới - đạt ≥ 4,0đ)</strong>`;
+    }
+  };
+
+  window.autoFilterTemplateClasses = function() {
+    const major = (document.getElementById("scClassMajor")?.value || "").trim().toLowerCase();
+    const sel = document.getElementById("scTemplateClass");
+    if (!sel || !major) return;
+    const matched = Object.values(appState.classes || {}).find(c => (c.major || "").trim().toLowerCase() === major && (c.subjects || []).length > 0);
+    if (matched) sel.value = matched.id;
+  };
+
+  window.submitSmartCreateClass = function(campusName) {
+    const code = (document.getElementById("scClassCode")?.value || "").trim();
+    const sys = document.getElementById("scClassSystem")?.value || "Cao đẳng";
+    const cohort = (document.getElementById("scClassCohort")?.value || "K67").trim();
+    const startYear = parseInt(document.getElementById("scStartYear")?.value || "2027", 10) || 2027;
+    const major = (document.getElementById("scClassMajor")?.value || "").trim();
+    const tplId = document.getElementById("scTemplateClass")?.value || "";
+
+    if (!code) return alert("Vui lòng nhập Mã lớp mới!");
+    if (!major) return alert("Vui lòng chọn hoặc nhập tên Ngành / Nghề đào tạo!");
+
+    let clonedSubjects = [];
+    if (tplId && appState.classes[tplId]) {
+      clonedSubjects = JSON.parse(JSON.stringify(appState.classes[tplId].subjects || []));
+    }
+
+    const newId = "CLS_" + Date.now();
+    appState.classes[newId] = {
+      id: newId,
+      code: code,
+      campus: campusName,
+      system: sys,
+      cohort: cohort,
+      major: major,
+      startYear: startYear,
+      regulation: /66|65|64/i.test(cohort) ? "TT04_2022" : "TT79_2026",
+      students: [],
+      subjects: clonedSubjects,
+      grades: {}
+    };
+
+    appState.activeClassId = newId;
+    window.collapsedTreeFolders = window.collapsedTreeFolders || {};
+    window.collapsedTreeFolders[`CAMPUS::${campusName}`] = false;
+
+    document.getElementById("smartCreateClassModal")?.remove();
+    if (typeof saveState === "function") saveState(`Tạo lớp ${code} (${major}) tại cơ sở ${campusName}`);
+    if (typeof renderAll === "function") renderAll();
+    else if (typeof renderTree === "function") renderTree();
+
+    alert(`✅ Đã tạo thành công lớp "${code}" trong thư mục [${campusName} -> Khóa ${cohort} -> ${major}]${clonedSubjects.length > 0 ? ` (đã nhân bản sẵn ${clonedSubjects.length} môn học/mô-đun)` : ""}!`);
+  };
+})();
+</script>
 
 </body>
 </html>
