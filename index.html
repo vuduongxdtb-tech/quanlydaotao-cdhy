@@ -14635,6 +14635,26 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function fixLoginRoleDropdownForever() {
+  function cleanLoginScreen() {
+    const login = document.getElementById("loginScreen");
+    if (!login) return;
+    // 1. Xóa sạch ô lọc Nghề bị chèn nhầm vào màn hình đăng nhập
+    login.querySelectorAll(".exam-major-filter").forEach(el => el.remove());
+    // 2. Mở hiển thị lại ô Vai trò truy cập gốc
+    const roleSel = login.querySelector("select");
+    if (roleSel) {
+      roleSel.style.display = "";
+      if (roleSel.dataset.originalHtml) {
+        roleSel.innerHTML = roleSel.dataset.originalHtml;
+      }
+    }
+  }
+  cleanLoginScreen();
+  setInterval(cleanLoginScreen, 200);
+})();
+</script>
 
 </body>
 </html>
