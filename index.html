@@ -15873,6 +15873,143 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function replaceWithCleanSchoolWideStats() {
+  function calcSchoolNumbers() {
+    const res = {
+      cdTotal: 0, cdNam: 0, cdNu: 0,
+      tcTotal: 0, tcNam: 0, tcNu: 0,
+      totalClasses: 0,
+      campuses: new Set()
+    };
+    if (typeof appState === "undefined" || !appState.classes) return res;
+
+    Object.values(appState.classes).forEach(cls => {
+      res.totalClasses++;
+      res.campuses.add((cls.campus || "Trà Lý").trim());
+
+      const sys = String(cls.system || "").toLowerCase();
+      const code = String(cls.code || "").trim().toUpperCase();
+      const isCD = sys.includes("cao đẳng") || code.startsWith("CĐ");
+
+      (cls.students || []).forEach(st => {
+        const g = String(st.gender || st.gioiTinh || st.sex || "").trim().toLowerCase();
+        const isNu = g === "nữ" || g === "nu" || g === "f" || g === "female";
+        const isNam = g === "nam" || g === "m" || g === "male";
+
+        if (isCD) {
+          res.cdTotal++;
+          if (isNu) res.cdNu++;
+          else if (isNam) res.cdNam++;
+        } else {
+          res.tcTotal++;
+          if (isNu) res.tcNu++;
+          else if (isNam) res.tcNam++;
+        }
+      });
+    });
+    return res;
+  }
+
+  function cleanAndRenderStats() {
+    // 1. Xóa sạch tất cả 4 ô cũ (Sĩ số HSSV, Môn/Mô-đun, Tổng tín chỉ, Cơ sở đào tạo) ở mọi nơi
+    document.querySelectorAll("#cdhyFinalStatsGrid, #cdhyRightStatsGrid, #cdhyHeaderMiniStats, .cdhy-mini-stats").forEach(el => el.remove());
+    document.querySelectorAll("div").forEach(div => {
+      if (div.children.length === 2 && (div.textContent || "").includes("Cơ sở đào tạo") && (div.textContent || "").includes("Trà Lý")) {
+        div.parentElement?.remove();
+      }
+    });
+
+    // 2. Xóa các đường kẻ sọc dọc bị lặp lại trên thẻ đầu trang
+    document.querySelectorAll("*").forEach(el => {
+      if (el.style && el.style.borderLeft && el.style.borderLeft.includes("dashed") && el.id !== "cdhyCleanSchoolPanel") {
+        el.style.borderLeft = "none";
+        el.style.paddingLeft = "0";
+      }
+    });
+
+    // 3. Tìm chính xác khung thẻ trắng đầu trang chứa chữ "Định mức tốt nghiệp:"
+    const anchor = Array.from(document.querySelectorAll("div, span, p")).find(
+      el => el.children.length === 0 && (el.textContent || "").includes("Định mức tốt nghiệp:")
+    );
+    if (!anchor) return;
+
+    let topCard = anchor.parentElement;
+    while (topCard && topCard !== document.body) {
+      const t = topCard.textContent || "";
+      if (t.includes("Định mức tốt nghiệp:") && (t.includes("In Biểu mẫu") || t.includes("Sửa lớp"))) break;
+      topCard = topCard.parentElement;
+    }
+    if (!topCard || topCard === document.body) return;
+
+    // Gỡ bỏ các khung bọc thừa của các lần trước nếu còn sót
+    let rightCol = document.getElementById("cdhyFinalRightCol");
+    if (!rightCol) {
+      rightCol = document.createElement("div");
+      rightCol.id = "cdhyFinalRightCol";
+      topCard.appendChild(rightCol);
+    }
+
+    topCard.style.setProperty("display", "flex", "important");
+    topCard.style.setProperty("flex-direction", "row", "important");
+    topCard.style.setProperty("flex-wrap", "wrap", "important");
+    topCard.style.setProperty("justify-content", "space-between", "important");
+    topCard.style.setProperty("align-items", "center", "important");
+    topCard.style.setProperty("gap", "14px", "important");
+
+    rightCol.style.setProperty("flex", "1 1 390px", "important");
+    rightCol.style.setProperty("max-width", "540px", "important");
+    rightCol.style.setProperty("display", "flex", "important");
+    rightCol.style.setProperty("flex-direction", "column", "important");
+    rightCol.style.setProperty("gap", "6px", "important");
+
+    let statsPanel = document.getElementById("cdhyCleanSchoolPanel");
+    if (!statsPanel) {
+      statsPanel = document.createElement("div");
+      statsPanel.id = "cdhyCleanSchoolPanel";
+      statsPanel.style.cssText = "background:linear-gradient(135deg, #f0f9ff, #e0f2fe); border:1.5px solid #38bdf8; border-radius:8px; padding:8px 12px; width:100%; box-sizing:border-box; box-shadow:0 1px 3px rgba(2,132,199,0.12);";
+      rightCol.insertBefore(statsPanel, rightCol.firstChild);
+    }
+
+    const s = calcSchoolNumbers();
+    const totalAll = s.cdTotal + s.tcTotal;
+
+    statsPanel.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:5px; margin-bottom:6px;">
+        <span style="font-size:12px; font-weight:800; color:#0369a1;">📊 BIẾN ĐỘNG QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} ĐỊA ĐIỂM)</span>
+        <span style="background:#0284c7; color:#fff; font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:12px;">Tổng: ${totalAll} HSSV (${s.totalClasses} lớp)</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:5px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:6px; padding:5px 10px; font-size:12px;">
+          <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:13px;">${s.cdTotal} SV</strong></span>
+          <span style="font-size:11.5px; color:#1e293b;">
+            👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong>
+          </span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:6px; padding:5px 10px; font-size:12px;">
+          <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:13px;">${s.tcTotal} HS</strong></span>
+          <span style="font-size:11.5px; color:#1e293b;">
+            👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong>
+          </span>
+        </div>
+      </div>
+    `;
+  }
+
+  let timer = null;
+  function schedule() {
+    if (timer) return;
+    timer = setTimeout(() => { timer = null; cleanAndRenderStats(); }, 80);
+  }
+  document.addEventListener("DOMContentLoaded", schedule);
+  if (document.body) {
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+})();
+</script>
 
 </body>
 </html>
