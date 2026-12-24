@@ -15571,6 +15571,130 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function forceTwoColumnTopCard() {
+  function applyTopCardSplit() {
+    // 1. Tìm chính xác khung thẻ trắng trên cùng chứa chữ "Định mức tốt nghiệp:"
+    const anchorEl = Array.from(document.querySelectorAll("div, span, p")).find(
+      el => el.children.length === 0 && (el.textContent || "").includes("Định mức tốt nghiệp:")
+    );
+    if (!anchorEl) return;
+
+    // Đi ngược lên thẻ khung chứa cụm nút "Sửa lớp" hoặc "In Biểu mẫu"
+    let topCard = anchorEl.parentElement;
+    while (topCard && topCard !== document.body) {
+      const txt = topCard.textContent || "";
+      if (txt.includes("Định mức tốt nghiệp:") && (txt.includes("In Biểu mẫu") || txt.includes("Sửa lớp"))) {
+        break;
+      }
+      topCard = topCard.parentElement;
+    }
+    if (!topCard || topCard === document.body) return;
+
+    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const totalStudents = cls && Array.isArray(cls.students) ? cls.students.length : 0;
+    const totalSubjects = cls && Array.isArray(cls.subjects) ? cls.subjects.length : 0;
+    const totalCredits = cls && Array.isArray(cls.subjects)
+      ? cls.subjects.reduce((s, m) => s + Number(m.tc || 0), 0)
+      : 0;
+    const campusName = cls && cls.campus ? cls.campus : "Trà Lý";
+
+    // 2. Dọn khung lồng cũ (nếu có) và chia đôi 2 cột ngang chuẩn xác
+    if (!topCard.querySelector("#cdhyFinalRightCol")) {
+      const sampleBtn = Array.from(topCard.querySelectorAll("button")).find(b =>
+        (b.textContent || "").includes("In Biểu mẫu") || (b.textContent || "").includes("Sửa lớp")
+      );
+      const btnContainer = sampleBtn ? sampleBtn.parentElement : null;
+
+      // Mở phẳng các khung lồng cũ nếu bị bọc
+      topCard.querySelectorAll(".cdhy-header-left, .cdhy-header-right").forEach(oldBox => {
+        while (oldBox.firstChild) {
+          topCard.insertBefore(oldBox.firstChild, oldBox);
+        }
+        oldBox.remove();
+      });
+      topCard.querySelectorAll("#cdhyHeaderMiniStats, #cdhyRightStatsGrid").forEach(el => el.remove());
+
+      const leftPane = document.createElement("div");
+      leftPane.id = "cdhyFinalLeftCol";
+      leftPane.style.cssText = "flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px;";
+
+      const rightPane = document.createElement("div");
+      rightPane.id = "cdhyFinalRightCol";
+      rightPane.style.cssText = "flex:0 0 430px; max-width:100%; display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; gap:8px; border-left:1.5px dashed #cbd5e1; padding-left:14px;";
+
+      Array.from(topCard.children).forEach(child => {
+        if (child === btnContainer || (btnContainer && child.contains(btnContainer))) {
+          rightPane.appendChild(child);
+        } else {
+          leftPane.appendChild(child);
+        }
+      });
+
+      const statsBox = document.createElement("div");
+      statsBox.id = "cdhyFinalStatsGrid";
+      statsBox.style.cssText = "display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; width:100%;";
+      rightPane.insertBefore(statsBox, rightPane.firstChild);
+
+      if (btnContainer) {
+        btnContainer.style.setProperty("display", "flex", "important");
+        btnContainer.style.setProperty("flex-wrap", "wrap", "important");
+        btnContainer.style.setProperty("justify-content", "flex-end", "important");
+        btnContainer.style.setProperty("gap", "6px", "important");
+        btnContainer.style.setProperty("margin", "0", "important");
+        btnContainer.style.setProperty("width", "100%", "important");
+      }
+
+      topCard.innerHTML = "";
+      topCard.appendChild(leftPane);
+      topCard.appendChild(rightPane);
+    }
+
+    // Ép kiểu hiển thị 2 cột ngang cho thẻ trên cùng
+    topCard.style.setProperty("display", "flex", "important");
+    topCard.style.setProperty("flex-direction", "row", "important");
+    topCard.style.setProperty("flex-wrap", "wrap", "important");
+    topCard.style.setProperty("justify-content", "space-between", "important");
+    topCard.style.setProperty("align-items", "center", "important");
+    topCard.style.setProperty("gap", "12px", "important");
+    topCard.style.setProperty("width", "100%", "important");
+    topCard.style.setProperty("box-sizing", "border-box", "important");
+
+    const statsGrid = document.getElementById("cdhyFinalStatsGrid");
+    if (statsGrid) {
+      statsGrid.innerHTML = `
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:5px 4px;text-align:center;">
+          <div style="font-size:14px;font-weight:800;color:#0369a1;line-height:1.2;">${totalStudents}</div>
+          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Sĩ số HSSV</div>
+        </div>
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;padding:5px 4px;text-align:center;">
+          <div style="font-size:14px;font-weight:800;color:#0d9488;line-height:1.2;">${totalSubjects}</div>
+          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Môn / Mô-đun</div>
+        </div>
+        <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:6px;padding:5px 4px;text-align:center;">
+          <div style="font-size:14px;font-weight:800;color:#7c3aed;line-height:1.2;">${totalCredits} TC</div>
+          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Tổng tín chỉ</div>
+        </div>
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:5px 4px;text-align:center;">
+          <div style="font-size:12px;font-weight:800;color:#b45309;line-height:1.35;white-space:nowrap;">🏢 ${escapeHtml(campusName)}</div>
+          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Cơ sở đào tạo</div>
+        </div>
+      `;
+    }
+  }
+
+  let t = null;
+  function schedule() {
+    if (t) return;
+    t = setTimeout(() => { t = null; applyTopCardSplit(); }, 100);
+  }
+  document.addEventListener("DOMContentLoaded", schedule);
+  if (document.body) {
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+})();
+</script>
 
 </body>
 </html>
