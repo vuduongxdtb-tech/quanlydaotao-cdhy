@@ -12677,6 +12677,62 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function syncRegulationTextBanners() {
+  window.updateRegulationTextBanners = function() {
+    if (typeof window.getActiveClassRegulation !== "function") return;
+    const reg = window.getActiveClassRegulation();
+    const isOld = reg === "TT04_2022";
+
+    document.querySelectorAll("span, div, p, small, strong").forEach(el => {
+      if (el.children.length > 0) return;
+      const txt = el.textContent || "";
+
+      // 1. Đồng bộ dòng Tính chất GPA ở thanh thông tin môn học
+      if (txt.includes("Tính điểm tích lũy GPA (")) {
+        el.textContent = isOld
+          ? txt.replace(/Tính điểm tích lũy GPA \([^)]+\)/, "Tính điểm tích lũy GPA (TT 04/2022/TT-BLĐTBXH - Quy chế cũ, đạt ≥ 5,0đ)")
+          : txt.replace(/Tính điểm tích lũy GPA \([^)]+\)/, "Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT - Quy chế mới, đạt ≥ 4,0đ)");
+      }
+
+      // 2. Đồng bộ dòng ví dụ làm tròn 1 số lẻ trước khi quy đổi chữ
+      if (txt.startsWith("Làm tròn 1 số lẻ trước khi quy đổi chữ")) {
+        el.textContent = isOld
+          ? "Làm tròn 1 số lẻ trước khi quy đổi chữ theo TT 04/2022 (VD: 4,94 → 4,9 → F; 4,96 → 5,0 → D)"
+          : "Làm tròn 1 số lẻ trước khi quy đổi chữ theo TT 79/2026 (VD: 3,94 → 3,9 → F; 3,96 → 4,0 → D)";
+      }
+    });
+  };
+
+  // Gắn kích hoạt tức thì ngay khi bấm nút Áp dụng chuyển đổi Quy chế trong hộp thoại
+  const origApply = window.applyClassRegulation;
+  if (typeof origApply === "function") {
+    window.applyClassRegulation = function(applyToWholeCohort) {
+      origApply(applyToWholeCohort);
+      setTimeout(() => {
+        if (typeof window.renderTree === "function") window.renderTree();
+        window.updateRegulationTextBanners();
+      }, 30);
+    };
+  }
+
+  let bannerTimer = null;
+  function scheduleBannerUpdate() {
+    if (bannerTimer) return;
+    bannerTimer = setTimeout(() => {
+      bannerTimer = null;
+      window.updateRegulationTextBanners();
+    }, 100);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleBannerUpdate);
+  if (document.body) {
+    const obs = new MutationObserver(scheduleBannerUpdate);
+    obs.observe(document.body, { childList: true, subtree: true });
+    scheduleBannerUpdate();
+  }
+})();
+</script>
 
 </body>
 </html>
