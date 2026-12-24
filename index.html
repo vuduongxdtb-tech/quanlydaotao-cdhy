@@ -15530,6 +15530,113 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function stopAllFlickerAndLockLayout() {
+  // 1. Ngắt vòng lặp cập nhật thừa trên màn hình sau khi trang đã ổn định
+  let lockSig = "";
+  let rafPending = false;
+
+  function getSchoolStatsClean() {
+    const res = { cdTotal: 0, cdNam: 0, cdNu: 0, tcTotal: 0, tcNam: 0, tcNu: 0, totalClasses: 0, campuses: new Set() };
+    if (typeof appState === "undefined" || !appState.classes) return res;
+
+    Object.values(appState.classes).forEach(cls => {
+      res.totalClasses++;
+      res.campuses.add((cls.campus || "Trà Lý").trim());
+      const isCD = String(cls.system || "").toLowerCase().includes("cao đẳng") || String(cls.code || "").trim().toUpperCase().startsWith("CĐ");
+
+      (cls.students || []).forEach(st => {
+        const g = String(st.gender || st.gioiTinh || st.sex || "").trim().toLowerCase();
+        const isNu = g === "nữ" || g === "nu" || g === "f" || g === "female";
+        const isNam = g === "nam" || g === "m" || g === "male";
+        if (isCD) {
+          res.cdTotal++;
+          if (isNu) res.cdNu++; else if (isNam) res.cdNam++;
+        } else {
+          res.tcTotal++;
+          if (isNu) res.tcNu++; else if (isNam) res.tcNam++;
+        }
+      });
+    });
+    return res;
+  }
+
+  function applyStaticTopLayout() {
+    rafPending = false;
+
+    const anchor = Array.from(document.querySelectorAll("div, span, p")).find(
+      el => el.children.length === 0 && (el.textContent || "").includes("Định mức tốt nghiệp:")
+    );
+    if (!anchor) return;
+
+    let topCard = anchor.parentElement;
+    while (topCard && topCard !== document.body) {
+      const t = topCard.textContent || "";
+      if (t.includes("Định mức tốt nghiệp:") && (t.includes("In Biểu mẫu") || t.includes("Sửa lớp") || t.includes("Ngành/Nghề:"))) break;
+      topCard = topCard.parentElement;
+    }
+    if (!topCard || topCard === document.body) return;
+
+    // Nếu huy hiệu Quy chế bị chèn ra ngoài topCard thì đưa gọn vào cột trái
+    const leftCol = topCard.querySelector(".cdhy-top-left");
+    const rightCol = topCard.querySelector(".cdhy-top-right");
+    const regPill = document.getElementById("activeClassRegPill");
+    if (leftCol && regPill && regPill.parentElement !== leftCol) {
+      leftCol.appendChild(regPill);
+    }
+
+    // Chỉ cập nhật nội dung bảng thống kê khi số liệu HSSV thực sự thay đổi
+    const s = getSchoolStatsClean();
+    const totalAll = s.cdTotal + s.tcTotal;
+    const sig = `${totalAll}_${s.cdTotal}_${s.cdNam}_${s.cdNu}_${s.tcTotal}_${s.tcNam}_${s.tcNu}_${s.totalClasses}_${s.campuses.size}`;
+    const statsPanel = document.getElementById("cdhyStableSchoolStats");
+
+    if (statsPanel && sig !== lockSig) {
+      lockSig = sig;
+      statsPanel.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:4px; margin-bottom:5px;">
+          <span style="font-size:11.5px; font-weight:800; color:#0369a1;">📊 BIẾN ĐỘNG QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} ĐỊA ĐIỂM)</span>
+          <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:1px 8px; border-radius:10px;">Tổng: ${totalAll} HSSV (${s.totalClasses} lớp)</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:12.5px;">${s.cdTotal} SV</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:12.5px;">${s.tcTotal} HS</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Đảm bảo cụm nút Sửa lớp / Xóa lớp / In Biểu mẫu luôn hiện rõ trong cột phải
+    if (rightCol) {
+      rightCol.querySelectorAll("button").forEach(b => {
+        if ((b.textContent || "").includes("Sửa lớp") || (b.textContent || "").includes("In Biểu mẫu")) {
+          b.parentElement.style.setProperty("display", "flex", "important");
+        }
+      });
+    }
+  }
+
+  // Ghi đè nhẹ renderAll để chỉ cập nhật thống kê đúng 1 lần khi dữ liệu thay đổi, không chạy vòng lặp
+  const origRenderAll = window.renderAll;
+  if (typeof origRenderAll === "function") {
+    window.renderAll = function(...args) {
+      const r = origRenderAll.apply(this, args);
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(applyStaticTopLayout);
+      }
+      return r;
+    };
+  }
+
+  setTimeout(applyStaticTopLayout, 250);
+})();
+</script>
 
 
 </body>
