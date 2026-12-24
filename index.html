@@ -12567,8 +12567,86 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 (function upgradeStructuredOrgTree() {
   window.collapsedTreeFolders = window.collapsedTreeFolders || {};
 
+  function getCampusList() {
+    if (typeof appState === "undefined") return ["Trà Lý", "Phố Hiến", "Quỳnh Phụ", "Việt Tiến"];
+    if (!Array.isArray(appState.campuses) || appState.campuses.length === 0) {
+      appState.campuses = ["Trà Lý", "Phố Hiến", "Quỳnh Phụ", "Việt Tiến"];
+    }
+    Object.values(appState.classes || {}).forEach(c => {
+      const loc = (c.campus || "Trà Lý").trim();
+      if (loc && !appState.campuses.includes(loc)) appState.campuses.push(loc);
+    });
+    return appState.campuses;
+  }
+
   window.toggleTreeFolder = function(key) {
     window.collapsedTreeFolders[key] = !window.collapsedTreeFolders[key];
+    if (typeof renderTree === "function") renderTree();
+  };
+
+  // Tạo thư mục Địa điểm đào tạo mới (VD: Phố Hiến, Quỳnh Phụ, Việt Tiến...)
+  window.addNewCampusFolder = function() {
+    const name = prompt("Nhập tên Địa điểm / Cơ sở đào tạo mới (VD: Phố Hiến, Quỳnh Phụ, Việt Tiến):");
+    if (!name || !name.trim()) return;
+    const clean = name.trim();
+    const list = getCampusList();
+    if (!list.includes(clean)) {
+      list.push(clean);
+      window.collapsedTreeFolders[`CAMPUS::${clean}`] = false;
+      if (typeof saveState === "function") saveState(`Thêm địa điểm đào tạo: ${clean}`);
+    }
+    if (typeof renderTree === "function") renderTree();
+    alert(`✅ Đã tạo thư mục Địa điểm đào tạo "${clean}" trên Cây đào tạo!`);
+  };
+
+  // Tạo nhanh lớp mới thuộc đúng Địa điểm đào tạo đang chọn
+  window.createClassAtCampus = function(campusName) {
+    const code = prompt(`Tạo lớp mới tại cơ sở [${campusName}].\nNhập Mã lớp (VD: CĐ ĐCN1-K67):`);
+    if (!code || !code.trim()) return;
+    const sys = prompt("Nhập Hệ đào tạo (gõ 'Cao đẳng' hoặc 'Trung cấp'):", "Cao đẳng") || "Cao đẳng";
+    const cohort = prompt("Nhập Khóa học (VD: K66B, K67):", "K67") || "K67";
+    const major = prompt("Nhập tên Ngành / Nghề đào tạo:", "Điện công nghiệp") || "Ngành chung";
+    const startYear = parseInt(prompt("Nhập năm bắt đầu khóa học:", "2027") || "2027", 10) || 2027;
+
+    const newId = "CLS_" + Date.now();
+    appState.classes[newId] = {
+      id: newId,
+      code: code.trim(),
+      campus: campusName,
+      system: sys.trim(),
+      cohort: cohort.trim(),
+      major: major.trim(),
+      startYear: startYear,
+      regulation: /66|65|64/i.test(cohort) ? "TT04_2022" : "TT79_2026",
+      students: [],
+      subjects: [],
+      grades: {}
+    };
+    appState.activeClassId = newId;
+    window.collapsedTreeFolders[`CAMPUS::${campusName}`] = false;
+
+    if (typeof saveState === "function") saveState(`Tạo lớp ${code.trim()} tại cơ sở ${campusName}`);
+    if (typeof renderAll === "function") renderAll();
+    else if (typeof renderTree === "function") renderTree();
+  };
+
+  // Chuyển nhanh 1 lớp sang Địa điểm đào tạo khác
+  window.moveClassToCampus = function(clsId) {
+    const cls = (appState.classes || {})[clsId];
+    if (!cls) return;
+    const campuses = getCampusList();
+    const current = cls.campus || "Trà Lý";
+    const next = prompt(
+      `Chuyển lớp [${cls.code}] (hiện tại: ${current}) sang Địa điểm đào tạo nào?\nDanh sách địa điểm hiện có: ${campuses.join(", ")}`,
+      current
+    );
+    if (!next || !next.trim()) return;
+    const clean = next.trim();
+    if (!campuses.includes(clean)) campuses.push(clean);
+    cls.campus = clean;
+    window.collapsedTreeFolders[`CAMPUS::${clean}`] = false;
+
+    if (typeof saveState === "function") saveState(`Chuyển lớp ${cls.code} sang cơ sở ${clean}`);
     if (typeof renderTree === "function") renderTree();
   };
 
@@ -12576,96 +12654,131 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     const tree = document.getElementById("orgTree");
     if (!tree || typeof appState === "undefined" || !appState.classes) return;
 
-    const classes = Object.values(appState.classes);
-    if (classes.length === 0) {
-      tree.innerHTML = `<div style="padding:10px;color:#64748b;font-size:12px;">Chưa có lớp học nào.</div>`;
-      return;
-    }
+    const campuses = getCampusList();
+    const allClasses = Object.values(appState.classes);
 
-    // Gom nhóm Tầng 1: Hệ đào tạo + Khóa (VD: Cao đẳng - Khóa K66B)
-    const byCohort = {};
-    classes.forEach(c => {
-      const sys = c.system || "Cao đẳng";
-      const coh = String(c.cohort || "K66B").trim();
-      const endYr = Number(c.startYear || 2026) + (sys === "Cao đẳng" ? 3 : 2);
-      const cohortKey = `${sys} - Khóa ${coh} (${c.startYear || 2026}-${endYr})`;
-      if (!byCohort[cohortKey]) byCohort[cohortKey] = { sys, coh, items: [] };
-      byCohort[cohortKey].items.push(c);
+    // Gán mặc định tất cả lớp chưa khai báo cơ sở về "Trà Lý"
+    allClasses.forEach(c => {
+      if (!c.campus) c.campus = "Trà Lý";
     });
 
-    const sortedCohorts = Object.entries(byCohort).sort((a, b) => b[0].localeCompare(a[0], "vi"));
-    let html = "";
+    // Thanh công cụ tạo nhanh Thư mục Địa điểm đào tạo mới
+    let html = `<div class="admin-only" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
+      <button type="button" class="btn btn-outline btn-sm" style="width:100%;font-size:11px;font-weight:700;color:#0369a1;border-color:#7dd3fc;background:#f0f9ff;padding:4px 6px;" onclick="addNewCampusFolder()">➕ Thêm thư mục Địa điểm đào tạo</button>
+    </div>`;
 
-    for (const [cohortTitle, group] of sortedCohorts) {
-      const hasActive = group.items.some(c => c.id === appState.activeClassId);
-      if (window.collapsedTreeFolders[cohortTitle] === undefined) {
-        window.collapsedTreeFolders[cohortTitle] = !hasActive && sortedCohorts.length > 1;
+    campuses.forEach(campusName => {
+      const campusClasses = allClasses.filter(c => (c.campus || "Trà Lý").trim() === campusName);
+      const campusKey = `CAMPUS::${campusName}`;
+      const hasActiveInCampus = campusClasses.some(c => c.id === appState.activeClassId);
+
+      // Mặc định mở Trà Lý (hoặc cơ sở đang có lớp chọn), thu gọn các cơ sở khác
+      if (window.collapsedTreeFolders[campusKey] === undefined) {
+        window.collapsedTreeFolders[campusKey] = !hasActiveInCampus && campusName !== "Trà Lý";
       }
-      const isCollapsed = !!window.collapsedTreeFolders[cohortTitle];
-      const safeCohortKey = cohortTitle.replace(/'/g, "\\'");
+      const isCampusCollapsed = !!window.collapsedTreeFolders[campusKey];
+      const safeCampusJs = campusName.replace(/'/g, "\\'");
+      const safeCampusKeyJs = campusKey.replace(/'/g, "\\'");
 
-      // Xác định Quy chế áp dụng (K66 / K66B -> TT 04/2022; K67+ -> TT 79/2026)
-      const sampleCls = group.items[0];
-      const reg = typeof window.getActiveClassRegulation === "function"
-        ? window.getActiveClassRegulation(sampleCls)
-        : (/66|65|64/i.test(group.coh) ? "TT04_2022" : "TT79_2026");
-
-      const regBadge = reg === "TT04_2022"
-        ? `<span style="font-size:9.5px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;padding:1px 5px;border-radius:4px;font-weight:700;">TT 04/2022</span>`
-        : `<span style="font-size:9.5px;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 5px;border-radius:4px;font-weight:700;">TT 79/2026</span>`;
-
-      html += `<div style="margin-bottom:6px;border:1px solid ${hasActive ? '#7dd3fc' : '#cbd5e1'};border-radius:6px;background:#fff;overflow:hidden;">
-        <div onclick="toggleTreeFolder('${safeCohortKey}')" style="cursor:pointer;padding:6px 8px;background:${hasActive ? '#e0f2fe' : '#f1f5f9'};display:flex;align-items:center;justify-content:space-between;gap:4px;user-select:none;" title="Bấm để mở rộng hoặc thu gọn thư mục khóa">
-          <div style="font-weight:700;font-size:12px;color:#0f172a;line-height:1.3;">
-            ${isCollapsed ? "▶ 📁" : "▼ 📂"} ${escapeHtml(cohortTitle)}
+      html += `<div style="margin-bottom:7px;border:1.5px solid ${hasActiveInCampus ? '#0284c7' : '#94a3b8'};border-radius:7px;background:#fff;overflow:hidden;">
+        <div onclick="toggleTreeFolder('${safeCampusKeyJs}')" style="cursor:pointer;padding:6px 8px;background:${hasActiveInCampus ? '#0369a1' : '#334155'};color:#fff;display:flex;align-items:center;justify-content:space-between;gap:4px;user-select:none;">
+          <div style="font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            ${isCampusCollapsed ? "▶" : "▼"} 🏢 Cơ sở ${escapeHtml(campusName)}
           </div>
-          <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
-            ${regBadge}
-            <span style="font-size:10px;background:#334155;color:#fff;padding:1px 5px;border-radius:10px;font-weight:700;">${group.items.length} lớp</span>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;" onclick="event.stopPropagation()">
+            <span style="font-size:10px;background:rgba(255,255,255,0.22);padding:1px 6px;border-radius:10px;font-weight:700;">${campusClasses.length} lớp</span>
+            <button type="button" class="admin-only" title="Tạo lớp mới tại cơ sở ${escapeHtml(campusName)}" onclick="createClassAtCampus('${safeCampusJs}')" style="border:none;background:#38bdf8;color:#0f172a;font-weight:700;font-size:10.5px;padding:1px 6px;border-radius:4px;cursor:pointer;">+ Lớp</button>
           </div>
         </div>
-        <div style="display:${isCollapsed ? 'none' : 'block'};padding:4px 6px 6px 8px;border-top:1px solid #e2e8f0;">`;
+        <div style="display:${isCampusCollapsed ? 'none' : 'block'};padding:5px;background:#f8fafc;">`;
 
-      // Gom nhóm Tầng 2 bên trong từng Khóa theo Ngành/Nghề
-      const byMajor = {};
-      group.items.forEach(c => {
-        const mName = (c.major || "Chuyên ngành khác").trim();
-        if (!byMajor[mName]) byMajor[mName] = [];
-        byMajor[mName].push(c);
-      });
-
-      Object.entries(byMajor).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([majorName, mClasses]) => {
-        const majorKey = `${cohortTitle}::${majorName}`;
-        const hasActiveMajor = mClasses.some(c => c.id === appState.activeClassId);
-        const isMajorCollapsed = !!window.collapsedTreeFolders[majorKey];
-        const safeMajorKey = majorKey.replace(/'/g, "\\'");
-
-        html += `<div style="margin-top:4px;">
-          <div onclick="toggleTreeFolder('${safeMajorKey}')" style="cursor:pointer;font-size:11px;font-weight:700;color:#0369a1;padding:3px 5px;border-radius:4px;background:${hasActiveMajor ? '#f0f9ff' : '#f8fafc'};display:flex;justify-content:space-between;align-items:center;user-select:none;">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMajorCollapsed ? "▸" : "▾"} 🏷️ ${escapeHtml(majorName)}</span>
-            <span style="font-size:10px;color:#64748b;margin-left:4px;flex-shrink:0;">(${mClasses.length})</span>
-          </div>
-          <div style="display:${isMajorCollapsed ? 'none' : 'block'};padding-left:8px;border-left:1.5px dashed #bae6fd;margin-left:6px;margin-top:2px;">`;
-
-        mClasses.sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "vi")).forEach(c => {
-          const totalTc = (c.subjects || []).reduce((acc, s) => acc + Number(s.tc || 0), 0);
-          const isActive = c.id === appState.activeClassId ? "active" : "";
-          const safeId = String(c.id).replace(/'/g, "\\'");
-          html += `<div class="class-item ${isActive}" onclick="selectClass('${safeId}')" style="margin:2px 0;padding:4px 6px;">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;">🎓 ${escapeHtml(c.code)}</span>
-            <span class="cls-tree-actions" onclick="event.stopPropagation()">
-              <span class="class-badge">${totalTc} TC</span>
-              <button class="cls-icon-btn" title="Sửa lớp ${escapeHtml(c.code)}" onclick="openEditClassModal('${safeId}')">✏️</button>
-              <button class="cls-icon-btn del admin-only" title="Xóa lớp ${escapeHtml(c.code)}" onclick="deleteClass('${safeId}')">🗑</button>
-            </span>
-          </div>`;
+      if (campusClasses.length === 0) {
+        html += `<div style="padding:8px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #cbd5e1;border-radius:4px;background:#fff;">
+          Chưa có lớp tại cơ sở ${escapeHtml(campusName)}.<br>
+          <a href="javascript:void(0)" class="admin-only" onclick="createClassAtCampus('${safeCampusJs}')" style="color:#0284c7;font-weight:700;">+ Bấm để tạo lớp đầu tiên</a>
+        </div>`;
+      } else {
+        // Tầng 2: Hệ + Khóa
+        const byCohort = {};
+        campusClasses.forEach(c => {
+          const sys = c.system || "Cao đẳng";
+          const coh = String(c.cohort || "K66B").trim();
+          const endYr = Number(c.startYear || 2026) + (sys === "Cao đẳng" ? 3 : 2);
+          const cohortKey = `${sys} - Khóa ${coh} (${c.startYear || 2026}-${endYr})`;
+          if (!byCohort[cohortKey]) byCohort[cohortKey] = { sys, coh, items: [] };
+          byCohort[cohortKey].items.push(c);
         });
 
-        html += `</div></div>`;
-      });
+        Object.entries(byCohort).sort((a, b) => b[0].localeCompare(a[0], "vi")).forEach(([cohortTitle, group]) => {
+          const fullCohortKey = `${campusName}::${cohortTitle}`;
+          const hasActiveCohort = group.items.some(c => c.id === appState.activeClassId);
+          const isCohortCollapsed = !!window.collapsedTreeFolders[fullCohortKey];
+          const safeCohortKeyJs = fullCohortKey.replace(/'/g, "\\'");
+
+          const reg = typeof window.getActiveClassRegulation === "function"
+            ? window.getActiveClassRegulation(group.items[0])
+            : (/66|65|64/i.test(group.coh) ? "TT04_2022" : "TT79_2026");
+
+          const regBadge = reg === "TT04_2022"
+            ? `<span style="font-size:9.5px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;padding:0 4px;border-radius:3px;font-weight:700;">TT 04/2022</span>`
+            : `<span style="font-size:9.5px;background:#dcfce7;color:#166534;border:1px solid #86efac;padding:0 4px;border-radius:3px;font-weight:700;">TT 79/2026</span>`;
+
+          html += `<div style="margin-bottom:5px;border:1px solid ${hasActiveCohort ? '#7dd3fc' : '#cbd5e1'};border-radius:5px;background:#fff;">
+            <div onclick="toggleTreeFolder('${safeCohortKeyJs}')" style="cursor:pointer;padding:4px 6px;background:${hasActiveCohort ? '#e0f2fe' : '#f1f5f9'};display:flex;align-items:center;justify-content:space-between;gap:3px;user-select:none;">
+              <div style="font-weight:700;font-size:11.5px;color:#0f172a;line-height:1.25;">
+                ${isCohortCollapsed ? "▶ 📁" : "▼ 📂"} ${escapeHtml(cohortTitle)}
+              </div>
+              <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+                ${regBadge}
+                <span style="font-size:10px;background:#475569;color:#fff;padding:0 5px;border-radius:8px;font-weight:700;">${group.items.length}</span>
+              </div>
+            </div>
+            <div style="display:${isCohortCollapsed ? 'none' : 'block'};padding:3px 5px 5px 6px;">`;
+
+          // Tầng 3: Nhóm Ngành / Nghề
+          const byMajor = {};
+          group.items.forEach(c => {
+            const mName = (c.major || "Chuyên ngành khác").trim();
+            if (!byMajor[mName]) byMajor[mName] = [];
+            byMajor[mName].push(c);
+          });
+
+          Object.entries(byMajor).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([majorName, mClasses]) => {
+            const majorKey = `${fullCohortKey}::${majorName}`;
+            const isMajorCollapsed = !!window.collapsedTreeFolders[majorKey];
+            const safeMajorKeyJs = majorKey.replace(/'/g, "\\'");
+
+            html += `<div style="margin-top:3px;">
+              <div onclick="toggleTreeFolder('${safeMajorKeyJs}')" style="cursor:pointer;font-size:11px;font-weight:700;color:#0369a1;padding:2px 4px;border-radius:3px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;user-select:none;">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMajorCollapsed ? "▸" : "▾"} 🏷️ ${escapeHtml(majorName)}</span>
+                <span style="font-size:10px;color:#64748b;margin-left:4px;">(${mClasses.length})</span>
+              </div>
+              <div style="display:${isMajorCollapsed ? 'none' : 'block'};padding-left:7px;border-left:1.5px dashed #bae6fd;margin-left:5px;margin-top:2px;">`;
+
+            mClasses.sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "vi")).forEach(c => {
+              const totalTc = (c.subjects || []).reduce((acc, s) => acc + Number(s.tc || 0), 0);
+              const isActive = c.id === appState.activeClassId ? "active" : "";
+              const safeId = String(c.id).replace(/'/g, "\\'");
+              html += `<div class="class-item ${isActive}" onclick="selectClass('${safeId}')" style="margin:2px 0;padding:3px 5px;">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;">🎓 ${escapeHtml(c.code)}</span>
+                <span class="cls-tree-actions" onclick="event.stopPropagation()">
+                  <span class="class-badge">${totalTc} TC</span>
+                  <button class="cls-icon-btn admin-only" title="Chuyển cơ sở đào tạo cho lớp ${escapeHtml(c.code)}" onclick="moveClassToCampus('${safeId}')">📍</button>
+                  <button class="cls-icon-btn" title="Sửa lớp ${escapeHtml(c.code)}" onclick="openEditClassModal('${safeId}')">✏️</button>
+                  <button class="cls-icon-btn del admin-only" title="Xóa lớp ${escapeHtml(c.code)}" onclick="deleteClass('${safeId}')">🗑</button>
+                </span>
+              </div>`;
+            });
+
+            html += `</div></div>`;
+          });
+
+          html += `</div></div>`;
+        });
+      }
 
       html += `</div></div>`;
-    }
+    });
 
     tree.innerHTML = html;
   };
