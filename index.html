@@ -13478,6 +13478,472 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function mountDocArchiveSystem() {
+  // 1. Tự động gắn nút "🗄 Kho Lưu trữ Bảng điểm" lên thanh công cụ trên cùng (cạnh nút Sao lưu)
+  function injectArchiveHeaderButton() {
+    if (document.getElementById("btnHeaderDocArchive")) return;
+    const backupBtn = document.querySelector('button[onclick*="exportAllJSON"]');
+    if (!backupBtn || !backupBtn.parentElement) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnHeaderDocArchive";
+    btn.type = "button";
+    btn.className = "btn btn-light admin-only";
+    btn.style.cssText = "font-weight:700; color:#0369a1; border:1px solid #bae6fd;";
+    btn.innerHTML = "🗄 Kho Lưu trữ Bảng điểm";
+    btn.onclick = window.openDocArchiveModal;
+
+    backupBtn.parentElement.insertBefore(btn, backupBtn);
+  }
+
+  function ensureArchiveData() {
+    if (typeof appState === "undefined") return;
+    if (!Array.isArray(appState.archivedDocs)) appState.archivedDocs = [];
+  }
+
+  // 2. Chốt lưu nguyên trạng văn bản hành chính của 5 loại bảng điểm
+  window.captureCurrentPrintableDoc = function(docType) {
+    ensureArchiveData();
+    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    if (!cls) return alert("Vui lòng chọn Lớp học bên Cây đào tạo trước khi chốt lưu trữ!");
+
+    const now = new Date();
+    const dateStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+    const cohortLabel = `${cls.system || "Cao đẳng"} - Khóa ${cls.cohort || "?"} (${cls.startYear || ""}-${Number(cls.startYear || 2026) + (cls.system === "Cao đẳng" ? 3 : 2)})`;
+
+    // CHỐT BẢNG ĐIỂM CÁ NHÂN (1 HSSV HOẶC TRỌN BỘ CẢ LỚP)
+    if (docType === "INDIVIDUAL") {
+      const students = cls.students || [];
+      if (students.length === 0) return alert("Lớp này chưa có danh sách HSSV!");
+      const targetInput = prompt(
+        `Chốt Bảng điểm Cá nhân vào ngăn [Khóa ${cls.cohort} -> Lớp ${cls.code}].\nNhập Mã số HSSV cần chốt, hoặc gõ "ALL" để chốt trọn bộ cả ${students.length} HSSV trong lớp:`,
+        "ALL"
+      );
+      if (!targetInput) return;
+      const cleanTarget = targetInput.trim().toUpperCase();
+      const targetStudents = cleanTarget === "ALL"
+        ? students
+        : students.filter(s => String(s.id || "").toUpperCase() === cleanTarget || String(s.name || "").toUpperCase().includes(cleanTarget));
+
+      if (targetStudents.length === 0) {
+        return alert(`Không tìm thấy HSSV "${targetInput}" trong lớp ${cls.code}!`);
+      }
+
+      targetStudents.forEach(st => {
+        const indHtml = buildIndividualTranscriptHtmlV2(cls, st, dateStr);
+        appState.archivedDocs.unshift({
+          id: "DOC_IND_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          title: `Bảng điểm cá nhân: ${st.name} (${st.id})`,
+          category: "Bảng điểm Cá nhân",
+          studentId: String(st.id || ""),
+          studentName: String(st.name || ""),
+          cohort: String(cls.cohort || ""),
+          cohortLabel: cohortLabel,
+          classId: String(cls.id || ""),
+          classCode: String(cls.code || ""),
+          year: String(now.getFullYear()),
+          savedAt: dateStr,
+          htmlContent: indHtml
+        });
+      });
+
+      if (typeof saveState === "function") saveState(`Chốt lưu ${targetStudents.length} Bảng điểm cá nhân - Lớp ${cls.code}`);
+      populateArchiveFiltersV2();
+      renderDocArchiveListV2();
+      alert(`✅ Đã chốt lưu trữ ${targetStudents.length} Bảng điểm cá nhân nguyên bản vào ngăn [Khóa ${cls.cohort} -> Lớp ${cls.code}]!`);
+      return;
+    }
+
+    let title = "";
+    let category = "";
+    let tableEl = null;
+
+    if (docType === "SUBJECT") {
+      const subSel = document.getElementById("subjectSelect") || document.getElementById("selSubject") || document.querySelector("#tab-grades select");
+      const subName = subSel?.selectedOptions?.[0]?.textContent || "Học phần";
+      category = "Điểm Học phần";
+      title = `Bảng điểm Học phần: ${subName}`;
+      tableEl = document.querySelector("#tab-grades table") || document.getElementById("gradeTable");
+    } else if (docType === "SEMESTER") {
+      const semSel = document.getElementById("selSemesterScholarship") || document.getElementById("cumSemSelect") || document.querySelector("#tab-cumulative select");
+      const semLabel = semSel?.selectedOptions?.[0]?.textContent || "Học kỳ";
+      category = "Điểm Học kỳ";
+      title = `Bảng tổng hợp Kết quả Học tập ${semLabel}`;
+      tableEl = document.getElementById("semesterScholarshipTable") || document.querySelector("#tab-cumulative table");
+    } else if (docType === "CUMULATIVE") {
+      category = "Điểm Toàn khóa";
+      title = `Bảng điểm Tổng hợp Toàn khóa & Xét Tốt nghiệp`;
+      tableEl = document.querySelector("#tab-cumulative table") || document.getElementById("cumulativeTable");
+    } else if (docType === "CONDUCT") {
+      category = "Điểm Rèn luyện";
+      title = `Bảng tổng hợp Đánh giá & Xếp loại Rèn luyện Toàn khóa`;
+      tableEl = document.getElementById("conductTable") || document.querySelector("#tab-conduct table");
+    }
+
+    if (!tableEl) {
+      alert("Vui lòng mở Tab chứa bảng điểm tương ứng trước khi bấm nút Chốt lưu trữ!");
+      return;
+    }
+
+    const clonedTable = tableEl.cloneNode(true);
+    clonedTable.querySelectorAll("input, select").forEach(inp => {
+      const val = inp.tagName === "SELECT" ? (inp.selectedOptions?.[0]?.textContent || inp.value) : inp.value;
+      const span = document.createElement("span");
+      span.textContent = val;
+      span.style.fontWeight = "bold";
+      inp.replaceWith(span);
+    });
+    clonedTable.querySelectorAll(".no-print").forEach(el => el.remove());
+
+    const customTitle = prompt(`Chốt lưu vào ngăn [Khóa ${cls.cohort} / Lớp ${cls.code}].\nNhập tên hồ sơ lưu trữ:`, title);
+    if (!customTitle) return;
+
+    const fullDocHtml = `
+      <div style="font-family:'Times New Roman',Times,serif; color:#000; font-size:12pt;">
+        <table style="width:100%; border:none; margin-bottom:8pt;">
+          <tr>
+            <td style="width:45%; text-align:center; border:none;">UBND TỈNH HƯNG YÊN<br><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></td>
+            <td style="width:55%; text-align:center; border:none;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong></td>
+          </tr>
+        </table>
+        <h3 style="text-align:center; text-transform:uppercase; margin:8pt 0 4pt 0; font-size:13.5pt;">${escapeHtml(customTitle)}</h3>
+        <div style="text-align:center; font-weight:bold; font-size:11.5pt; margin-bottom:2pt;">
+          Lớp: ${escapeHtml(cls.code || "")} &nbsp;&nbsp;|&nbsp;&nbsp; Khóa: ${escapeHtml(String(cls.cohort || ""))} &nbsp;&nbsp;|&nbsp;&nbsp; Hệ: ${escapeHtml(cls.system || "")}
+        </div>
+        <div style="text-align:center; font-style:italic; font-size:11pt; margin-bottom:8pt;">
+          Ngành/Nghề: ${escapeHtml(cls.major || "")} &nbsp;|&nbsp; Ngày chốt lưu: ${dateStr}
+        </div>
+        <div class="archived-body-table">${clonedTable.outerHTML}</div>
+        <table style="width:100%; border:none; margin-top:14pt;">
+          <tr>
+            <td style="width:33%; text-align:center; border:none;"><strong>NGƯỜI LẬP BIỂU</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+            <td style="width:33%; text-align:center; border:none;"><strong>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+            <td style="width:34%; text-align:center; border:none;"><strong>HIỆU TRƯỞNG</strong><br><em>(Ký, đóng dấu)</em></td>
+          </tr>
+        </table>
+      </div>`;
+
+    appState.archivedDocs.unshift({
+      id: "DOC_" + Date.now(),
+      title: customTitle.trim(),
+      category: category,
+      cohort: String(cls.cohort || ""),
+      cohortLabel: cohortLabel,
+      classId: String(cls.id || ""),
+      classCode: String(cls.code || ""),
+      year: String(now.getFullYear()),
+      savedAt: dateStr,
+      htmlContent: fullDocHtml
+    });
+
+    if (typeof saveState === "function") saveState(`Chốt lưu trữ [${category} - Khóa ${cls.cohort} - Lớp ${cls.code}]: ${customTitle}`);
+    populateArchiveFiltersV2();
+    renderDocArchiveListV2();
+    alert(`✅ Đã lưu nguyên bản "${customTitle}" vào đúng ngăn: Khóa ${cls.cohort} -> Lớp ${cls.code}!`);
+  };
+
+  function buildIndividualTranscriptHtmlV2(cls, st, dateStr) {
+    const subjects = [...(cls.subjects || [])].sort((a, b) => (Number(a.semester || 1) - Number(b.semester || 1)) || String(a.code || "").localeCompare(String(b.code || ""), "vi"));
+    let sum10 = 0, sum4 = 0, sumTc = 0, earnedTc = 0;
+
+    const rowsHtml = subjects.map((sub, idx) => {
+      const tc = Number(sub.tc || sub.credits || 0);
+      const g = (cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id]) || {};
+      let d10 = null, d4 = null, letter = "";
+
+      if (typeof calcSubjectResult === "function") {
+        const r = calcSubjectResult(sub, g, cls);
+        if (r && r.final10 !== null && !isNaN(r.final10)) {
+          d10 = Number(r.final10);
+          d4 = Number(r.gpa4 ?? r.final4 ?? 0);
+          letter = r.letter || "";
+        }
+      }
+
+      if (d10 !== null && !isNaN(d10) && tc > 0) {
+        const conv = typeof window.convertScoreToLetterAndGpa4 === "function" ? window.convertScoreToLetterAndGpa4(d10, cls) : null;
+        if (conv) {
+          if (d4 === null || isNaN(d4)) d4 = conv.gpa4;
+          if (!letter) letter = conv.letter;
+          if (conv.passed) earnedTc += tc;
+        }
+        sum10 += d10 * tc;
+        sum4 += (d4 || 0) * tc;
+        sumTc += tc;
+      }
+
+      return `<tr style="height:21pt;">
+        <td style="border:1pt solid #000; text-align:center;">${idx + 1}</td>
+        <td style="border:1pt solid #000; text-align:center;">HK${sub.semester || 1}</td>
+        <td style="border:1pt solid #000; text-align:center;">${escapeHtml(sub.code || "")}</td>
+        <td style="border:1pt solid #000; text-align:left; padding-left:5pt;">${escapeHtml(sub.name || "")}</td>
+        <td style="border:1pt solid #000; text-align:center;">${tc}</td>
+        <td style="border:1pt solid #000; text-align:center; font-weight:bold;">${d10 !== null ? d10.toFixed(1) : "-"}</td>
+        <td style="border:1pt solid #000; text-align:center;">${d4 !== null ? d4.toFixed(1) : "-"}</td>
+        <td style="border:1pt solid #000; text-align:center; font-weight:bold;">${letter || "-"}</td>
+      </tr>`;
+    }).join("");
+
+    const gpa10 = sumTc > 0 ? (sum10 / sumTc).toFixed(2) : "-";
+    const gpa4 = sumTc > 0 ? (sum4 / sumTc).toFixed(2) : "-";
+    const rank = sumTc > 0
+      ? (Number(gpa4) >= 3.50 ? "Xuất sắc" : Number(gpa4) >= 3.00 ? "Giỏi" : Number(gpa4) >= 2.50 ? "Khá" : Number(gpa4) >= 2.00 ? "Trung bình" : "Yếu")
+      : "-";
+
+    return `
+      <div style="font-family:'Times New Roman',Times,serif; color:#000; font-size:12pt;">
+        <table style="width:100%; border:none; margin-bottom:8pt;">
+          <tr>
+            <td style="width:45%; text-align:center; border:none;">UBND TỈNH HƯNG YÊN<br><strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong></td>
+            <td style="width:55%; text-align:center; border:none;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong></td>
+          </tr>
+        </table>
+        <h3 style="text-align:center; text-transform:uppercase; margin:8pt 0 6pt 0; font-size:14pt;">BẢNG KẾT QUẢ HỌC TẬP TOÀN KHÓA CỦA CÁ NHÂN</h3>
+        <table style="width:100%; border:none; margin-bottom:8pt; font-size:11.5pt;">
+          <tr>
+            <td style="border:none; padding:2pt 0;"><strong>Họ và tên HSSV:</strong> ${escapeHtml(st.name || "")}</td>
+            <td style="border:none; padding:2pt 0;"><strong>Mã số HSSV:</strong> ${escapeHtml(st.id || "")}</td>
+          </tr>
+          <tr>
+            <td style="border:none; padding:2pt 0;"><strong>Ngày sinh:</strong> ${escapeHtml(st.dob || "................")}</td>
+            <td style="border:none; padding:2pt 0;"><strong>Lớp:</strong> ${escapeHtml(cls.code || "")} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(String(cls.cohort || ""))}</td>
+          </tr>
+          <tr>
+            <td style="border:none; padding:2pt 0;"><strong>Trình độ đào tạo:</strong> ${escapeHtml(cls.system || "")}</td>
+            <td style="border:none; padding:2pt 0;"><strong>Ngành/Nghề:</strong> ${escapeHtml(cls.major || "")}</td>
+          </tr>
+        </table>
+        <div class="archived-body-table">
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="height:25pt; background:#f1f5f9;">
+                <th style="border:1pt solid #000; width:30pt;">TT</th>
+                <th style="border:1pt solid #000; width:40pt;">Học kỳ</th>
+                <th style="border:1pt solid #000; width:65pt;">Mã MH/MĐ</th>
+                <th style="border:1pt solid #000;">Tên môn học, mô-đun</th>
+                <th style="border:1pt solid #000; width:45pt;">Số TC</th>
+                <th style="border:1pt solid #000; width:55pt;">Điểm H10</th>
+                <th style="border:1pt solid #000; width:55pt;">Điểm H4</th>
+                <th style="border:1pt solid #000; width:50pt;">Điểm chữ</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div style="margin-top:8pt; font-size:11.5pt; line-height:1.5;">
+          <div><strong>- Tổng số tín chỉ tích lũy:</strong> ${earnedTc} / ${sumTc} tín chỉ</div>
+          <div><strong>- Điểm trung bình chung tích lũy toàn khóa:</strong> Hệ 10: <strong>${gpa10}</strong> &nbsp;|&nbsp; Hệ 4: <strong>${gpa4}</strong> &nbsp;|&nbsp; Xếp loại học lực: <strong>${rank}</strong></div>
+        </div>
+        <table style="width:100%; border:none; margin-top:14pt;">
+          <tr>
+            <td style="width:45%; text-align:center; border:none;"><strong>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+            <td style="width:55%; text-align:center; border:none;"><em>Hưng Yên, ngày ${dateStr}</em><br><strong>HIỆU TRƯỞNG</strong><br><em>(Ký, đóng dấu)</em></td>
+          </tr>
+        </table>
+      </div>`;
+  }
+
+  function populateArchiveFiltersV2() {
+    ensureArchiveData();
+    const cohortSel = document.getElementById("docArchiveCohortFilter");
+    const classSel = document.getElementById("docArchiveClassFilter");
+    if (!cohortSel || !classSel) return;
+
+    const curCohort = cohortSel.value;
+    const curClass = classSel.value;
+
+    const cohorts = Array.from(new Set(appState.archivedDocs.map(d => d.cohort).filter(Boolean))).sort((a, b) => b.localeCompare(a, "vi"));
+    cohortSel.innerHTML = `<option value="ALL">Tất cả các Khóa</option>` + cohorts.map(c => `<option value="${escapeHtml(c)}">Khóa ${escapeHtml(c)}</option>`).join("");
+    if (cohorts.includes(curCohort)) cohortSel.value = curCohort;
+
+    const selectedCohort = cohortSel.value;
+    const classes = Array.from(new Set(
+      appState.archivedDocs
+        .filter(d => selectedCohort === "ALL" || d.cohort === selectedCohort)
+        .map(d => d.classCode)
+        .filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b, "vi"));
+
+    classSel.innerHTML = `<option value="ALL">Tất cả các Lớp</option>` + classes.map(c => `<option value="${escapeHtml(c)}">Lớp ${escapeHtml(c)}</option>`).join("");
+    if (classes.includes(curClass)) classSel.value = curClass;
+  }
+
+  window.openDocArchiveModal = function() {
+    ensureArchiveData();
+    let modal = document.getElementById("docArchiveModal");
+    if (modal) modal.remove();
+
+    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
+    const targetHint = cls ? `Lớp đang chọn: <strong>${escapeHtml(cls.code)}</strong> (Khóa ${escapeHtml(String(cls.cohort || ""))})` : "Chưa chọn lớp";
+
+    modal = document.createElement("div");
+    modal.id = "docArchiveModal";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:8px;max-width:1040px;width:100%;max-height:92vh;display:flex;flex-direction:column;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px;color:#0369a1;">🗄 KHO LƯU TRỮ BẢNG ĐIỂM NGUYÊN BẢN (KHÓA HỌC &rarr; LỚP HỌC &rarr; 05 LOẠI BẢNG ĐIỂM)</strong>
+            <div style="font-size:11.5px;color:#475569;">Chốt lưu nguyên trạng định dạng văn bản hành chính để tra cứu, cấp phát và in lại nguyên bản qua các năm (${targetHint})</div>
+          </div>
+          <button type="button" style="border:none;background:none;font-size:20px;cursor:pointer;color:#64748b;" onclick="document.getElementById('docArchiveModal').remove()">✕</button>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;background:#f0f9ff;padding:8px 10px;border-radius:6px;border:1px solid #bae6fd;margin-bottom:8px;">
+          <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1;border-color:#0369a1;font-weight:700;" onclick="captureCurrentPrintableDoc('SUBJECT')">📌 Chốt Bảng điểm Học phần</button>
+          <button type="button" class="btn btn-primary btn-sm" style="background:#0284c7;border-color:#0284c7;font-weight:700;" onclick="captureCurrentPrintableDoc('SEMESTER')">📌 Chốt Bảng điểm Học kỳ</button>
+          <button type="button" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;font-weight:700;" onclick="captureCurrentPrintableDoc('CUMULATIVE')">📌 Chốt Bảng điểm Toàn khóa</button>
+          <button type="button" class="btn btn-primary btn-sm" style="background:#7c3aed;border-color:#7c3aed;font-weight:700;" onclick="captureCurrentPrintableDoc('INDIVIDUAL')">👤 Chốt Bảng điểm Cá nhân (1 SV / Cả lớp)</button>
+          <button type="button" class="btn btn-outline btn-sm" style="border-color:#b45309;color:#b45309;font-weight:700;background:#fff;" onclick="captureCurrentPrintableDoc('CONDUCT')">📌 Chốt Bảng Rèn luyện</button>
+        </div>
+
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#f8fafc;padding:6px 10px;border-radius:6px;border:1px solid #e2e8f0;margin-bottom:10px;font-size:12px;">
+          <strong>Ngăn lưu trữ:</strong>
+          <select id="docArchiveCohortFilter" style="font-weight:700;color:#0369a1;padding:3px 6px;" onchange="populateArchiveFiltersV2();renderDocArchiveListV2();"></select>
+          <select id="docArchiveClassFilter" style="font-weight:700;color:#0f172a;padding:3px 6px;" onchange="renderDocArchiveListV2();"></select>
+          <select id="docArchiveCategoryFilter" style="font-weight:700;color:#475569;padding:3px 6px;" onchange="renderDocArchiveListV2();">
+            <option value="ALL">Tất cả 05 loại bảng điểm</option>
+            <option value="Điểm Học phần">Điểm Học phần</option>
+            <option value="Điểm Học kỳ">Điểm Học kỳ</option>
+            <option value="Điểm Toàn khóa">Điểm Toàn khóa</option>
+            <option value="Bảng điểm Cá nhân">Bảng điểm Cá nhân (HSSV)</option>
+            <option value="Điểm Rèn luyện">Điểm Rèn luyện</option>
+          </select>
+          <input type="text" id="docArchiveSearchInput" placeholder="🔍 Tìm tên HSSV, Mã SV, tên môn học..." style="flex:1;min-width:180px;padding:4px 8px;font-size:12px;" oninput="renderDocArchiveListV2()" />
+        </div>
+
+        <div id="docArchiveFolderTree" style="overflow-y:auto;flex:1;padding-right:4px;"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    populateArchiveFiltersV2();
+    renderDocArchiveListV2();
+  };
+
+  window.renderDocArchiveListV2 = function() {
+    const container = document.getElementById("docArchiveFolderTree");
+    if (!container) return;
+    ensureArchiveData();
+
+    const fCohort = document.getElementById("docArchiveCohortFilter")?.value || "ALL";
+    const fClass = document.getElementById("docArchiveClassFilter")?.value || "ALL";
+    const fCat = document.getElementById("docArchiveCategoryFilter")?.value || "ALL";
+    const q = (document.getElementById("docArchiveSearchInput")?.value || "").trim().toLowerCase();
+
+    const filtered = appState.archivedDocs.filter(d =>
+      (fCohort === "ALL" || d.cohort === fCohort) &&
+      (fClass === "ALL" || d.classCode === fClass) &&
+      (fCat === "ALL" || d.category === fCat) &&
+      (!q ||
+        String(d.title || "").toLowerCase().includes(q) ||
+        String(d.studentId || "").toLowerCase().includes(q) ||
+        String(d.studentName || "").toLowerCase().includes(q) ||
+        String(d.category || "").toLowerCase().includes(q) ||
+        String(d.classCode || "").toLowerCase().includes(q))
+    );
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div style="padding:24px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:6px;">Chưa có bảng điểm nào được chốt lưu trữ trong ngăn này. Hãy chọn lớp và bấm các nút <strong>📌 Chốt Bảng điểm...</strong> phía trên để lưu trữ!</div>`;
+      return;
+    }
+
+    const byCohort = {};
+    filtered.forEach(d => {
+      const cKey = d.cohortLabel || `Khóa ${d.cohort || "Khác"}`;
+      if (!byCohort[cKey]) byCohort[cKey] = {};
+      const clsKey = d.classCode || "Chưa rõ lớp";
+      if (!byCohort[cKey][clsKey]) byCohort[cKey][clsKey] = [];
+      byCohort[cKey][clsKey].push(d);
+    });
+
+    let html = "";
+    Object.entries(byCohort).sort((a, b) => b[0].localeCompare(a[0], "vi")).forEach(([cohortTitle, classesMap]) => {
+      const totalDocs = Object.values(classesMap).reduce((s, arr) => s + arr.length, 0);
+      html += `<details open style="margin-bottom:10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;">
+        <summary style="cursor:pointer;padding:7px 10px;font-weight:700;color:#0369a1;background:#e0f2fe;border-radius:5px;font-size:13px;">
+          📁 ${escapeHtml(cohortTitle)} <span style="font-weight:500;font-size:11.5px;color:#334155;">(${Object.keys(classesMap).length} lớp – ${totalDocs} bản lưu)</span>
+        </summary>
+        <div style="padding:8px 10px;">`;
+
+      Object.entries(classesMap).sort((a, b) => a[0].localeCompare(b[0], "vi")).forEach(([classCode, docs]) => {
+        html += `<details open style="margin-bottom:8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;">
+          <summary style="cursor:pointer;padding:5px 9px;font-weight:700;color:#0f172a;background:#f1f5f9;font-size:12.5px;">
+            📂 Lớp ${escapeHtml(classCode)} <span style="font-weight:500;font-size:11px;color:#475569;">(${docs.length} văn bản đã chốt)</span>
+          </summary>
+          <div style="padding:6px;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:#f8fafc;color:#475569;">
+                  <th style="border:1px solid #e2e8f0;padding:4px;width:36px;">TT</th>
+                  <th style="border:1px solid #e2e8f0;padding:4px;width:125px;">Phân loại</th>
+                  <th style="border:1px solid #e2e8f0;padding:4px;text-align:left;">Tên văn bản / Bảng điểm nguyên bản</th>
+                  <th style="border:1px solid #e2e8f0;padding:4px;width:90px;">Ngày chốt</th>
+                  <th style="border:1px solid #e2e8f0;padding:4px;width:165px;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${docs.map((d, i) => `<tr>
+                  <td style="border:1px solid #e2e8f0;padding:4px;text-align:center;">${i + 1}</td>
+                  <td style="border:1px solid #e2e8f0;padding:4px;text-align:center;font-weight:600;color:${d.category === 'Bảng điểm Cá nhân' ? '#7c3aed' : '#0369a1'};">${escapeHtml(d.category || "Bảng điểm")}</td>
+                  <td style="border:1px solid #e2e8f0;padding:4px;font-weight:600;">${escapeHtml(d.title)}</td>
+                  <td style="border:1px solid #e2e8f0;padding:4px;text-align:center;">${escapeHtml(d.savedAt)}</td>
+                  <td style="border:1px solid #e2e8f0;padding:4px;text-align:center;white-space:nowrap;">
+                    <button type="button" class="btn btn-primary btn-sm" style="padding:2px 6px;background:#0369a1;border-color:#0369a1;" onclick="printArchivedDocV2('${d.id}')">🖨 Xem / In lại</button>
+                    <button type="button" class="btn btn-danger btn-sm admin-only" style="padding:2px 6px;margin-left:3px;" onclick="deleteArchivedDocV2('${d.id}')">Xóa</button>
+                  </td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </details>`;
+      });
+
+      html += `</div></details>`;
+    });
+
+    container.innerHTML = html;
+  };
+
+  window.printArchivedDocV2 = function(docId) {
+    const doc = (appState.archivedDocs || []).find(d => d.id === docId);
+    if (!doc) return;
+    const isPortrait = doc.category === "Bảng điểm Cá nhân";
+    const w = window.open("", "_blank", "width=1000,height=800");
+    if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>${escapeHtml(doc.title)}</title>
+      <style>
+        @page { size: A4 ${isPortrait ? "portrait" : "landscape"}; margin: 10mm 12mm; }
+        body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10px; }
+        .archived-body-table table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+        .archived-body-table th, .archived-body-table td { border: 1pt solid #000 !important; padding: 2.5pt 3.5pt !important; }
+      </style>
+    </head><body>${doc.htmlContent}</body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 250);
+  };
+
+  window.deleteArchivedDocV2 = function(docId) {
+    if (!confirm("Bạn có chắc muốn xóa văn bản lưu trữ này khỏi Kho lưu trữ không?")) return;
+    appState.archivedDocs = (appState.archivedDocs || []).filter(d => d.id !== docId);
+    if (typeof saveState === "function") saveState("Xóa văn bản khỏi Kho lưu trữ");
+    populateArchiveFiltersV2();
+    renderDocArchiveListV2();
+  };
+
+  let t = null;
+  function scheduleInject() {
+    if (t) return;
+    t = setTimeout(() => { t = null; injectArchiveHeaderButton(); }, 180);
+  }
+  document.addEventListener("DOMContentLoaded", scheduleInject);
+  if (document.body) {
+    new MutationObserver(scheduleInject).observe(document.body, { childList: true, subtree: true });
+    scheduleInject();
+  }
+})();
+</script>
 
 </body>
 </html>
