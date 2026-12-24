@@ -15298,411 +15298,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 </style>
 <style>
-  /* SỬA LỖI TRÀN LỀ TRÁI & TÁI BỐ CỤC THẺ THÔNG TIN LỚP CÂN ĐỐI 2 CỘT */
-  .main-content, #mainContent {
-    margin-left: 0 !important;
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-    box-sizing: border-box !important;
-  }
-
-  .main-content > .card:first-child,
-  .class-header-card {
-    position: relative !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    padding: 10px 14px !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-    display: grid !important;
-    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr) !important;
-    gap: 12px !important;
-    align-items: center !important;
-    background: linear-gradient(to right, #ffffff, #f8fafc) !important;
-  }
-
-  .cdhy-header-left {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    min-width: 0;
-  }
-
-  .cdhy-header-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 8px;
-    border-left: 1px dashed #cbd5e1;
-    padding-left: 12px;
-  }
-
-  .cdhy-mini-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    width: 100%;
-  }
-
-  .cdhy-stat-box {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 5px 6px;
-    text-align: center;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  }
-
-  .cdhy-stat-num {
-    font-size: 13px;
-    font-weight: 800;
-    color: #0369a1;
-    line-height: 1.2;
-  }
-
-  .cdhy-stat-lbl {
-    font-size: 10px;
-    color: #64748b;
-    font-weight: 600;
-    margin-top: 1px;
-    white-space: nowrap;
-  }
-
-  .cdhy-header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-    width: 100%;
-  }
-
-  @media (max-width: 1050px) {
-    .main-content > .card:first-child,
-    .class-header-card {
-      grid-template-columns: 1fr !important;
-    }
-    .cdhy-header-right {
-      border-left: none;
-      border-top: 1px dashed #cbd5e1;
-      padding-left: 0;
-      padding-top: 8px;
-      align-items: stretch;
-    }
-  }
-</style>
-
-<script>
-(function balanceClassHeaderLayout() {
-  function rebuildHeaderColumns() {
-    const headerCard = document.querySelector(".main-content > .card:first-child, .class-header-card");
-    if (!headerCard) return;
-
-    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
-    const totalStudents = cls && Array.isArray(cls.students) ? cls.students.length : 0;
-    const totalSubjects = cls && Array.isArray(cls.subjects) ? cls.subjects.length : 0;
-    const totalCredits = cls && Array.isArray(cls.subjects)
-      ? cls.subjects.reduce((s, m) => s + Number(m.tc || 0), 0)
-      : 0;
-    const campusName = cls && cls.campus ? cls.campus : "Trà Lý";
-
-    // Gom các phần tử gốc bên trái vào cột trái nếu chưa gom
-    let leftCol = headerCard.querySelector(".cdhy-header-left");
-    let rightCol = headerCard.querySelector(".cdhy-header-right");
-
-    if (!leftCol) {
-      leftCol = document.createElement("div");
-      leftCol.className = "cdhy-header-left";
-      rightCol = document.createElement("div");
-      rightCol.className = "cdhy-header-right";
-
-      const actionWrap = document.createElement("div");
-      actionWrap.className = "cdhy-header-actions";
-
-      const children = Array.from(headerCard.children);
-      children.forEach(ch => {
-        if (ch.id === "activeClassRegPill") {
-          leftCol.appendChild(ch);
-          return;
-        }
-        // Tách cụm nút Sửa lớp / Xóa lớp / In Biểu mẫu sang cột phải
-        const btns = ch.querySelectorAll("button");
-        const isActionRow = btns.length >= 2 && Array.from(btns).some(b =>
-          (b.textContent || "").includes("Sửa lớp") ||
-          (b.textContent || "").includes("Xóa lớp") ||
-          (b.textContent || "").includes("In Biểu mẫu")
-        );
-        if (isActionRow) {
-          actionWrap.appendChild(ch);
-        } else {
-          leftCol.appendChild(ch);
-        }
-      });
-
-      const statsGrid = document.createElement("div");
-      statsGrid.className = "cdhy-mini-stats";
-      statsGrid.id = "cdhyHeaderMiniStats";
-
-      rightCol.appendChild(statsGrid);
-      rightCol.appendChild(actionWrap);
-
-      headerCard.innerHTML = "";
-      headerCard.appendChild(leftCol);
-      headerCard.appendChild(rightCol);
-    }
-
-    const statsBox = document.getElementById("cdhyHeaderMiniStats");
-    if (statsBox) {
-      statsBox.innerHTML = `
-        <div class="cdhy-stat-box">
-          <div class="cdhy-stat-num">${totalStudents}</div>
-          <div class="cdhy-stat-lbl">Sĩ số HSSV</div>
-        </div>
-        <div class="cdhy-stat-box">
-          <div class="cdhy-stat-num" style="color:#0d9488;">${totalSubjects}</div>
-          <div class="cdhy-stat-lbl">Học phần / MĐ</div>
-        </div>
-        <div class="cdhy-stat-box">
-          <div class="cdhy-stat-num" style="color:#7c3aed;">${totalCredits} TC</div>
-          <div class="cdhy-stat-lbl">Tổng tín chỉ</div>
-        </div>
-        <div class="cdhy-stat-box">
-          <div class="cdhy-stat-num" style="color:#b45309;font-size:12px;">🏢 ${escapeHtml(campusName)}</div>
-          <div class="cdhy-stat-lbl">Cơ sở đào tạo</div>
-        </div>
-      `;
-    }
-  }
-
-  let t = null;
-  function schedule() {
-    if (t) return;
-    t = setTimeout(() => { t = null; rebuildHeaderColumns(); }, 100);
-  }
-
-  document.addEventListener("DOMContentLoaded", schedule);
-  if (document.body) {
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
-    schedule();
-  }
-})();
-</script>
-<script>
-(function fillRightHeaderBlankSpace() {
-  function mountRightDashboard() {
-    // 1. Tìm chính xác khung thẻ chứa nút "In Biểu mẫu / Bảng điểm" hoặc "Sửa lớp"
-    const targetBtn = Array.from(document.querySelectorAll("button")).find(b =>
-      (b.textContent || "").includes("In Biểu mẫu") || (b.textContent || "").includes("Sửa lớp")
-    );
-    if (!targetBtn) return;
-
-    const btnRow = targetBtn.parentElement;
-    const cardBox = btnRow?.parentElement;
-    if (!cardBox) return;
-
-    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
-    const totalStudents = cls && Array.isArray(cls.students) ? cls.students.length : 0;
-    const totalSubjects = cls && Array.isArray(cls.subjects) ? cls.subjects.length : 0;
-    const totalCredits = cls && Array.isArray(cls.subjects)
-      ? cls.subjects.reduce((s, m) => s + Number(m.tc || 0), 0)
-      : 0;
-    const campusName = cls && cls.campus ? cls.campus : "Trà Lý";
-
-    if (!cardBox.dataset.twoColDone) {
-      cardBox.dataset.twoColDone = "1";
-      cardBox.style.cssText += ";display:grid !important;grid-template-columns:minmax(0, 1.3fr) minmax(340px, 1fr) !important;gap:14px !important;align-items:center !important;";
-
-      const leftCol = document.createElement("div");
-      leftCol.style.cssText = "display:flex;flex-direction:column;gap:5px;min-width:0;";
-
-      const rightCol = document.createElement("div");
-      rightCol.style.cssText = "display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:8px;border-left:1.5px dashed #cbd5e1;padding-left:14px;";
-
-      Array.from(cardBox.children).forEach(ch => {
-        if (ch !== btnRow) leftCol.appendChild(ch);
-      });
-
-      const statsWrap = document.createElement("div");
-      statsWrap.id = "cdhyRightStatsGrid";
-      statsWrap.style.cssText = "display:grid;grid-template-columns:repeat(4, 1fr);gap:6px;width:100%;";
-
-      btnRow.style.cssText += ";display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:0 !important;width:100%;";
-
-      rightCol.appendChild(statsWrap);
-      rightCol.appendChild(btnRow);
-
-      cardBox.innerHTML = "";
-      cardBox.appendChild(leftCol);
-      cardBox.appendChild(rightCol);
-    }
-
-    const statsGrid = document.getElementById("cdhyRightStatsGrid");
-    if (statsGrid) {
-      statsGrid.innerHTML = `
-        <div style="background:#fff;border:1px solid #bae6fd;border-radius:6px;padding:5px 6px;text-align:center;">
-          <div style="font-size:13.5px;font-weight:800;color:#0369a1;">${totalStudents}</div>
-          <div style="font-size:10px;color:#475569;font-weight:600;">Sĩ số HSSV</div>
-        </div>
-        <div style="background:#fff;border:1px solid #99f6e4;border-radius:6px;padding:5px 6px;text-align:center;">
-          <div style="font-size:13.5px;font-weight:800;color:#0d9488;">${totalSubjects}</div>
-          <div style="font-size:10px;color:#475569;font-weight:600;">Môn / Mô-đun</div>
-        </div>
-        <div style="background:#fff;border:1px solid #ddd6fe;border-radius:6px;padding:5px 6px;text-align:center;">
-          <div style="font-size:13.5px;font-weight:800;color:#7c3aed;">${totalCredits} TC</div>
-          <div style="font-size:10px;color:#475569;font-weight:600;">Tổng tín chỉ</div>
-        </div>
-        <div style="background:#fff;border:1px solid #fde68a;border-radius:6px;padding:5px 6px;text-align:center;">
-          <div style="font-size:12px;font-weight:800;color:#b45309;white-space:nowrap;">🏢 ${escapeHtml(campusName)}</div>
-          <div style="font-size:10px;color:#475569;font-weight:600;">Cơ sở đào tạo</div>
-        </div>
-      `;
-    }
-  }
-
-  let t = null;
-  function schedule() {
-    if (t) return;
-    t = setTimeout(() => { t = null; mountRightDashboard(); }, 100);
-  }
-  document.addEventListener("DOMContentLoaded", schedule);
-  if (document.body) {
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
-    schedule();
-  }
-})();
-</script>
-<script>
-(function forceTwoColumnTopCard() {
-  function applyTopCardSplit() {
-    // 1. Tìm chính xác khung thẻ trắng trên cùng chứa chữ "Định mức tốt nghiệp:"
-    const anchorEl = Array.from(document.querySelectorAll("div, span, p")).find(
-      el => el.children.length === 0 && (el.textContent || "").includes("Định mức tốt nghiệp:")
-    );
-    if (!anchorEl) return;
-
-    // Đi ngược lên thẻ khung chứa cụm nút "Sửa lớp" hoặc "In Biểu mẫu"
-    let topCard = anchorEl.parentElement;
-    while (topCard && topCard !== document.body) {
-      const txt = topCard.textContent || "";
-      if (txt.includes("Định mức tốt nghiệp:") && (txt.includes("In Biểu mẫu") || txt.includes("Sửa lớp"))) {
-        break;
-      }
-      topCard = topCard.parentElement;
-    }
-    if (!topCard || topCard === document.body) return;
-
-    const cls = typeof getActiveClass === "function" ? getActiveClass() : null;
-    const totalStudents = cls && Array.isArray(cls.students) ? cls.students.length : 0;
-    const totalSubjects = cls && Array.isArray(cls.subjects) ? cls.subjects.length : 0;
-    const totalCredits = cls && Array.isArray(cls.subjects)
-      ? cls.subjects.reduce((s, m) => s + Number(m.tc || 0), 0)
-      : 0;
-    const campusName = cls && cls.campus ? cls.campus : "Trà Lý";
-
-    // 2. Dọn khung lồng cũ (nếu có) và chia đôi 2 cột ngang chuẩn xác
-    if (!topCard.querySelector("#cdhyFinalRightCol")) {
-      const sampleBtn = Array.from(topCard.querySelectorAll("button")).find(b =>
-        (b.textContent || "").includes("In Biểu mẫu") || (b.textContent || "").includes("Sửa lớp")
-      );
-      const btnContainer = sampleBtn ? sampleBtn.parentElement : null;
-
-      // Mở phẳng các khung lồng cũ nếu bị bọc
-      topCard.querySelectorAll(".cdhy-header-left, .cdhy-header-right").forEach(oldBox => {
-        while (oldBox.firstChild) {
-          topCard.insertBefore(oldBox.firstChild, oldBox);
-        }
-        oldBox.remove();
-      });
-      topCard.querySelectorAll("#cdhyHeaderMiniStats, #cdhyRightStatsGrid").forEach(el => el.remove());
-
-      const leftPane = document.createElement("div");
-      leftPane.id = "cdhyFinalLeftCol";
-      leftPane.style.cssText = "flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px;";
-
-      const rightPane = document.createElement("div");
-      rightPane.id = "cdhyFinalRightCol";
-      rightPane.style.cssText = "flex:0 0 430px; max-width:100%; display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; gap:8px; border-left:1.5px dashed #cbd5e1; padding-left:14px;";
-
-      Array.from(topCard.children).forEach(child => {
-        if (child === btnContainer || (btnContainer && child.contains(btnContainer))) {
-          rightPane.appendChild(child);
-        } else {
-          leftPane.appendChild(child);
-        }
-      });
-
-      const statsBox = document.createElement("div");
-      statsBox.id = "cdhyFinalStatsGrid";
-      statsBox.style.cssText = "display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; width:100%;";
-      rightPane.insertBefore(statsBox, rightPane.firstChild);
-
-      if (btnContainer) {
-        btnContainer.style.setProperty("display", "flex", "important");
-        btnContainer.style.setProperty("flex-wrap", "wrap", "important");
-        btnContainer.style.setProperty("justify-content", "flex-end", "important");
-        btnContainer.style.setProperty("gap", "6px", "important");
-        btnContainer.style.setProperty("margin", "0", "important");
-        btnContainer.style.setProperty("width", "100%", "important");
-      }
-
-      topCard.innerHTML = "";
-      topCard.appendChild(leftPane);
-      topCard.appendChild(rightPane);
-    }
-
-    // Ép kiểu hiển thị 2 cột ngang cho thẻ trên cùng
-    topCard.style.setProperty("display", "flex", "important");
-    topCard.style.setProperty("flex-direction", "row", "important");
-    topCard.style.setProperty("flex-wrap", "wrap", "important");
-    topCard.style.setProperty("justify-content", "space-between", "important");
-    topCard.style.setProperty("align-items", "center", "important");
-    topCard.style.setProperty("gap", "12px", "important");
-    topCard.style.setProperty("width", "100%", "important");
-    topCard.style.setProperty("box-sizing", "border-box", "important");
-
-    const statsGrid = document.getElementById("cdhyFinalStatsGrid");
-    if (statsGrid) {
-      statsGrid.innerHTML = `
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:5px 4px;text-align:center;">
-          <div style="font-size:14px;font-weight:800;color:#0369a1;line-height:1.2;">${totalStudents}</div>
-          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Sĩ số HSSV</div>
-        </div>
-        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:6px;padding:5px 4px;text-align:center;">
-          <div style="font-size:14px;font-weight:800;color:#0d9488;line-height:1.2;">${totalSubjects}</div>
-          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Môn / Mô-đun</div>
-        </div>
-        <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:6px;padding:5px 4px;text-align:center;">
-          <div style="font-size:14px;font-weight:800;color:#7c3aed;line-height:1.2;">${totalCredits} TC</div>
-          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Tổng tín chỉ</div>
-        </div>
-        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:5px 4px;text-align:center;">
-          <div style="font-size:12px;font-weight:800;color:#b45309;line-height:1.35;white-space:nowrap;">🏢 ${escapeHtml(campusName)}</div>
-          <div style="font-size:10px;color:#334155;font-weight:600;margin-top:2px;">Cơ sở đào tạo</div>
-        </div>
-      `;
-    }
-  }
-
-  let t = null;
-  function schedule() {
-    if (t) return;
-    t = setTimeout(() => { t = null; applyTopCardSplit(); }, 100);
-  }
-  document.addEventListener("DOMContentLoaded", schedule);
-  if (document.body) {
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
-    schedule();
-  }
-})();
-</script>
-<style>
-  /* 1. XÓA ĐƯỜNG KẺ DỌC LẶP LẠI & CÂN ĐỐI 100% CHIỀU NGANG THẺ THÔNG TIN ĐẦU TRANG */
-  .cdhy-header-right, #cdhyFinalRightCol {
-    border-left: none !important;
-    padding-left: 0 !important;
-  }
-
-  /* 2. ÉP TẤT CẢ CÁC TAB HIỂN THỊ ĐỦ TRÊN 1 HÀNG DUY NHẤT KHÔNG CUỘN NGANG */
+  /* 1. HIỂN THỊ ĐỦ 8 TAB TRÊN 1 HÀNG DUY NHẤT KHÔNG CUỘN NGANG */
   .tabs, .tab-bar, [role="tablist"] {
     display: flex !important;
     flex-wrap: nowrap !important;
@@ -15723,158 +15319,49 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     padding: 6px 4px !important;
     text-align: center !important;
   }
+
+  /* 2. BỐ CỤC 2 CỘT CÂN ĐỐI CHO THẺ THÔNG TIN ĐẦU TRANG */
+  .cdhy-top-two-col {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 14px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .cdhy-top-left {
+    flex: 1 1 420px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .cdhy-top-right {
+    flex: 1 1 400px;
+    max-width: 530px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 7px;
+  }
+
+  @media (max-width: 1050px) {
+    .cdhy-top-right {
+      max-width: 100%;
+      align-items: stretch;
+    }
+  }
 </style>
 
 <script>
-(function buildSchoolStatsAndCompactTabs() {
-  // 1. Tính toán biến động quy mô HSSV toàn trường (Tất cả cơ sở - Tách riêng Cao đẳng & Trung cấp, Nam & Nữ)
-  function computeSchoolWideStats() {
-    const stats = {
-      cdTotal: 0, cdNam: 0, cdNu: 0,
-      tcTotal: 0, tcNam: 0, tcNu: 0,
-      totalClasses: 0,
-      campuses: new Set()
-    };
+(function initStableTopLayoutAndTabs() {
+  let isUpdating = false;
+  let lastStatsSig = "";
 
-    if (typeof appState === "undefined" || !appState.classes) return stats;
-
-    Object.values(appState.classes).forEach(cls => {
-      stats.totalClasses++;
-      stats.campuses.add((cls.campus || "Trà Lý").trim());
-
-      const sysRaw = String(cls.system || "").toLowerCase();
-      const codeRaw = String(cls.code || "").trim().toUpperCase();
-      const isCD = sysRaw.includes("cao đẳng") || codeRaw.startsWith("CĐ");
-
-      const students = Array.isArray(cls.students) ? cls.students : [];
-      students.forEach(st => {
-        const gRaw = String(st.gender || st.gioiTinh || st.sex || "").trim().toLowerCase();
-        const isFemale = gRaw === "nữ" || gRaw === "nu" || gRaw === "f" || gRaw === "female";
-        const isMale = gRaw === "nam" || gRaw === "m" || gRaw === "male";
-
-        if (isCD) {
-          stats.cdTotal++;
-          if (isFemale) stats.cdNu++;
-          else if (isMale) stats.cdNam++;
-        } else {
-          stats.tcTotal++;
-          if (isFemale) stats.tcNu++;
-          else if (isMale) stats.tcNam++;
-        }
-      });
-    });
-
-    return stats;
-  }
-
-  // 2. Lấp đầy khoảng trắng bên phải thẻ đầu trang bằng Bảng Thống kê Quy mô Toàn trường + Thống kê Lớp
-  function renderFullTopDashboard() {
-    const rightCol = document.getElementById("cdhyFinalRightCol");
-    const topCard = rightCol?.parentElement;
-    if (!rightCol || !topCard) return;
-
-    // Mở rộng cột phải chiếm trọn phần không gian trống bên phải
-    rightCol.style.setProperty("flex", "1 1 560px", "important");
-    rightCol.style.setProperty("max-width", "100%", "important");
-    rightCol.style.setProperty("border-left", "1.5px dashed #cbd5e1", "important");
-    rightCol.style.setProperty("padding-left", "14px", "important");
-
-    let wrap = document.getElementById("cdhyDualDashboardGrid");
-    if (!wrap) {
-      wrap = document.createElement("div");
-      wrap.id = "cdhyDualDashboardGrid";
-      wrap.style.cssText = "display:grid; grid-template-columns: minmax(250px, 1fr) minmax(295px, 1.25fr); gap:10px; width:100%; align-items:stretch;";
-
-      const classCol = document.createElement("div");
-      classCol.id = "cdhyClassInfoCol";
-      classCol.style.cssText = "display:flex; flex-direction:column; justify-content:space-between; gap:6px;";
-
-      const schoolCol = document.createElement("div");
-      schoolCol.id = "cdhySchoolWideCol";
-      schoolCol.style.cssText = "background:linear-gradient(135deg, #f0f9ff, #e0f2fe); border:1px solid #7dd3fc; border-radius:7px; padding:7px 10px; display:flex; flex-direction:column; justify-content:space-between; gap:5px;";
-
-      // Chuyển 4 ô thống kê lớp & cụm nút Sửa/Xóa/In vào cột trái của dashboard
-      while (rightCol.firstChild) {
-        classCol.appendChild(rightCol.firstChild);
-      }
-
-      wrap.appendChild(classCol);
-      wrap.appendChild(schoolCol);
-      rightCol.appendChild(wrap);
-    }
-
-    const s = computeSchoolWideStats();
-    const grandTotal = s.cdTotal + s.tcTotal;
-    const schoolBox = document.getElementById("cdhySchoolWideCol");
-    if (schoolBox) {
-      schoolBox.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:4px;">
-          <span style="font-size:11.5px; font-weight:800; color:#0369a1;">📊 QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} CƠ SỞ)</span>
-          <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:10px;">Tổng: ${grandTotal} HSSV (${s.totalClasses} lớp)</span>
-        </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:5px; padding:4px 8px; font-size:11.5px;">
-          <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:12.5px;">${s.cdTotal} SV</strong></span>
-          <span style="font-size:11px; color:#334155;">
-            👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong>
-          </span>
-        </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:5px; padding:4px 8px; font-size:11.5px;">
-          <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:12.5px;">${s.tcTotal} HS</strong></span>
-          <span style="font-size:11px; color:#334155;">
-            👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong>
-          </span>
-        </div>
-      `;
-    }
-  }
-
-  // 3. Rút gọn nhãn hiển thị trên các Tab để nhìn thấy ĐỦ TẤT CẢ CÁC TAB trên 1 màn hình
-  function compactTabLabelsToFitScreen() {
-    const mapLabels = [
-      { match: "danh sách hssv", short: "1. DS HSSV" },
-      { match: "nhập & tính điểm", short: "2. Điểm Học phần" },
-      { match: "phòng kt-đbcl", short: "📋 Phòng KT-ĐBCL" },
-      { match: "tích lũy & xét tốt nghiệp", short: "3. Tích lũy & TN" },
-      { match: "rèn luyện", short: "4. Điểm Rèn luyện" },
-      { match: "khung chương trình", short: "5. Khung CTĐT" },
-      { match: "phân quyền & phân công", short: "6. Phân quyền GV" },
-      { match: "tính giờ giảng", short: "7. Tính Giờ giảng" }
-    ];
-
-    document.querySelectorAll(".tab-btn, .tabs button, .tab-bar button, [role='tab']").forEach(btn => {
-      if (btn.dataset.compacted === "1") return;
-      const fullTxt = (btn.textContent || "").trim();
-      const lower = fullTxt.toLowerCase();
-      const found = mapLabels.find(m => lower.includes(m.match));
-      if (found) {
-        btn.title = fullTxt; // Giữ tên đầy đủ khi di chuột vào
-        btn.textContent = found.short;
-        btn.dataset.compacted = "1";
-      }
-    });
-  }
-
-  let timer = null;
-  function scheduleUpdate() {
-    if (timer) return;
-    timer = setTimeout(() => {
-      timer = null;
-      renderFullTopDashboard();
-      compactTabLabelsToFitScreen();
-    }, 100);
-  }
-
-  document.addEventListener("DOMContentLoaded", scheduleUpdate);
-  if (document.body) {
-    new MutationObserver(scheduleUpdate).observe(document.body, { childList: true, subtree: true });
-    scheduleUpdate();
-  }
-})();
-</script>
-<script>
-(function replaceWithCleanSchoolWideStats() {
   function calcSchoolNumbers() {
     const res = {
       cdTotal: 0, cdNam: 0, cdNu: 0,
@@ -15911,24 +15398,32 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     return res;
   }
 
-  function cleanAndRenderStats() {
-    // 1. Xóa sạch tất cả 4 ô cũ (Sĩ số HSSV, Môn/Mô-đun, Tổng tín chỉ, Cơ sở đào tạo) ở mọi nơi
-    document.querySelectorAll("#cdhyFinalStatsGrid, #cdhyRightStatsGrid, #cdhyHeaderMiniStats, .cdhy-mini-stats").forEach(el => el.remove());
-    document.querySelectorAll("div").forEach(div => {
-      if (div.children.length === 2 && (div.textContent || "").includes("Cơ sở đào tạo") && (div.textContent || "").includes("Trà Lý")) {
-        div.parentElement?.remove();
+  function compactTabLabels() {
+    const mapLabels = [
+      { match: "danh sách hssv", short: "1. DS HSSV" },
+      { match: "nhập & tính điểm", short: "2. Điểm Học phần" },
+      { match: "phòng kt-đbcl", short: "📋 Phòng KT-ĐBCL" },
+      { match: "tích lũy & xét tốt nghiệp", short: "3. Tích lũy & TN" },
+      { match: "rèn luyện", short: "4. Điểm Rèn luyện" },
+      { match: "khung chương trình", short: "5. Khung CTĐT" },
+      { match: "phân quyền & phân công", short: "6. Phân quyền GV" },
+      { match: "tính giờ giảng", short: "7. Tính Giờ giảng" }
+    ];
+
+    document.querySelectorAll(".tab-btn, .tabs button, .tab-bar button, [role='tab']").forEach(btn => {
+      if (btn.dataset.cdhyTabDone === "1") return;
+      const fullTxt = (btn.textContent || "").trim();
+      const lower = fullTxt.toLowerCase();
+      const found = mapLabels.find(m => lower.includes(m.match));
+      if (found) {
+        btn.title = fullTxt;
+        btn.textContent = found.short;
+        btn.dataset.cdhyTabDone = "1";
       }
     });
+  }
 
-    // 2. Xóa các đường kẻ sọc dọc bị lặp lại trên thẻ đầu trang
-    document.querySelectorAll("*").forEach(el => {
-      if (el.style && el.style.borderLeft && el.style.borderLeft.includes("dashed") && el.id !== "cdhyCleanSchoolPanel") {
-        el.style.borderLeft = "none";
-        el.style.paddingLeft = "0";
-      }
-    });
-
-    // 3. Tìm chính xác khung thẻ trắng đầu trang chứa chữ "Định mức tốt nghiệp:"
+  function renderStableTopCard() {
     const anchor = Array.from(document.querySelectorAll("div, span, p")).find(
       el => el.children.length === 0 && (el.textContent || "").includes("Định mức tốt nghiệp:")
     );
@@ -15937,79 +15432,105 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     let topCard = anchor.parentElement;
     while (topCard && topCard !== document.body) {
       const t = topCard.textContent || "";
-      if (t.includes("Định mức tốt nghiệp:") && (t.includes("In Biểu mẫu") || t.includes("Sửa lớp"))) break;
+      if (t.includes("Định mức tốt nghiệp:") && (t.includes("In Biểu mẫu") || t.includes("Sửa lớp") || t.includes("Ngành/Nghề:"))) {
+        break;
+      }
       topCard = topCard.parentElement;
     }
     if (!topCard || topCard === document.body) return;
 
-    // Gỡ bỏ các khung bọc thừa của các lần trước nếu còn sót
-    let rightCol = document.getElementById("cdhyFinalRightCol");
-    if (!rightCol) {
+    topCard.classList.add("cdhy-top-two-col");
+
+    // 1. Chỉ chia cột 1 lần duy nhất khi topCard được vẽ lại bởi hệ thống
+    let leftCol = topCard.querySelector(".cdhy-top-left");
+    let rightCol = topCard.querySelector(".cdhy-top-right");
+
+    if (!leftCol || !rightCol) {
+      const sampleBtn = Array.from(topCard.querySelectorAll("button")).find(b =>
+        (b.textContent || "").includes("In Biểu mẫu") || (b.textContent || "").includes("Sửa lớp")
+      );
+      const btnRow = sampleBtn ? sampleBtn.parentElement : null;
+
+      leftCol = document.createElement("div");
+      leftCol.className = "cdhy-top-left";
+
       rightCol = document.createElement("div");
-      rightCol.id = "cdhyFinalRightCol";
+      rightCol.className = "cdhy-top-right";
+
+      const statsBox = document.createElement("div");
+      statsBox.id = "cdhyStableSchoolStats";
+      statsBox.style.cssText = "background:linear-gradient(135deg, #f0f9ff, #e0f2fe); border:1.5px solid #38bdf8; border-radius:8px; padding:7px 11px; width:100%; box-sizing:border-box;";
+      rightCol.appendChild(statsBox);
+
+      Array.from(topCard.children).forEach(ch => {
+        if (btnRow && (ch === btnRow || ch.contains(btnRow))) {
+          ch.style.cssText += ";display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:0;width:100%;";
+          rightCol.appendChild(ch);
+        } else {
+          leftCol.appendChild(ch);
+        }
+      });
+
+      topCard.appendChild(leftCol);
       topCard.appendChild(rightCol);
+      lastStatsSig = ""; // Ép vẽ nội dung bảng thống kê ngay sau khi tạo khung
     }
 
-    topCard.style.setProperty("display", "flex", "important");
-    topCard.style.setProperty("flex-direction", "row", "important");
-    topCard.style.setProperty("flex-wrap", "wrap", "important");
-    topCard.style.setProperty("justify-content", "space-between", "important");
-    topCard.style.setProperty("align-items", "center", "important");
-    topCard.style.setProperty("gap", "14px", "important");
-
-    rightCol.style.setProperty("flex", "1 1 390px", "important");
-    rightCol.style.setProperty("max-width", "540px", "important");
-    rightCol.style.setProperty("display", "flex", "important");
-    rightCol.style.setProperty("flex-direction", "column", "important");
-    rightCol.style.setProperty("gap", "6px", "important");
-
-    let statsPanel = document.getElementById("cdhyCleanSchoolPanel");
-    if (!statsPanel) {
-      statsPanel = document.createElement("div");
-      statsPanel.id = "cdhyCleanSchoolPanel";
-      statsPanel.style.cssText = "background:linear-gradient(135deg, #f0f9ff, #e0f2fe); border:1.5px solid #38bdf8; border-radius:8px; padding:8px 12px; width:100%; box-sizing:border-box; box-shadow:0 1px 3px rgba(2,132,199,0.12);";
-      rightCol.insertBefore(statsPanel, rightCol.firstChild);
-    }
-
+    // 2. Chỉ cập nhật số liệu thống kê khi số liệu thực sự thay đổi (chống nháy 100%)
     const s = calcSchoolNumbers();
     const totalAll = s.cdTotal + s.tcTotal;
+    const sig = `${totalAll}|${s.cdTotal}|${s.cdNam}|${s.cdNu}|${s.tcTotal}|${s.tcNam}|${s.tcNu}|${s.totalClasses}|${s.campuses.size}`;
+    const statsPanel = document.getElementById("cdhyStableSchoolStats");
 
-    statsPanel.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:5px; margin-bottom:6px;">
-        <span style="font-size:12px; font-weight:800; color:#0369a1;">📊 BIẾN ĐỘNG QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} ĐỊA ĐIỂM)</span>
-        <span style="background:#0284c7; color:#fff; font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:12px;">Tổng: ${totalAll} HSSV (${s.totalClasses} lớp)</span>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:5px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:6px; padding:5px 10px; font-size:12px;">
-          <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:13px;">${s.cdTotal} SV</strong></span>
-          <span style="font-size:11.5px; color:#1e293b;">
-            👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong>
-          </span>
+    if (statsPanel && sig !== lastStatsSig) {
+      lastStatsSig = sig;
+      statsPanel.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:4px; margin-bottom:5px;">
+          <span style="font-size:11.5px; font-weight:800; color:#0369a1;">📊 BIẾN ĐỘNG QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} ĐỊA ĐIỂM)</span>
+          <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:1px 8px; border-radius:10px;">Tổng: ${totalAll} HSSV (${s.totalClasses} lớp)</span>
         </div>
-
-        <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:6px; padding:5px 10px; font-size:12px;">
-          <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:13px;">${s.tcTotal} HS</strong></span>
-          <span style="font-size:11.5px; color:#1e293b;">
-            👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong>
-          </span>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:12.5px;">${s.cdTotal} SV</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:12.5px;">${s.tcTotal} HS</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong></span>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
   }
 
-  let timer = null;
-  function schedule() {
-    if (timer) return;
-    timer = setTimeout(() => { timer = null; cleanAndRenderStats(); }, 80);
+  function runSafeUpdate() {
+    if (isUpdating) return;
+    isUpdating = true;
+    try {
+      compactTabLabels();
+      renderStableTopCard();
+    } finally {
+      isUpdating = false;
+    }
   }
-  document.addEventListener("DOMContentLoaded", schedule);
+
+  let debounceTimer = null;
+  function scheduleSafeUpdate() {
+    if (debounceTimer) return;
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      runSafeUpdate();
+    }, 150);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleSafeUpdate);
   if (document.body) {
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
-    schedule();
+    new MutationObserver(scheduleSafeUpdate).observe(document.body, { childList: true, subtree: true });
+    scheduleSafeUpdate();
   }
 })();
 </script>
+
 
 </body>
 </html>
