@@ -14092,13 +14092,15 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       if (el) selects.add(el);
     });
 
-    document.querySelectorAll("select").forEach(sel => {
-      const id = (sel.id || "").toLowerCase();
-      const firstOpt = (sel.options[0]?.textContent || "").toLowerCase();
-      if ((id.includes("er") || id.includes("exam") || id.includes("kt")) && (id.includes("sub") || firstOpt.includes("môn"))) {
-        selects.add(sel);
-      }
-    });
+   document.querySelectorAll("select").forEach(sel => {
+  if (sel.closest("#loginScreen")) return;
+  const id = (sel.id || "").toLowerCase();
+  const firstOpt = (sel.options[0]?.textContent || "").toLowerCase();
+  if ((id.includes("er") || id.includes("exam") || id.includes("kt")) && (id.includes("sub") || firstOpt.includes("môn"))) {
+    selects.add(sel);
+  }
+});
+
 
     selects.forEach(sel => {
       // Gắn thêm ô lọc nhanh theo Nghề ngay phía trước ô chọn Môn thi (1 lần duy nhất)
