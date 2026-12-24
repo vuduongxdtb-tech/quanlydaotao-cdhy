@@ -14536,6 +14536,85 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function forceFullExamFormatOptions() {
+  function applyOptions() {
+    document.querySelectorAll("select").forEach(sel => {
+      // Nhận diện đúng ô chọn dưới tiêu đề "3. Hình thức thi:" (hiện đang chỉ có 2 lựa chọn)
+      const prevTxt = (sel.previousElementSibling?.textContent || sel.parentElement?.textContent || "").toLowerCase();
+      const opts = Array.from(sel.options).map(o => o.textContent.trim());
+      const isFormatBox =
+        prevTxt.includes("hình thức thi") ||
+        (opts.includes("Tự luận") && opts.includes("Trắc nghiệm kết hợp tự luận") && opts.length < 5);
+
+      if (!isFormatBox) return;
+
+      const curVal = sel.value || "Tự luận";
+      sel.innerHTML = `
+        <option value="Tự luận">Tự luận</option>
+        <option value="Trắc nghiệm">Trắc nghiệm</option>
+        <option value="Trắc nghiệm kết hợp tự luận">Trắc nghiệm kết hợp tự luận</option>
+        <option value="Thực hành">Thực hành</option>
+        <option value="OTHER">Khác (Tự đánh)...</option>
+      `;
+
+      // Khôi phục giá trị đã lưu trước đó (kể cả giá trị tự nhập khác)
+      if (curVal && curVal !== "OTHER") {
+        if (!Array.from(sel.options).some(o => o.value === curVal)) {
+          const customOpt = document.createElement("option");
+          customOpt.dataset.custom = "1";
+          customOpt.value = curVal;
+          customOpt.textContent = curVal;
+          sel.appendChild(customOpt);
+        }
+        sel.value = curVal;
+      }
+
+      if (!sel.dataset.otherInputReady) {
+        sel.dataset.otherInputReady = "1";
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.placeholder = "Nhập hình thức thi khác...";
+        inp.style.cssText = "display:none;margin-top:4px;width:100%;padding:4px 7px;border:1px solid #0284c7;border-radius:4px;";
+        sel.parentElement.appendChild(inp);
+
+        sel.addEventListener("change", () => {
+          if (sel.value === "OTHER") {
+            inp.style.display = "block";
+            inp.focus();
+          } else {
+            inp.style.display = "none";
+          }
+        });
+
+        inp.addEventListener("input", () => {
+          let opt = sel.querySelector('option[data-custom="1"]');
+          if (!opt) {
+            opt = document.createElement("option");
+            opt.dataset.custom = "1";
+            sel.appendChild(opt);
+          }
+          opt.value = inp.value;
+          opt.textContent = inp.value ? `Khác: ${inp.value}` : "Khác (Tự đánh)...";
+          sel.value = inp.value;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
+    });
+  }
+
+  let t = null;
+  function schedule() {
+    if (t) return;
+    t = setTimeout(() => { t = null; applyOptions(); }, 100);
+  }
+  document.addEventListener("DOMContentLoaded", schedule);
+  if (document.body) {
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    schedule();
+  }
+})();
+</script>
 
 </body>
 </html>
