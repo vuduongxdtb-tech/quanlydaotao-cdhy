@@ -14361,6 +14361,181 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function syncKhaoThiWithActiveClass() {
+  let lastSyncedClassId = "";
+
+  function getActiveClassSafe() {
+    if (typeof getActiveClass === "function") return getActiveClass();
+    if (typeof appState !== "undefined" && appState.classes && appState.activeClassId) {
+      return appState.classes[appState.activeClassId] || null;
+    }
+    return null;
+  }
+
+  function forceSyncExamDropdowns() {
+    const activeCls = getActiveClassSafe();
+    const classes = (typeof appState !== "undefined" && appState.classes) ? Object.values(appState.classes) : [];
+    if (classes.length === 0) return;
+
+    // 1. Tìm ô chọn Môn thi trong Tab Khảo thí (ô nằm ngay dưới nhãn "1. Môn học / Mô-đun thi:")
+    const allSelects = Array.from(document.querySelectorAll("select")).filter(s => !s.classList.contains("exam-major-filter"));
+    const subSelect = allSelects.find(s => {
+      const boxText = (s.parentElement?.textContent || "").toLowerCase();
+      return boxText.includes("môn học / mô-đun thi") || (s.id || "").toLowerCase().includes("ersub");
+    });
+
+    if (subSelect) {
+      // Đảm bảo có ô lọc Nghề nằm ngay cạnh ô chọn Môn thi
+      let majorFilter = subSelect.parentElement?.querySelector(".exam-major-filter");
+      if (!majorFilter && subSelect.parentElement) {
+        majorFilter = document.createElement("select");
+        majorFilter.className = "exam-major-filter";
+        majorFilter.style.cssText = "max-width:210px;padding:3px 6px;margin-right:4px;font-weight:700;color:#0369a1;background:#f0f9ff;border:1px solid #7dd3fc;border-radius:4px;";
+        subSelect.parentElement.insertBefore(majorFilter, subSelect);
+        majorFilter.addEventListener("change", () => {
+          subSelect.dataset.forceSig = "";
+          forceSyncExamDropdowns();
+        });
+      }
+
+      // Gom nhóm toàn bộ môn học của tất cả các lớp theo Ngành / Nghề
+      const byMajor = {};
+      classes.forEach(c => {
+        const mj = (c.major || "Chuyên ngành khác").trim();
+        if (!byMajor[mj]) byMajor[mj] = {};
+        (c.subjects || []).forEach(sub => {
+          const code = String(sub.code || "").trim();
+          const name = String(sub.name || "").trim();
+          const key = `${code}||${name}`;
+          if (!byMajor[mj][key]) {
+            byMajor[mj][key] = { code, name, tc: sub.tc || 0, classCodes: [] };
+          }
+          if (!byMajor[mj][key].classCodes.includes(c.code)) {
+            byMajor[mj][key].classCodes.push(c.code);
+          }
+        });
+      });
+
+      const majors = Object.keys(byMajor).sort((a, b) => a.localeCompare(b, "vi"));
+
+      if (majorFilter) {
+        const mSig = majors.join("|");
+        if (majorFilter.dataset.sig !== mSig) {
+          majorFilter.dataset.sig = mSig;
+          majorFilter.innerHTML = `<option value="ALL">🏷️ Tất cả Nghề (${majors.length})</option>` +
+            majors.map(m => `<option value="${escapeHtml(m)}">🏷️ ${escapeHtml(m)}</option>`).join("");
+        }
+
+        // Khi người dùng bấm chọn lớp mới bên Cây đào tạo -> tự động nhảy ô lọc Nghề sang đúng Nghề của lớp đó!
+        if (activeCls && activeCls.id !== lastSyncedClassId) {
+          lastSyncedClassId = activeCls.id;
+          const targetMajor = (activeCls.major || "").trim();
+          if (targetMajor && majors.includes(targetMajor)) {
+            majorFilter.value = targetMajor;
+          }
+        }
+      }
+
+      const selectedMajor = majorFilter ? majorFilter.value : "ALL";
+      const sig = `${classes.length}__${selectedMajor}__${lastSyncedClassId}`;
+      const firstOptTxt = subSelect.options[0]?.textContent || "";
+
+      // Ghi đè lại danh sách môn thi nếu bị hàm gốc renderExamRoomControls vẽ lại về mặc định
+      if (subSelect.dataset.forceSig !== sig || !firstOptTxt.includes("NGHỀ") && subSelect.querySelectorAll("optgroup").length === 0) {
+        const prevVal = subSelect.value;
+        let html = "";
+        majors.forEach(mj => {
+          if (selectedMajor !== "ALL" && mj !== selectedMajor) return;
+          const list = Object.values(byMajor[mj]).sort((a, b) => a.code.localeCompare(b.code, "vi"));
+          if (list.length === 0) return;
+          html += `<optgroup label="══ 🏷️ NGHỀ: ${escapeHtml(mj.toUpperCase())} (${list.length} môn) ══">`;
+          list.forEach(item => {
+            const clsTag = item.classCodes.length <= 2 ? item.classCodes.join(", ") : `${item.classCodes[0]} +${item.classCodes.length - 1} lớp`;
+            html += `<option value="${escapeHtml(item.code)}">${escapeHtml(item.code)} - ${escapeHtml(item.name)} (${item.tc} TC) [${escapeHtml(clsTag)}]</option>`;
+          });
+          html += `</optgroup>`;
+        });
+
+        if (html) {
+          subSelect.innerHTML = html;
+          subSelect.dataset.forceSig = sig;
+          if (prevVal && Array.from(subSelect.options).some(o => o.value === prevVal)) {
+            subSelect.value = prevVal;
+          } else if (subSelect.options.length > 0) {
+            subSelect.selectedIndex = 0;
+            subSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }
+      }
+    }
+
+    // 2. Giữ cố định 5 lựa chọn Hình thức thi + tự gõ tay ở ô số 3 (chống bị ghi đè lại thành chỉ có "Tự luận")
+    const formatSelect = allSelects.find(s => {
+      const boxText = (s.parentElement?.textContent || "").toLowerCase();
+      return boxText.includes("3. hình thức thi") || (s.id || "").toLowerCase().includes("format");
+    });
+
+    if (formatSelect && formatSelect.options.length < 4) {
+      const curVal = formatSelect.value || "Tự luận";
+      formatSelect.innerHTML = `
+        <option value="Tự luận">Tự luận</option>
+        <option value="Trắc nghiệm">Trắc nghiệm</option>
+        <option value="Trắc nghiệm kết hợp tự luận">Trắc nghiệm kết hợp tự luận</option>
+        <option value="Thực hành">Thực hành</option>
+        <option value="OTHER">Khác (Tự đánh)...</option>
+      `;
+      if (Array.from(formatSelect.options).some(o => o.value === curVal)) {
+        formatSelect.value = curVal;
+      }
+
+      if (!formatSelect.dataset.customBound) {
+        formatSelect.dataset.customBound = "1";
+        const customBox = document.createElement("input");
+        customBox.type = "text";
+        customBox.placeholder = "Gõ hình thức thi khác...";
+        customBox.style.cssText = "display:none;margin-top:4px;width:100%;padding:3px 6px;";
+        formatSelect.parentElement.appendChild(customBox);
+
+        formatSelect.addEventListener("change", () => {
+          if (formatSelect.value === "OTHER") {
+            customBox.style.display = "block";
+            customBox.focus();
+          } else {
+            customBox.style.display = "none";
+          }
+        });
+        customBox.addEventListener("input", () => {
+          let opt = formatSelect.querySelector('option[data-custom="1"]');
+          if (!opt) {
+            opt = document.createElement("option");
+            opt.dataset.custom = "1";
+            formatSelect.appendChild(opt);
+          }
+          opt.value = customBox.value;
+          opt.textContent = customBox.value || "Khác";
+          formatSelect.value = customBox.value;
+        });
+      }
+    }
+  }
+
+  let syncTimer = null;
+  function scheduleSync() {
+    if (syncTimer) return;
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      forceSyncExamDropdowns();
+    }, 100);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleSync);
+  if (document.body) {
+    new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true });
+    scheduleSync();
+  }
+})();
+</script>
 
 </body>
 </html>
