@@ -13944,6 +13944,217 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function upgradeKhaoThiSubjectAndExamForm() {
+  // 1. Nâng cấp ô Hình thức thi: Cho chọn sẵn (Tự luận, Trắc nghiệm, Trắc nghiệm kết hợp tự luận, Thực hành, Khác...) + cho tự gõ tay
+  function enhanceExamFormatInputs() {
+    const tabKt = document.getElementById("tab-khaothi") || document.getElementById("tab-exam") || document.body;
+    if (!tabKt) return;
+
+    let dl = document.getElementById("examFormatOptionsList");
+    if (!dl) {
+      dl = document.createElement("datalist");
+      dl.id = "examFormatOptionsList";
+      dl.innerHTML = `
+        <option value="Tự luận"></option>
+        <option value="Trắc nghiệm"></option>
+        <option value="Trắc nghiệm kết hợp tự luận"></option>
+        <option value="Thực hành"></option>
+        <option value="Vấn đáp / Bảo vệ"></option>
+        <option value="Tiểu luận / Bài tập lớn"></option>
+      `;
+      document.body.appendChild(dl);
+    }
+
+    tabKt.querySelectorAll("input, select").forEach(el => {
+      if (el.dataset.examFormUpgraded) return;
+      const idName = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "")).toLowerCase();
+      const labelTxt = (el.closest("div, td, label")?.textContent || "").toLowerCase();
+
+      if (
+        idName.includes("hinhthuc") ||
+        idName.includes("examform") ||
+        idName.includes("examtype") ||
+        idName.includes("method") ||
+        labelTxt.includes("hình thức thi")
+      ) {
+        if (el.tagName === "INPUT") {
+          el.setAttribute("list", "examFormatOptionsList");
+          el.placeholder = "Chọn hoặc tự gõ Hình thức thi...";
+          el.dataset.examFormUpgraded = "1";
+        } else if (el.tagName === "SELECT") {
+          // Chuyển <select> thành hộp chọn kèm ô nhập tự do khi chọn "Khác"
+          const wrap = document.createElement("span");
+          wrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
+          el.innerHTML = `
+            <option value="Tự luận">Tự luận</option>
+            <option value="Trắc nghiệm">Trắc nghiệm</option>
+            <option value="Trắc nghiệm kết hợp tự luận">Trắc nghiệm kết hợp tự luận</option>
+            <option value="Thực hành">Thực hành</option>
+            <option value="OTHER">Khác (Tự đánh)...</option>
+          `;
+          const customInp = document.createElement("input");
+          customInp.type = "text";
+          customInp.placeholder = "Nhập hình thức thi khác...";
+          customInp.style.cssText = "display:none;width:155px;padding:3px 6px;";
+
+          el.parentNode.insertBefore(wrap, el);
+          wrap.appendChild(el);
+          wrap.appendChild(customInp);
+
+          el.addEventListener("change", () => {
+            if (el.value === "OTHER") {
+              customInp.style.display = "inline-block";
+              customInp.focus();
+            } else {
+              customInp.style.display = "none";
+            }
+          });
+          customInp.addEventListener("input", () => {
+            let opt = el.querySelector('option[data-custom="1"]');
+            if (!opt) {
+              opt = document.createElement("option");
+              opt.dataset.custom = "1";
+              el.appendChild(opt);
+            }
+            opt.value = customInp.value;
+            opt.textContent = customInp.value || "Khác";
+            el.value = customInp.value;
+          });
+          el.dataset.examFormUpgraded = "1";
+        }
+      }
+    });
+  }
+
+  // 2. Lấy toàn bộ môn học của TẤT CẢ các lớp trong trường và phân nhóm theo Ngành/Nghề
+  function getAllSchoolClasses() {
+    if (typeof getErClassesSafe === "function") {
+      const list = getErClassesSafe();
+      if (Array.isArray(list) && list.length > 0) return list;
+    }
+    if (typeof appState !== "undefined" && appState.classes) {
+      return Object.values(appState.classes);
+    }
+    return [];
+  }
+
+  function rebuildGroupedExamSubjectSelects() {
+    const classes = getAllSchoolClasses();
+    if (classes.length === 0) return;
+
+    // Gom nhóm: Ngành/Nghề -> Môn học (kèm danh sách các lớp có môn đó)
+    const byMajor = {};
+    classes.forEach(cls => {
+      const majorName = (cls.major || "Môn chung / Chuyên ngành khác").trim();
+      if (!byMajor[majorName]) byMajor[majorName] = {};
+      (cls.subjects || []).forEach(sub => {
+        const subKey = `${String(sub.code || "").trim()}||${String(sub.name || "").trim()}`;
+        if (!byMajor[majorName][subKey]) {
+          byMajor[majorName][subKey] = {
+            code: String(sub.code || "").trim(),
+            name: String(sub.name || "").trim(),
+            tc: sub.tc || 0,
+            classes: []
+          };
+        }
+        if (!byMajor[majorName][subKey].classes.includes(cls.code)) {
+          byMajor[majorName][subKey].classes.push(cls.code);
+        }
+      });
+    });
+
+    const sortedMajors = Object.keys(byMajor).sort((a, b) => a.localeCompare(b, "vi"));
+
+    // Tìm tất cả ô chọn Môn thi trong khu vực Khảo thí / Phòng thi
+    const candidateIds = ["erSubjectSelect", "ktSubjectSelect", "examSubjectSelect", "erSubSelect"];
+    const selects = new Set();
+    candidateIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) selects.add(el);
+    });
+
+    document.querySelectorAll("select").forEach(sel => {
+      const id = (sel.id || "").toLowerCase();
+      const firstOpt = (sel.options[0]?.textContent || "").toLowerCase();
+      if ((id.includes("er") || id.includes("exam") || id.includes("kt")) && (id.includes("sub") || firstOpt.includes("môn"))) {
+        selects.add(sel);
+      }
+    });
+
+    selects.forEach(sel => {
+      // Gắn thêm ô lọc nhanh theo Nghề ngay phía trước ô chọn Môn thi (1 lần duy nhất)
+      const filterId = sel.id ? `${sel.id}_majorFilter` : `examMajorFilter_${Math.random().toString(36).slice(2, 6)}`;
+      let majorFilter = sel.parentElement?.querySelector(".exam-major-filter");
+      if (!majorFilter && sel.parentElement) {
+        majorFilter = document.createElement("select");
+        majorFilter.id = filterId;
+        majorFilter.className = "exam-major-filter";
+        majorFilter.style.cssText = "max-width:190px;padding:3px 6px;margin-right:4px;font-weight:700;color:#0369a1;background:#f0f9ff;border:1px solid #7dd3fc;border-radius:4px;";
+        majorFilter.title = "Lọc nhanh danh sách môn thi theo Ngành / Nghề";
+        sel.parentElement.insertBefore(majorFilter, sel);
+        majorFilter.addEventListener("change", () => {
+          sel.dataset.lastSignature = "";
+          rebuildGroupedExamSubjectSelects();
+        });
+      }
+
+      if (majorFilter) {
+        const curM = majorFilter.value || "ALL";
+        const mSig = sortedMajors.join("|");
+        if (majorFilter.dataset.sig !== mSig) {
+          majorFilter.dataset.sig = mSig;
+          majorFilter.innerHTML = `<option value="ALL">🏷️ Tất cả Nghề (${sortedMajors.length})</option>` +
+            sortedMajors.map(m => `<option value="${escapeHtml(m)}">🏷️ ${escapeHtml(m)}</option>`).join("");
+          if (sortedMajors.includes(curM)) majorFilter.value = curM;
+        }
+      }
+
+      const activeMajor = majorFilter ? majorFilter.value : "ALL";
+      const signature = `${classes.length}_${activeMajor}_${sortedMajors.length}`;
+      if (sel.dataset.lastSignature === signature && sel.options.length > 2) return;
+
+      const prevVal = sel.value;
+      let optHtml = `<option value="">-- Chọn Môn học / Mô-đun thi (Tất cả các lớp) --</option>`;
+
+      sortedMajors.forEach(majorName => {
+        if (activeMajor !== "ALL" && majorName !== activeMajor) return;
+        const subs = Object.values(byMajor[majorName]).sort((a, b) => a.code.localeCompare(b.code, "vi"));
+        if (subs.length === 0) return;
+
+        optHtml += `<optgroup label="══ 🏷️ NGHỀ: ${escapeHtml(majorName.toUpperCase())} (${subs.length} môn) ══">`;
+        subs.forEach(s => {
+          const clsPreview = s.classes.length <= 3 ? s.classes.join(", ") : `${s.classes.slice(0, 2).join(", ")} +${s.classes.length - 2} lớp`;
+          optHtml += `<option value="${escapeHtml(s.code)}">[${escapeHtml(s.code)}] ${escapeHtml(s.name)} (${s.tc} TC) — Lớp: ${escapeHtml(clsPreview)}</option>`;
+        });
+        optHtml += `</optgroup>`;
+      });
+
+      sel.innerHTML = optHtml;
+      sel.dataset.lastSignature = signature;
+      if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    });
+  }
+
+  let ktTimer = null;
+  function scheduleKtUpgrade() {
+    if (ktTimer) return;
+    ktTimer = setTimeout(() => {
+      ktTimer = null;
+      enhanceExamFormatInputs();
+      rebuildGroupedExamSubjectSelects();
+    }, 180);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleKtUpgrade);
+  if (document.body) {
+    new MutationObserver(scheduleKtUpgrade).observe(document.body, { childList: true, subtree: true });
+    scheduleKtUpgrade();
+  }
+})();
+</script>
 
 </body>
 </html>
