@@ -15240,6 +15240,63 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<style>
+  /* 1. TỐI ƯU KHUNG CHÍNH & CĂN LỀ THẲNG HÀNG (XÓA LỖI CHE CHỮ MÉP TRÁI & GIẢM KHOẢNG TRẮNG THỪA) */
+  .main-container, .app-layout, .workspace {
+    gap: 10px !important;
+    padding: 8px 10px !important;
+  }
+  .main-content, #mainContent {
+    padding: 10px 12px !important;
+    overflow-x: auto !important;
+    min-width: 0 !important;
+  }
+
+  /* 2. BỐ CỤC GỌN ĐẸP THẺ THÔNG TIN LỚP & HUY HIỆU QUY CHẾ */
+  .class-header-card, .main-content > .card:first-child {
+    padding: 8px 12px !important;
+    margin-bottom: 8px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px 10px !important;
+  }
+  #activeClassRegPill {
+    margin: 2px 0 !important;
+    padding: 3px 8px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* 3. GOM TRỌN 7 TAB CHỨC NĂNG NẰM GỌN TRÊN 1 HÀNG DUY NHẤT, CÂN ĐỐI ĐỀU MÀN HÌNH */
+  .tabs, .tab-bar, [role="tablist"] {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: space-between !important;
+    overflow-x: auto !important;
+    padding: 4px !important;
+    gap: 4px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .tab-btn, .tabs button, .tab-bar button, [role="tab"] {
+    flex: 1 1 auto !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    font-size: 11.5px !important;
+    padding: 6px 7px !important;
+    letter-spacing: -0.2px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* 4. THU GỌN KHOẢNG TRỐNG THỪA GIỮA CÁC THANH CÔNG CỤ TRONG TỪNG TAB */
+  .toolbar, .toolbar-group, .filter-bar {
+    padding: 6px 8px !important;
+    margin-bottom: 6px !important;
+    gap: 6px !important;
+  }
+</style>
 
 </body>
 </html>
