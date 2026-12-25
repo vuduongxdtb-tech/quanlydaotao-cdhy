@@ -15867,12 +15867,10 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       html = html.replace(/<[^>]*>\s*Số:\s*[^<]*ĐKT-CĐHY\s*<\/[^>]+>/gi, "");
       html = html.replace(/Số:\s*\.+\s*\/ĐKT-CĐHY/gi, "");
 
-      // 2. Tối ưu căn lề & khoảng cách dòng để toàn bộ Quốc hiệu + Bảng dữ liệu + 4 Chức danh chữ ký nằm trọn trên 1 trang A4
-      const cleanPrintCss = `
+      // 2. CSS nền chuẩn trang A4 (xóa chữ nhỏ mép giấy của trình duyệt, căn lề vừa khít 1 trang)
+      const baseCss = `
         <style>
-          @page {
-            margin: 0 !important;
-          }
+          @page { margin: 0 !important; }
           @media print {
             html, body {
               margin: 0 !important;
@@ -15887,59 +15885,80 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
             color: #000 !important;
             padding: 8mm 12mm;
           }
-          /* Giữ tiêu đề văn bản (DANH SÁCH XÉT ĐIỀU KIỆN...) nằm gọn trên 1 dòng không bị rớt chữ */
           h1, h2, h3 {
             font-size: 13pt !important;
             margin: 4pt 0 2pt 0 !important;
             line-height: 1.2 !important;
           }
-          p, div {
-            line-height: 1.2 !important;
-          }
           table {
             width: 100% !important;
             border-collapse: collapse !important;
-            margin-top: 3pt !important;
-            margin-bottom: 3pt !important;
-          }
-          /* Bảng bố cục Quốc hiệu & Bảng Chữ ký (1-2 dòng tr): Bỏ khung, căn ngang hàng trên */
-          table:not(:has(tr:nth-child(3))) th,
-          table:not(:has(tr:nth-child(3))) td {
-            border: none !important;
-            padding: 1pt 3pt !important;
-            vertical-align: top !important;
-          }
-          /* Tất cả Bảng dữ liệu chính (>= 3 dòng tr hoặc có thead): Kẻ viền đen gọn đẹp */
-          table:has(tr:nth-child(3)) th,
-          table:has(tr:nth-child(3)) td,
-          table:has(thead) th,
-          table:has(thead) td {
-            border: 1pt solid #000 !important;
-            padding: 1.5pt 2.5pt !important;
-            line-height: 1.12 !important;
-            font-size: 10pt !important;
-            vertical-align: middle !important;
-          }
-          /* Bảng chữ ký cuối cùng: Giữ liền mạch không bị ngắt sang trang 2, 4 chức danh ngang hàng */
-          table:last-of-type {
-            page-break-inside: avoid !important;
-            margin-top: 6pt !important;
-          }
-          table:last-of-type td,
-          table:last-of-type th {
-            border: none !important;
-            vertical-align: top !important;
-            text-align: center !important;
-            padding-top: 2pt !important;
-            font-size: 10.5pt !important;
           }
         </style>
       `;
 
+      // 3. Script chạy ngay trong cửa sổ in để phân loại chính xác từng dòng <tr>:
+      //    Dòng Quốc hiệu / Tiêu đề / Chữ ký -> KHÔNG kẻ viền; Dòng Bảng dữ liệu -> KẺ VIỀN ĐEN 100%
+      const rowInspectorScript = `
+        <script>
+          (function() {
+            function formatAllRows() {
+              const noBorderKeywords = [
+                "ubnd tỉnh", "cộng hòa xã hội", "độc lập - tự do", "trường cao đẳng",
+                "hưng yên, ngày", "tổng hợp kết quả", "danh sách xét", "học phần / mô-đun",
+                "lớp:", "nghề:", "danh sách có", "người lập", "giáo viên nhập",
+                "trưởng khoa", "phòng đào tạo", "phòng kt-đbcl", "ban giám hiệu", "hiệu trưởng"
+              ];
+
+              document.querySelectorAll("tr").forEach(tr => {
+                const txt = (tr.textContent || "").toLowerCase().replace(/\\s+/g, " ").trim();
+                const isLayoutRow =
+                  txt === "" ||
+                  noBorderKeywords.some(kw => txt.includes(kw)) ||
+                  (tr.querySelectorAll("td, th").length <= 4 && tr.closest("table")?.rows.length > 10 && tr.rowIndex > tr.closest("table").rows.length - 4);
+
+                const isSignatureRow =
+                  txt.includes("người lập") || txt.includes("giáo viên nhập") ||
+                  txt.includes("trưởng khoa") || txt.includes("phòng đào tạo") ||
+                  txt.includes("phòng kt-đbcl") || txt.includes("ban giám hiệu");
+
+                tr.querySelectorAll("td, th").forEach(cell => {
+                  if (isLayoutRow) {
+                    cell.style.setProperty("border", "none", "important");
+                    cell.style.setProperty("padding", isSignatureRow ? "6pt 3pt 1pt 3pt" : "1.5pt 3pt", "important");
+                    if (isSignatureRow) {
+                      cell.style.setProperty("vertical-align", "top", "important");
+                      cell.style.setProperty("text-align", "center", "important");
+                    }
+                  } else {
+                    cell.style.setProperty("border", "1pt solid #000", "important");
+                    cell.style.setProperty("padding", "1.5pt 2.5pt", "important");
+                    cell.style.setProperty("line-height", "1.12", "important");
+                    cell.style.setProperty("font-size", "10pt", "important");
+                    cell.style.setProperty("vertical-align", "middle", "important");
+                  }
+                });
+              });
+            }
+            if (document.readyState === "loading") {
+              document.addEventListener("DOMContentLoaded", formatAllRows);
+            } else {
+              formatAllRows();
+            }
+          })();
+        <\/script>
+      `;
+
       if (html.includes("</head>")) {
-        html = html.replace("</head>", cleanPrintCss + "</head>");
+        html = html.replace("</head>", baseCss + "</head>");
       } else {
-        html = cleanPrintCss + html;
+        html = baseCss + html;
+      }
+
+      if (html.includes("</body>")) {
+        html = html.replace("</body>", rowInspectorScript + "</body>");
+      } else {
+        html = html + rowInspectorScript;
       }
 
       return origWrite(html);
@@ -15949,6 +15968,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   };
 })();
 </script>
+
 
 
 
