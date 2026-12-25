@@ -15852,6 +15852,87 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 })();
 </script>
 
+<script>
+(function fixOfficialPrintFormatAllDocs() {
+  const origOpen = window.open;
+  window.open = function(...args) {
+    const win = origOpen.apply(this, args);
+    if (!win || !win.document) return win;
+
+    const origWrite = win.document.write.bind(win.document);
+    win.document.write = function(rawHtml) {
+      let html = String(rawHtml || "");
+
+      // 1. Bỏ dòng "Số: ...../ĐKT-CĐHY" (và các dòng Số hiệu tương tự dưới Quốc hiệu)
+      html = html.replace(/<[^>]*>\s*Số:\s*[^<]*ĐKT-CĐHY\s*<\/[^>]+>/gi, "");
+      html = html.replace(/Số:\s*\.+\s*\/ĐKT-CĐHY/gi, "");
+
+      // 2. Chèn CSS chuẩn thể thức văn bản hành chính:
+      // - Xóa sạch chữ nhỏ ở mép trang (about:blank, ngày giờ, số trang 1/1) bằng @page { margin: 0 }
+      // - Xóa hoàn toàn khung viền của bảng Quốc hiệu (đầu trang) và bảng Chữ ký (cuối trang)
+      // - Căn ngang hàng tuyệt đối 4 chức danh chữ ký (vertical-align: top)
+      const cleanPrintCss = `
+        <style>
+          @page {
+            margin: 0 !important;
+          }
+          @media print {
+            html, body {
+              margin: 0 !important;
+              padding: 12mm 14mm !important;
+              background: #fff !important;
+              font-family: "Times New Roman", Times, serif !important;
+              color: #000 !important;
+            }
+          }
+          body {
+            font-family: "Times New Roman", Times, serif !important;
+            color: #000 !important;
+            padding: 12mm 14mm;
+          }
+          /* Chỉ kẻ khung cho BẢNG DỮ LIỆU CHÍNH (bảng có thẻ <thead> hoặc có nhiều hơn 4 dòng) */
+          table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+          }
+          table:not(:has(thead)) th,
+          table:not(:has(thead)) td {
+            border: none !important;
+            padding: 2pt 4pt !important;
+            vertical-align: top !important;
+          }
+          /* Bảng dữ liệu có <thead> vẫn kẻ viền đen sắc nét */
+          table:has(thead) th,
+          table:has(thead) td {
+            border: 1pt solid #000 !important;
+            padding: 2pt 3pt !important;
+            line-height: 1.15 !important;
+            vertical-align: middle !important;
+          }
+          /* Căn ngang hàng tuyệt đối cho các cột chữ ký (Giáo viên nhập, Trưởng khoa, Phòng ĐT, Ban Giám hiệu) */
+          table:last-of-type td,
+          table:last-of-type th {
+            border: none !important;
+            vertical-align: top !important;
+            text-align: center !important;
+            padding-top: 4pt !important;
+          }
+        </style>
+      `;
+
+      if (html.includes("</head>")) {
+        html = html.replace("</head>", cleanPrintCss + "</head>");
+      } else {
+        html = cleanPrintCss + html;
+      }
+
+      return origWrite(html);
+    };
+
+    return win;
+  };
+})();
+</script>
 
 </body>
 </html>
