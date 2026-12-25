@@ -15721,6 +15721,126 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function autoRefreshSchoolWideStatsLive() {
+  function readAllClassesRobust() {
+    // 1. Lấy trực tiếp từ biến toàn cục appState.classes
+    if (typeof appState !== "undefined" && appState && appState.classes && Object.keys(appState.classes).length > 0) {
+      return Object.values(appState.classes);
+    }
+    // 2. Dự phòng: Đọc trực tiếp từ bộ nhớ trình duyệt (localStorage) nếu appState nằm trong scope riêng
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        const raw = localStorage.getItem(key);
+        if (raw && raw.includes('"classes"') && raw.includes('"students"')) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.classes && Object.keys(parsed.classes).length > 0) {
+            return Object.values(parsed.classes);
+          }
+        }
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function computeExactSchoolStats() {
+    const res = {
+      cdTotal: 0, cdNam: 0, cdNu: 0,
+      tcTotal: 0, tcNam: 0, tcNu: 0,
+      totalClasses: 0,
+      campuses: new Set()
+    };
+
+    const classes = readAllClassesRobust();
+    classes.forEach(cls => {
+      if (!cls || typeof cls !== "object") return;
+      res.totalClasses++;
+      res.campuses.add((cls.campus || "Trà Lý").trim());
+
+      const sys = String(cls.system || cls.heDaoTao || "").toLowerCase();
+      const code = String(cls.code || cls.maLop || "").trim().toUpperCase();
+      const isCD = sys.includes("cao đẳng") || code.startsWith("CĐ") || code.startsWith("CD");
+
+      const students = Array.isArray(cls.students)
+        ? cls.students
+        : (Array.isArray(cls.studentList) ? cls.studentList : []);
+
+      students.forEach(st => {
+        if (!st) return;
+        const g = String(st.gender || st.gioiTinh || st.sex || st.gt || "").trim().toLowerCase();
+        const isNu = g === "nữ" || g === "nu" || g === "f" || g === "female" || g === "0";
+        const isNam = g === "nam" || g === "m" || g === "male" || g === "1";
+
+        if (isCD) {
+          res.cdTotal++;
+          if (isNu) res.cdNu++;
+          else if (isNam) res.cdNam++;
+        } else {
+          res.tcTotal++;
+          if (isNu) res.tcNu++;
+          else if (isNam) res.tcNam++;
+        }
+      });
+    });
+
+    if (res.campuses.size === 0) res.campuses.add("Trà Lý");
+    return res;
+  }
+
+  let prevSig = "";
+
+  function updateAllStatsBoxes() {
+    const s = computeExactSchoolStats();
+    const totalAll = s.cdTotal + s.tcTotal;
+    const sig = `${totalAll}|${s.cdTotal}|${s.cdNam}|${s.cdNu}|${s.tcTotal}|${s.tcNam}|${s.tcNu}|${s.totalClasses}|${s.campuses.size}`;
+
+    const inlineBox = document.getElementById("cdhyInlineSchoolStatsBox");
+    const panelBox = document.getElementById("cdhyStableSchoolStats");
+
+    if (!inlineBox && !panelBox) return;
+    if (sig === prevSig && totalAll > 0) return;
+    prevSig = sig;
+
+    if (inlineBox) {
+      inlineBox.innerHTML = `
+        <div style="background:#0284c7; color:#fff; border-radius:6px; padding:5px 10px; font-size:11.5px; font-weight:800; white-space:nowrap;">
+          📊 Toàn trường (${s.campuses.size} cơ sở): ${totalAll} HSSV (${s.totalClasses} lớp)
+        </div>
+        <div style="background:#f0f9ff; border:1px solid #7dd3fc; border-radius:6px; padding:4px 10px; font-size:11.5px; color:#0c4a6e; white-space:nowrap;">
+          🎓 <strong>Cao đẳng: ${s.cdTotal} SV</strong> (👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> | 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong>)
+        </div>
+        <div style="background:#f0fdfa; border:1px solid #5eead4; border-radius:6px; padding:4px 10px; font-size:11.5px; color:#115e59; white-space:nowrap;">
+          🏫 <strong>Trung cấp: ${s.tcTotal} HS</strong> (👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> | 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong>)
+        </div>
+      `;
+    }
+
+    if (panelBox) {
+      panelBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bae6fd; padding-bottom:4px; margin-bottom:5px;">
+          <span style="font-size:11.5px; font-weight:800; color:#0369a1;">📊 BIẾN ĐỘNG QUY MÔ HSSV TOÀN TRƯỜNG (${s.campuses.size} ĐỊA ĐIỂM)</span>
+          <span style="background:#0284c7; color:#fff; font-size:11px; font-weight:800; padding:1px 8px; border-radius:10px;">Tổng: ${totalAll} HSSV (${s.totalClasses} lớp)</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #bae6fd; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#0c4a6e;">🎓 Hệ Cao đẳng: <strong style="color:#0284c7; font-size:12.5px;">${s.cdTotal} SV</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0369a1;">${s.cdNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.cdNu}</strong></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #99f6e4; border-radius:5px; padding:4px 9px; font-size:11.5px;">
+            <span style="font-weight:700; color:#115e59;">🏫 Hệ Trung cấp: <strong style="color:#0d9488; font-size:12.5px;">${s.tcTotal} HS</strong></span>
+            <span style="font-size:11px; color:#1e293b;">👨 Nam: <strong style="color:#0f766e;">${s.tcNam}</strong> &nbsp;|&nbsp; 👩 Nữ: <strong style="color:#be185d;">${s.tcNu}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // Tự động kiểm tra nhẹ mỗi 800ms (chỉ vẽ lại khi số liệu thực sự thay đổi nên không bao giờ gây nháy)
+  setInterval(updateAllStatsBoxes, 800);
+  setTimeout(updateAllStatsBoxes, 300);
+})();
+</script>
 
 </body>
 </html>
