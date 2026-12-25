@@ -15867,10 +15867,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       html = html.replace(/<[^>]*>\s*Số:\s*[^<]*ĐKT-CĐHY\s*<\/[^>]+>/gi, "");
       html = html.replace(/Số:\s*\.+\s*\/ĐKT-CĐHY/gi, "");
 
-      // 2. CSS chuẩn thể thức văn bản hành chính:
-      // - Xóa chữ nhỏ mép giấy của trình duyệt (@page { margin: 0 })
-      // - Bảng bố cục đầu/cuối trang (chỉ có 1-2 dòng tr): KHÔNG kẻ khung, căn ngang hàng trên (vertical-align: top)
-      // - Bảng dữ liệu chính (từ 3 dòng tr trở lên hoặc có thead): KẺ KHUNG VIỀN ĐEN 100%
+      // 2. Tối ưu căn lề & khoảng cách dòng để toàn bộ Quốc hiệu + Bảng dữ liệu + 4 Chức danh chữ ký nằm trọn trên 1 trang A4
       const cleanPrintCss = `
         <style>
           @page {
@@ -15879,7 +15876,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
           @media print {
             html, body {
               margin: 0 !important;
-              padding: 12mm 14mm !important;
+              padding: 8mm 12mm !important;
               background: #fff !important;
               font-family: "Times New Roman", Times, serif !important;
               color: #000 !important;
@@ -15888,36 +15885,53 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
           body {
             font-family: "Times New Roman", Times, serif !important;
             color: #000 !important;
-            padding: 12mm 14mm;
+            padding: 8mm 12mm;
+          }
+          /* Giữ tiêu đề văn bản (DANH SÁCH XÉT ĐIỀU KIỆN...) nằm gọn trên 1 dòng không bị rớt chữ */
+          h1, h2, h3 {
+            font-size: 13pt !important;
+            margin: 4pt 0 2pt 0 !important;
+            line-height: 1.2 !important;
+          }
+          p, div {
+            line-height: 1.2 !important;
           }
           table {
             width: 100% !important;
             border-collapse: collapse !important;
+            margin-top: 3pt !important;
+            margin-bottom: 3pt !important;
           }
-          /* Bảng bố cục Quốc hiệu & Bảng Chữ ký (chỉ có 1 hoặc 2 dòng tr): Bỏ khung viền, căn ngang hàng chữ ký */
+          /* Bảng bố cục Quốc hiệu & Bảng Chữ ký (1-2 dòng tr): Bỏ khung, căn ngang hàng trên */
           table:not(:has(tr:nth-child(3))) th,
           table:not(:has(tr:nth-child(3))) td {
             border: none !important;
-            padding: 2pt 4pt !important;
+            padding: 1pt 3pt !important;
             vertical-align: top !important;
           }
-          /* Tất cả Bảng dữ liệu chính (có từ 3 dòng tr trở lên hoặc có thead): Kẻ viền đen sắc nét */
+          /* Tất cả Bảng dữ liệu chính (>= 3 dòng tr hoặc có thead): Kẻ viền đen gọn đẹp */
           table:has(tr:nth-child(3)) th,
           table:has(tr:nth-child(3)) td,
           table:has(thead) th,
           table:has(thead) td {
             border: 1pt solid #000 !important;
-            padding: 2pt 3pt !important;
-            line-height: 1.15 !important;
+            padding: 1.5pt 2.5pt !important;
+            line-height: 1.12 !important;
+            font-size: 10pt !important;
             vertical-align: middle !important;
           }
-          /* Đảm bảo bảng cuối cùng (Chữ ký) luôn căn ngang hàng và không bao giờ có khung */
+          /* Bảng chữ ký cuối cùng: Giữ liền mạch không bị ngắt sang trang 2, 4 chức danh ngang hàng */
+          table:last-of-type {
+            page-break-inside: avoid !important;
+            margin-top: 6pt !important;
+          }
           table:last-of-type td,
           table:last-of-type th {
             border: none !important;
             vertical-align: top !important;
             text-align: center !important;
-            padding-top: 4pt !important;
+            padding-top: 2pt !important;
+            font-size: 10.5pt !important;
           }
         </style>
       `;
@@ -15935,6 +15949,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   };
 })();
 </script>
+
 
 
 </body>
