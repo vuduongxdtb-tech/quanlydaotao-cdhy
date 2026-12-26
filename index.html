@@ -18019,6 +18019,324 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = PrevBlob.prototype;
 })();
 </script>
+<script>
+(function initKhaoThiSnapshotVault() {
+  const STORAGE_KEY = "cdhy_kt_snapshots_v1";
+
+  function getKtSnapshots() {
+    if (typeof appState !== "undefined" && Array.isArray(appState.ktSnapshots)) {
+      return appState.ktSnapshots;
+    }
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      if (typeof appState !== "undefined" && appState) appState.ktSnapshots = list;
+      return list;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveKtSnapshots(list) {
+    if (typeof appState !== "undefined" && appState) {
+      appState.ktSnapshots = list;
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {}
+    if (typeof saveState === "function") {
+      saveState("Cập nhật kho lưu đối chiếu Khảo thí");
+    }
+    updateVaultButtonBadge();
+  }
+
+  function updateVaultButtonBadge() {
+    const btn = document.getElementById("btnOpenKtSnapshotVault");
+    if (btn) {
+      const count = getKtSnapshots().length;
+      btn.innerHTML = `📂 Mở kho đối chiếu (${count})`;
+    }
+  }
+
+  // Tìm khu vực Tab Khảo thí & Bảng phòng thi/điểm thi đang hiển thị
+  function getKhaoThiContainer() {
+    return document.getElementById("tab-khaothi") ||
+      document.getElementById("tab-exam") ||
+      Array.from(document.querySelectorAll(".tab-content, .tab-pane, div[id^='tab-']")).find(el => {
+        const t = (el.textContent || "").toLowerCase();
+        return t.includes("tích chọn các lớp ghép chung ca thi") || t.includes("cb chấm 1");
+      });
+  }
+
+  function mountKhaoThiSaveButtons() {
+    const ktTab = getKhaoThiContainer();
+    if (!ktTab || document.getElementById("cdhyKtSnapshotToolbar")) return;
+
+    // Tìm thanh nút In / Xuất trong Tab Khảo thí để gắn nối tiếp
+    const printExamBtn = Array.from(ktTab.querySelectorAll("button")).find(b => {
+      const txt = (b.textContent || "").toLowerCase();
+      return txt.includes("in danh sách") || txt.includes("in điểm") || txt.includes("xuất word") || txt.includes("tạo phòng thi");
+    });
+
+    const bar = document.createElement("div");
+    bar.id = "cdhyKtSnapshotToolbar";
+    bar.className = "no-print";
+    bar.style.cssText = "display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; margin:6px 0; padding:5px 8px; background:#f0f9ff; border:1px solid #7dd3fc; border-radius:6px;";
+    bar.innerHTML = `
+      <span style="font-size:11.5px; font-weight:700; color:#0369a1;">🗄 Lưu trữ đối chiếu:</span>
+      <button type="button" class="btn btn-primary btn-sm kt-edit-btn" style="background:#0284c7; border-color:#0284c7; color:#fff; font-weight:700;" onclick="saveExamRoomSnapshot('ROOM_LIST')">
+        💾 Lưu DS phòng thi đã chọn
+      </button>
+      <button type="button" class="btn btn-primary btn-sm kt-edit-btn" style="background:#0d9488; border-color:#0d9488; color:#fff; font-weight:700;" onclick="saveExamRoomSnapshot('EXAM_SCORES')">
+        💾 Lưu điểm thi đã nhập
+      </button>
+      <button type="button" id="btnOpenKtSnapshotVault" class="btn btn-outline btn-sm" style="background:#fff; border-color:#0369a1; color:#0369a1; font-weight:700;" onclick="openKtSnapshotVaultModal()">
+        📂 Mở kho đối chiếu (${getKtSnapshots().length})
+      </button>
+    `;
+
+    if (printExamBtn && printExamBtn.parentElement) {
+      printExamBtn.parentElement.appendChild(bar);
+    } else {
+      ktTab.insertBefore(bar, ktTab.firstChild);
+    }
+  }
+
+  // Chụp nguyên trạng bảng danh sách phòng thi hoặc bảng điểm thi đã nhập
+  window.saveExamRoomSnapshot = function(type) {
+    const ktTab = getKhaoThiContainer();
+    if (!ktTab) return;
+
+    // Tìm bảng dữ liệu thí sinh / điểm thi đang hiển thị trong Tab Khảo thí
+    const tables = Array.from(ktTab.querySelectorAll("table")).filter(tbl => {
+      const txt = (tbl.textContent || "").toLowerCase();
+      return (txt.includes("sbd") || txt.includes("họ và tên")) && tbl.querySelectorAll("tbody tr").length > 0;
+    });
+
+    if (tables.length === 0) {
+      return alert("Chưa có dữ liệu phòng thi hoặc danh sách thí sinh nào đang mở để lưu! Vui lòng chọn phòng thi trước.");
+    }
+
+    // Ưu tiên bảng có cột điểm chấm nếu chọn "Lưu điểm thi đã nhập"
+    let targetTable = tables[tables.length - 1];
+    if (type === "EXAM_SCORES") {
+      const scoreTbl = tables.find(t => {
+        const h = (t.textContent || "").toLowerCase();
+        return h.includes("chấm") || h.includes("điểm thi") || h.includes("mã đề");
+      });
+      if (scoreTbl) targetTable = scoreTbl;
+    }
+
+    // Lấy thông tin ngữ cảnh môn thi / phòng thi hiện tại
+    const subSel = Array.from(ktTab.querySelectorAll("select")).find(s => !s.classList.contains("exam-major-filter") && (s.parentElement?.textContent || "").toLowerCase().includes("môn học"));
+    const subjectName = subSel?.selectedOptions?.[0]?.textContent?.trim() || "Học phần thi";
+
+    const roomInput = Array.from(ktTab.querySelectorAll("input, select")).find(el =>
+      (el.parentElement?.textContent || "").toLowerCase().includes("phòng thi")
+    );
+    const roomName = roomInput ? (roomInput.selectedOptions?.[0]?.textContent || roomInput.value || "Phòng 01").trim() : "Phòng 01";
+
+    // Nhân bản bảng và chuyển toàn bộ ô <input>/<select> thành chữ tĩnh chốt cứng số liệu
+    const cloned = targetTable.cloneNode(true);
+    cloned.querySelectorAll("input, select").forEach(inp => {
+      const val = inp.tagName === "SELECT"
+        ? (inp.selectedOptions?.[0]?.textContent || inp.value || "")
+        : (inp.value || "");
+      const span = document.createElement("span");
+      span.textContent = val;
+      span.style.fontWeight = "bold";
+      inp.replaceWith(span);
+    });
+    cloned.querySelectorAll(".no-print, button").forEach(el => el.remove());
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} - ${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+    const defaultTitle = type === "ROOM_LIST"
+      ? `DS Phòng thi (${roomName}) - ${subjectName}`
+      : `Bảng điểm thi đã nhập (${roomName}) - ${subjectName}`;
+
+    const customTitle = prompt(
+      type === "ROOM_LIST"
+        ? "Nhập tên bản lưu Danh sách phòng thi để đối chiếu sau này:"
+        : "Nhập tên bản lưu Bảng điểm thi đã nhập để đối chiếu sau này:",
+      defaultTitle
+    );
+    if (!customTitle) return;
+
+    const studentCount = cloned.querySelectorAll("tbody tr").length;
+    const list = getKtSnapshots();
+    list.unshift({
+      id: "KT_SNAP_" + Date.now(),
+      type: type,
+      typeLabel: type === "ROOM_LIST" ? "DS Phòng thi" : "Điểm thi đã nhập",
+      title: customTitle.trim(),
+      roomName: roomName,
+      subjectName: subjectName,
+      studentCount: studentCount,
+      savedAt: timeStr,
+      tableHtml: cloned.outerHTML
+    });
+
+    saveKtSnapshots(list);
+    alert(`✅ Đã lưu "${customTitle.trim()}" (${studentCount} thí sinh) vào Kho đối chiếu Khảo thí!`);
+  };
+
+  // Mở hộp thoại Kho lưu trữ & Đối chiếu DS phòng thi / Điểm thi
+  window.openKtSnapshotVaultModal = function() {
+    let modal = document.getElementById("ktSnapshotVaultModal");
+    if (modal) modal.remove();
+
+    modal = document.createElement("div");
+    modal.id = "ktSnapshotVaultModal";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; display:flex; align-items:center; justify-content:center; padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff; border-radius:8px; max-width:1060px; width:100%; max-height:92vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px; color:#0369a1;">📂 KHO LƯU TRỮ ĐỐI CHIẾU DANH SÁCH PHÒNG THI & ĐIỂM THI ĐÃ NHẬP</strong>
+            <div style="font-size:11.5px; color:#475569;">Mở xem lại nguyên trạng danh sách thí sinh, SBD và điểm chấm thi tại thời điểm chốt lưu để đối chiếu</div>
+          </div>
+          <button type="button" style="border:none; background:none; font-size:20px; cursor:pointer; color:#64748b;" onclick="document.getElementById('ktSnapshotVaultModal').remove()">✕</button>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#f8fafc; padding:6px 10px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:10px; font-size:12px;">
+          <label><strong>Phân loại:</strong></label>
+          <select id="ktSnapFilterType" style="padding:4px 8px; font-weight:700; color:#0369a1;" onchange="renderKtSnapshotList()">
+            <option value="ALL">Tất cả bản lưu</option>
+            <option value="ROOM_LIST">📋 Danh sách phòng thi</option>
+            <option value="EXAM_SCORES">📝 Điểm thi đã nhập</option>
+          </select>
+          <input type="text" id="ktSnapSearchInput" placeholder="🔍 Tìm tên môn thi, phòng thi, lớp..." style="flex:1; min-width:200px; padding:4px 8px;" oninput="renderKtSnapshotList()" />
+        </div>
+
+        <div id="ktSnapListContainer" style="overflow-y:auto; flex:1;"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    renderKtSnapshotList();
+  };
+
+  window.renderKtSnapshotList = function() {
+    const box = document.getElementById("ktSnapListContainer");
+    if (!box) return;
+
+    const fType = document.getElementById("ktSnapFilterType")?.value || "ALL";
+    const q = (document.getElementById("ktSnapSearchInput")?.value || "").trim().toLowerCase();
+    const list = getKtSnapshots().filter(item =>
+      (fType === "ALL" || item.type === fType) &&
+      (!q || String(item.title || "").toLowerCase().includes(q) || String(item.roomName || "").toLowerCase().includes(q) || String(item.subjectName || "").toLowerCase().includes(q))
+    );
+
+    if (list.length === 0) {
+      box.innerHTML = `<div style="padding:24px; text-align:center; color:#64748b; border:1px dashed #cbd5e1; border-radius:6px;">Chưa có bản lưu nào phù hợp. Hãy bấm nút <strong>💾 Lưu DS phòng thi đã chọn</strong> hoặc <strong>💾 Lưu điểm thi đã nhập</strong> trên Tab Khảo thí để lưu trữ!</div>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="border:1px solid #cbd5e1; padding:5px; width:36px;">TT</th>
+            <th style="border:1px solid #cbd5e1; padding:5px; width:130px;">Loại bản lưu</th>
+            <th style="border:1px solid #cbd5e1; padding:5px; text-align:left;">Tên hồ sơ đối chiếu</th>
+            <th style="border:1px solid #cbd5e1; padding:5px; width:75px;">Sĩ số</th>
+            <th style="border:1px solid #cbd5e1; padding:5px; width:135px;">Thời điểm lưu</th>
+            <th style="border:1px solid #cbd5e1; padding:5px; width:185px;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map((it, idx) => `<tr>
+            <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${idx + 1}</td>
+            <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">
+              <span style="padding:2px 7px; border-radius:10px; font-weight:700; font-size:11px; background:${it.type === 'ROOM_LIST' ? '#e0f2fe' : '#ccfbf1'}; color:${it.type === 'ROOM_LIST' ? '#0369a1' : '#0f766e'};">
+                ${escapeHtml(it.typeLabel)}
+              </span>
+            </td>
+            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-weight:700;">${escapeHtml(it.title)}</td>
+            <td style="border:1px solid #cbd5e1; padding:4px; text-align:center; font-weight:700;">${it.studentCount} SV</td>
+            <td style="border:1px solid #cbd5e1; padding:4px; text-align:center; color:#475569;">${escapeHtml(it.savedAt)}</td>
+            <td style="border:1px solid #cbd5e1; padding:4px; text-align:center; white-space:nowrap;">
+              <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1; border-color:#0369a1; padding:2px 7px;" onclick="viewKtSnapshotDetail('${it.id}')">👁 Mở đối chiếu</button>
+              <button type="button" class="btn btn-danger btn-sm kt-edit-btn" style="padding:2px 6px; margin-left:3px;" onclick="deleteKtSnapshot('${it.id}')">Xóa</button>
+            </td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
+    `;
+  };
+
+  window.viewKtSnapshotDetail = function(snapId) {
+    const item = getKtSnapshots().find(x => x.id === snapId);
+    if (!item) return;
+
+    let viewer = document.getElementById("ktSnapshotDetailViewer");
+    if (viewer) viewer.remove();
+
+    viewer = document.createElement("div");
+    viewer.id = "ktSnapshotDetailViewer";
+    viewer.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.75); z-index:100000; display:flex; align-items:center; justify-content:center; padding:12px;";
+    viewer.innerHTML = `
+      <div style="background:#fff; border-radius:8px; max-width:1020px; width:100%; max-height:92vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 15px 35px rgba(0,0,0,0.4);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:14.5px; color:#0f172a;">👁 BẢN LƯU ĐỐI CHIẾU: ${escapeHtml(item.title)}</strong>
+            <div style="font-size:11.5px; color:#0369a1; font-weight:600;">Loại: ${escapeHtml(item.typeLabel)} &nbsp;|&nbsp; Thời điểm chốt lưu: ${escapeHtml(item.savedAt)} &nbsp;|&nbsp; Sĩ số: ${item.studentCount} thí sinh</div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1; border-color:#0369a1; font-weight:700;" onclick="printKtSnapshot('${item.id}')">🖨 In bản đối chiếu</button>
+            <button type="button" style="border:none; background:none; font-size:20px; cursor:pointer; color:#64748b;" onclick="document.getElementById('ktSnapshotDetailViewer').remove()">✕</button>
+          </div>
+        </div>
+        <div style="overflow:auto; flex:1; border:1px solid #cbd5e1; border-radius:5px; padding:8px;">
+          ${item.tableHtml}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(viewer);
+  };
+
+  window.printKtSnapshot = function(snapId) {
+    const item = getKtSnapshots().find(x => x.id === snapId);
+    if (!item) return;
+    const w = window.open("", "_blank", "width=1000,height=800");
+    if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>${escapeHtml(item.title)}</title>
+      <style>
+        @page { margin: 0; }
+        body { font-family: "Times New Roman", Times, serif; padding: 10mm 12mm; color: #000; }
+        table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+        th, td { border: 0.75pt solid #000 !important; padding: 2.5pt 3.5pt !important; }
+      </style>
+    </head><body>
+      <table style="width:100%; border:none; margin-bottom:6pt;">
+        <tr>
+          <td style="width:45%; text-align:center; border:none !important;">UBND TỈNH HƯNG YÊN<br><strong><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></strong></td>
+          <td style="width:55%; text-align:center; border:none !important;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong><u>Độc lập - Tự do - Hạnh phúc</u></strong></td>
+        </tr>
+      </table>
+      <h3 style="text-align:center; margin:6pt 0 2pt 0;">${escapeHtml(item.title).toUpperCase()}</h3>
+      <div style="text-align:center; font-style:italic; font-size:10.5pt; margin-bottom:8pt;">Bản lưu đối chiếu chốt lúc: ${escapeHtml(item.savedAt)}</div>
+      ${item.tableHtml}
+    </body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 250);
+  };
+
+  window.deleteKtSnapshot = function(snapId) {
+    if (!confirm("Bạn có chắc muốn xóa bản lưu đối chiếu này không?")) return;
+    const next = getKtSnapshots().filter(x => x.id !== snapId);
+    saveKtSnapshots(next);
+    renderKtSnapshotList();
+  };
+
+  setInterval(() => {
+    mountKhaoThiSaveButtons();
+    updateVaultButtonBadge();
+  }, 800);
+  setTimeout(mountKhaoThiSaveButtons, 300);
+})();
+</script>
 
 </body>
 </html>
