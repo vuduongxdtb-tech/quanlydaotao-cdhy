@@ -18395,6 +18395,86 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = CurBlob.prototype;
 })();
 </script>
+<script>
+(function hideExamPaperCodeColumnEverywhere() {
+  // 1. Hàm tự động ẩn/xóa cột "Mã đề thi / Đề thi số" trong một tài liệu (cả trên màn hình lẫn trang In/Word/Excel)
+  function stripPaperCodeColFromDoc(rootDoc, removeFromDom) {
+    if (!rootDoc) return;
+    rootDoc.querySelectorAll("table").forEach(tbl => {
+      const headerRow = Array.from(tbl.querySelectorAll("tr")).find(tr => {
+        const txt = (tr.textContent || "").toLowerCase();
+        return txt.includes("mã đề") || txt.includes("đề thi số") || txt.includes("số đề");
+      });
+      if (!headerRow) return;
+
+      const headerCells = Array.from(headerRow.querySelectorAll("th, td"));
+      const targetIdx = headerCells.findIndex(c => {
+        const t = (c.textContent || "").toLowerCase();
+        return t.includes("mã đề") || t.includes("đề thi số") || t.includes("số đề");
+      });
+      if (targetIdx === -1) return;
+
+      Array.from(tbl.querySelectorAll("tr")).forEach(tr => {
+        const cells = Array.from(tr.querySelectorAll("th, td"));
+        // Chỉ tác động lên các dòng dữ liệu/tiêu đề có đủ cột (bỏ qua dòng colspan toàn bảng)
+        if (cells.length >= headerCells.length && cells[targetIdx]) {
+          if (removeFromDom) {
+            cells[targetIdx].remove();
+          } else {
+            cells[targetIdx].style.setProperty("display", "none", "important");
+          }
+        }
+      });
+    });
+  }
+
+  // 2. Ẩn ngay cột "Mã đề thi / Đề thi số" trên màn hình Tab Khảo thí
+  setInterval(() => stripPaperCodeColFromDoc(document, false), 600);
+  setTimeout(() => stripPaperCodeColFromDoc(document, false), 250);
+
+  // 3. Xóa luôn cột "Mã đề thi / Đề thi số" khi bấm In trực tiếp (window.open)
+  const prevOpen = window.open;
+  window.open = function(...args) {
+    const w = prevOpen.apply(this, args);
+    if (w && w.document) {
+      const prevWrite = w.document.write.bind(w.document);
+      w.document.write = function(htmlStr) {
+        let s = String(htmlStr || "");
+        if (s.includes("<table") && (s.toLowerCase().includes("mã đề") || s.toLowerCase().includes("đề thi số"))) {
+          try {
+            const doc = new DOMParser().parseFromString(s, "text/html");
+            stripPaperCodeColFromDoc(doc, true);
+            s = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+          } catch (e) {}
+        }
+        return prevWrite(s);
+      };
+    }
+    return w;
+  };
+
+  // 4. Xóa luôn cột "Mã đề thi / Đề thi số" khi bấm Xuất Word / Xuất Excel (window.Blob)
+  const PrevBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      let joined = parts.join("");
+      if (joined.includes("<table") && (joined.toLowerCase().includes("mã đề") || joined.toLowerCase().includes("đề thi số"))) {
+        try {
+          const isExcel = joined.includes("office:excel");
+          const doc = new DOMParser().parseFromString(joined, "text/html");
+          stripPaperCodeColFromDoc(doc, true);
+          joined = isExcel
+            ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+            : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+          return new PrevBlob([joined], opts);
+        } catch (e) {}
+      }
+    }
+    return new PrevBlob(parts, opts);
+  };
+  window.Blob.prototype = PrevBlob.prototype;
+})();
+</script>
 
 </body>
 </html>
