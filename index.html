@@ -17521,6 +17521,93 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(ensureMergeButtonsMounted, 300);
 })();
 </script>
+<style>
+  /* PHỐI MÀU NỔI BẬT, MỖI TAB MỘT MÀU RIÊNG BIỆT ĐỂ DỄ NHẬN DIỆN */
+  .tabs, .tab-bar, [role="tablist"] {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px !important;
+    gap: 5px !important;
+  }
+
+  .tab-btn, .tabs button, .tab-bar button, [role="tab"] {
+    font-weight: 700 !important;
+    border-width: 1.5px !important;
+    border-style: solid !important;
+    border-radius: 6px !important;
+    transition: all 0.15s ease !important;
+  }
+
+  /* Tab 1: 1. DS HSSV (Xanh dương) */
+  .tabs button:nth-child(1), .tab-bar button:nth-child(1), [role="tab"]:nth-child(1) {
+    background: #dbeafe !important; color: #1e40af !important; border-color: #60a5fa !important;
+  }
+  .tabs button:nth-child(1).active, .tab-bar button:nth-child(1).active, [role="tab"]:nth-child(1)[aria-selected="true"] {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8) !important; color: #fff !important; border-color: #1e3a8a !important;
+  }
+
+  /* Tab 2: 2. Điểm Học phần (Xanh lá ngọc) */
+  .tabs button:nth-child(2), .tab-bar button:nth-child(2), [role="tab"]:nth-child(2) {
+    background: #d1fae5 !important; color: #065f46 !important; border-color: #34d399 !important;
+  }
+  .tabs button:nth-child(2).active, .tab-bar button:nth-child(2).active, [role="tab"]:nth-child(2)[aria-selected="true"] {
+    background: linear-gradient(135deg, #059669, #047857) !important; color: #fff !important; border-color: #064e3b !important;
+  }
+
+  /* Tab 3: Phòng KT-ĐBCL (Đỏ cam nổi bật) */
+  .tabs button:nth-child(3), .tab-bar button:nth-child(3), [role="tab"]:nth-child(3) {
+    background: #fee2e2 !important; color: #991b1b !important; border-color: #f87171 !important;
+  }
+  .tabs button:nth-child(3).active, .tab-bar button:nth-child(3).active, [role="tab"]:nth-child(3)[aria-selected="true"] {
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important; color: #fff !important; border-color: #7f1d1d !important;
+  }
+
+  /* Tab 4: 3. Tích lũy & TN (Tím Huế) */
+  .tabs button:nth-child(4), .tab-bar button:nth-child(4), [role="tab"]:nth-child(4) {
+    background: #f3e8ff !important; color: #6b21a8 !important; border-color: #c084fc !important;
+  }
+  .tabs button:nth-child(4).active, .tab-bar button:nth-child(4).active, [role="tab"]:nth-child(4)[aria-selected="true"] {
+    background: linear-gradient(135deg, #9333ea, #7e22ce) !important; color: #fff !important; border-color: #581c87 !important;
+  }
+
+  /* Tab 5: 4. Điểm Rèn luyện (Vàng hổ phách) */
+  .tabs button:nth-child(5), .tab-bar button:nth-child(5), [role="tab"]:nth-child(5) {
+    background: #fef3c7 !important; color: #92400e !important; border-color: #fbbf24 !important;
+  }
+  .tabs button:nth-child(5).active, .tab-bar button:nth-child(5).active, [role="tab"]:nth-child(5)[aria-selected="true"] {
+    background: linear-gradient(135deg, #d97706, #b45309) !important; color: #fff !important; border-color: #78350f !important;
+  }
+
+  /* Tab 6: 5. Khung CTĐT (Xanh cổ vịt - Teal) */
+  .tabs button:nth-child(6), .tab-bar button:nth-child(6), [role="tab"]:nth-child(6) {
+    background: #ccfbf1 !important; color: #115e59 !important; border-color: #2dd4bf !important;
+  }
+  .tabs button:nth-child(6).active, .tab-bar button:nth-child(6).active, [role="tab"]:nth-child(6)[aria-selected="true"] {
+    background: linear-gradient(135deg, #0d9488, #0f766e) !important; color: #fff !important; border-color: #134e4a !important;
+  }
+
+  /* Tab 7: 6. Phân quyền GV (Hồng đậm - Rose) */
+  .tabs button:nth-child(7), .tab-bar button:nth-child(7), [role="tab"]:nth-child(7) {
+    background: #ffe4e6 !important; color: #9f1239 !important; border-color: #fb7185 !important;
+  }
+  .tabs button:nth-child(7).active, .tab-bar button:nth-child(7).active, [role="tab"]:nth-child(7)[aria-selected="true"] {
+    background: linear-gradient(135deg, #e11d48, #be123c) !important; color: #fff !important; border-color: #881337 !important;
+  }
+
+  /* Tab 8: 7. Tính Giờ giảng (Xanh chàm - Indigo) */
+  .tabs button:nth-child(8), .tab-bar button:nth-child(8), [role="tab"]:nth-child(8) {
+    background: #e0e7ff !important; color: #3730a3 !important; border-color: #818cf8 !important;
+  }
+  .tabs button:nth-child(8).active, .tab-bar button:nth-child(8).active, [role="tab"]:nth-child(8)[aria-selected="true"] {
+    background: linear-gradient(135deg, #4f46e5, #4338ca) !important; color: #fff !important; border-color: #312e81 !important;
+  }
+
+  /* Hiệu ứng nổi bật chung cho Tab đang được chọn */
+  .tab-btn.active, .tabs button.active, .tab-bar button.active, [role="tab"].active, [aria-selected="true"] {
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28) !important;
+    transform: translateY(-1px) !important;
+  }
+</style>
 
 </body>
 </html>
