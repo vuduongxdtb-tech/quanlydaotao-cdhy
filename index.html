@@ -16683,6 +16683,61 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(mountIndividualTeacherHoursButton, 400);
 })();
 </script>
+<script>
+(function forceMountIndividualTeacherButtonV2() {
+  // 1. Gắn trực tiếp nút "👤 Bảng Tổng hợp Giờ Cá nhân Giảng viên" ngay bên phải nút "Xuất Excel (.xls)" trên Tab 7
+  function attachButtonNextToExportExcel() {
+    if (document.getElementById("btnOpenIndividualTeacherReport")) return;
+
+    const printBtn = Array.from(document.querySelectorAll("button")).find(b =>
+      (b.textContent || "").includes("In Bảng tính Giờ giảng") ||
+      (b.textContent || "").includes("In Bảng tổng hợp Giờ giảng")
+    );
+    if (!printBtn || !printBtn.parentElement) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnOpenIndividualTeacherReport";
+    btn.type = "button";
+    btn.className = "btn btn-primary btn-sm no-print";
+    btn.style.cssText = "background:#0d9488 !important; border-color:#0d9488 !important; color:#ffffff !important; font-weight:700 !important; margin-left:6px !important; display:inline-flex !important; align-items:center !important;";
+    btn.innerHTML = "👤 Bảng Tổng hợp Giờ Cá nhân Giảng viên (Xem / In / Xuất)";
+    btn.onclick = function() {
+      if (typeof window.openIndividualTeacherHoursModal === "function") {
+        window.openIndividualTeacherHoursModal();
+      }
+    };
+
+    printBtn.parentElement.appendChild(btn);
+  }
+
+  // 2. Bổ sung nguồn lấy danh sách Giảng viên từ toàn bộ hệ thống (kể cả khi bảng Tab 7 chưa bấm "Nạp từ Phân công")
+  const origOpenModal = window.openIndividualTeacherHoursModal;
+  window.openIndividualTeacherHoursModal = function() {
+    // Nếu bảng Tab 7 đang trống và có nút "Nạp từ Phân công", tự động bấm nạp dữ liệu trước
+    const loadAssignBtn = Array.from(document.querySelectorAll("button")).find(b =>
+      (b.textContent || "").includes("Nạp từ Phân công")
+    );
+    const mainTable = Array.from(document.querySelectorAll("table")).find(tbl => {
+      const hTxt = (tbl.querySelector("thead")?.textContent || tbl.rows[0]?.textContent || "").toLowerCase();
+      return hTxt.includes("nhà giáo") && (hTxt.includes("học phần") || hTxt.includes("tổng giờ chuẩn"));
+    });
+    const hasRows = mainTable && Array.from(mainTable.querySelectorAll("tbody tr")).some(tr => tr.querySelectorAll("td").length >= 8);
+
+    if (!hasRows && loadAssignBtn && !loadAssignBtn.disabled) {
+      loadAssignBtn.click();
+      setTimeout(() => {
+        if (typeof origOpenModal === "function") origOpenModal();
+      }, 200);
+      return;
+    }
+
+    if (typeof origOpenModal === "function") origOpenModal();
+  };
+
+  setInterval(attachButtonNextToExportExcel, 600);
+  setTimeout(attachButtonNextToExportExcel, 250);
+})();
+</script>
 
 </body>
 </html>
