@@ -17714,6 +17714,184 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 })();
 </script>
+<script>
+(function unifyAllPrintWordExcelOfficialFormat() {
+  // Hàm chuẩn hóa chuỗi HTML văn bản hành chính (dùng chung cho cả In ấn, Word và Excel)
+  function sanitizeOfficialDocumentHtml(rawHtml, isExcelOrWord) {
+    let html = String(rawHtml || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+
+    // 1. Xóa dòng "Số: ...../ĐKT-CĐHY" hoặc "Số: ...../BĐGG-CĐHY" nếu có
+    html = html.replace(/<[^>]*>\s*Số:\s*[^<]*(?:ĐKT|BĐGG)-CĐHY\s*<\/[^>]+>/gi, "");
+    html = html.replace(/Số:\s*\.+\s*\/(?:ĐKT|BĐGG)-CĐHY/gi, "");
+
+    // 2. Gộp Mã SV hoặc Mã lớp bị ngắt 2 dòng thành 1 dòng ngang duy nhất
+    html = html.replace(/(K\d+[A-Z]*)\s*(?:<[^>]+>|\s)*\s*([A-Z]{2,}\d+)/gi, "$1 $2");
+
+    // 3. Phân tích cấu trúc DOM để xử lý chính xác từng dòng <tr>:
+    //    - Không bao giờ chèn trùng Quốc hiệu (kiểm tra cả "CỘNG HOÀ" lẫn "CỘNG HÒA")
+    //    - Mọi dòng nằm PHÍA TRÊN dòng tiêu đề cột (TT / SBD / Họ và tên) -> BỎ KHUNG VIỀN
+    //    - Dòng tiêu đề cột & toàn bộ dòng danh sách HSSV -> KẺ VIỀN ĐEN 100%, cột Mã SV & Ghi chú 1 dòng
+    //    - Mọi dòng Chữ ký / Tổng kết ở cuối -> BỎ KHUNG VIỀN, căn ngang hàng trên (vertical-align: top)
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+
+      // Kiểm tra xem văn bản đã có Quốc hiệu chưa (bắt cả "CỘNG HOÀ" và "CỘNG HÒA")
+      const fullBodyText = (doc.body?.textContent || "").toLowerCase();
+      const hasQuocHieu = /cộng\s+h[oòỏõóọ][aàảãáạ]\s+xã\s+hội\s+chủ\s+nghĩa\s+việt\s+nam/i.test(fullBodyText);
+
+      // Nếu là file xuất Excel/Word mà chưa có Quốc hiệu thì mới chèn 1 bộ duy nhất lên đầu
+      if (isExcelOrWord && !hasQuocHieu && doc.body) {
+        const firstTbl = doc.querySelector("table");
+        const colSpanTotal = firstTbl?.querySelector("tr")?.children.length || 8;
+        const leftSpan = Math.max(2, Math.floor(colSpanTotal * 0.45));
+        const rightSpan = Math.max(2, colSpanTotal - leftSpan);
+
+        const qhTable = doc.createElement("table");
+        qhTable.style.cssText = "width:100%; border-collapse:collapse; margin-bottom:4pt;";
+        qhTable.innerHTML = `
+          <tr>
+            <td colspan="${leftSpan}" style="border:none !important; text-align:center; font-family:'Times New Roman'; font-size:11pt; vertical-align:top;">UBND TỈNH HƯNG YÊN<br><b><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></b></td>
+            <td colspan="${rightSpan}" style="border:none !important; text-align:center; font-family:'Times New Roman'; font-size:11pt; vertical-align:top;"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b><u>Độc lập - Tự do - Hạnh phúc</u></b></td>
+          </tr>
+        `;
+        doc.body.insertBefore(qhTable, doc.body.firstChild);
+      }
+
+      // Duyệt từng bảng trong tài liệu để phân tách rạch ròi: Phần đầu (không viền) - Phần bảng dữ liệu (có viền) - Phần ký (không viền)
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        if (rows.length === 0) return;
+
+        // Tìm vị trí dòng tiêu đề cột dữ liệu thực sự (dòng có chứa "TT" hoặc "SBD" hoặc "Họ và tên" hoặc "Nhà giáo")
+        let headerRowIdx = rows.findIndex(tr => {
+          const cells = Array.from(tr.querySelectorAll("th, td"));
+          if (cells.length < 4) return false;
+          const rowTxt = cells.map(c => (c.textContent || "").trim().toLowerCase()).join("|");
+          return (rowTxt.includes("tt") || rowTxt.includes("stt")) &&
+                 (rowTxt.includes("họ và tên") || rowTxt.includes("họ tên") || rowTxt.includes("nhà giáo") || rowTxt.includes("mã"));
+        });
+
+        // Nếu cả bảng không có dòng tiêu đề cột dữ liệu (VD: bảng Quốc hiệu riêng hoặc bảng Chữ ký riêng) -> Xóa sạch viền toàn bảng
+        if (headerRowIdx === -1) {
+          rows.forEach(tr => {
+            const trTxt = (tr.textContent || "").toLowerCase();
+            const isSig = trTxt.includes("giám thị") || trTxt.includes("người lập") || trTxt.includes("trưởng khoa") ||
+                          trTxt.includes("phòng đào tạo") || trTxt.includes("phòng kt") || trTxt.includes("ban giám hiệu") ||
+                          trTxt.includes("giáo viên nhập") || trTxt.includes("hiệu trưởng");
+            tr.querySelectorAll("th, td").forEach(cell => {
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("vertical-align", "top", "important");
+              if (isSig) {
+                cell.style.setProperty("text-align", "center", "important");
+                cell.style.setProperty("padding-top", "6pt", "important");
+              }
+            });
+          });
+          return;
+        }
+
+        // Bảng có chứa dữ liệu:
+        rows.forEach((tr, idx) => {
+          const trTxt = (tr.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
+          const cells = Array.from(tr.querySelectorAll("th, td"));
+
+          // 1. Mọi dòng nằm TRÊN dòng tiêu đề cột (Quốc hiệu, Tiêu đề DANH SÁCH..., Lớp, Khóa, Tên MH, Hình thức thi) -> BỎ VIỀN
+          if (idx < headerRowIdx) {
+            cells.forEach(cell => {
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("padding", "1.5pt 3pt", "important");
+              cell.style.setProperty("vertical-align", "top", "important");
+            });
+            return;
+          }
+
+          // 2. Các dòng nằm DƯỚI bảng dữ liệu (Tổng số thí sinh, Ngày tháng, Giám thị, Trưởng khoa, Phòng ĐT...) -> BỎ VIỀN
+          const isFooterOrSig =
+            idx > headerRowIdx &&
+            (trTxt.includes("danh sách có") || trTxt.includes("tổng số") || trTxt.includes("hưng yên, ngày") ||
+             trTxt.includes("giám thị") || trTxt.includes("cán bộ coi") || trTxt.includes("cán bộ chấm") ||
+             trTxt.includes("người lập") || trTxt.includes("giáo viên nhập") || trTxt.includes("trưởng khoa") ||
+             trTxt.includes("phòng đào tạo") || trTxt.includes("phòng kt") || trTxt.includes("ban giám hiệu") ||
+             trTxt.includes("hiệu trưởng"));
+
+          if (isFooterOrSig) {
+            cells.forEach(cell => {
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("vertical-align", "top", "important");
+              cell.style.setProperty("padding", "4pt 3pt 1pt 3pt", "important");
+            });
+            return;
+          }
+
+          // 3. Dòng tiêu đề cột & Dòng dữ liệu HSSV -> KẺ KHUNG VIỀN ĐEN CHUẨN HÀNH CHÍNH, KHÔNG RỚT DÒNG MÃ LỚP/MÃ SV
+          cells.forEach((cell, cIdx) => {
+            cell.style.setProperty("border", "0.75pt solid #000000", "important");
+            cell.style.setProperty("padding", "2pt 3pt", "important");
+            cell.style.setProperty("line-height", "1.15", "important");
+            cell.style.setProperty("vertical-align", "middle", "important");
+
+            // Giữ Mã SV, Họ tên và cột Ghi chú (cột cuối) nằm trên 1 dòng duy nhất
+            const cellTxt = (cell.textContent || "").trim();
+            if (idx > headerRowIdx && (cIdx === 1 || cIdx === 2 || cIdx === cells.length - 1 || /^TC\s|^CĐ\s|^K\d+/i.test(cellTxt))) {
+              cell.style.setProperty("white-space", "nowrap", "important");
+            }
+          });
+        });
+      });
+
+      // Chèn CSS chuẩn trang in & font Times New Roman
+      const styleTag = doc.createElement("style");
+      styleTag.textContent = `
+        @page { margin: 0 !important; }
+        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; padding: 8mm 12mm !important; margin: 0 !important; }
+        table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+      `;
+      if (doc.head) doc.head.appendChild(styleTag);
+
+      return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (err) {
+      return html;
+    }
+  }
+
+  // Ghi đè window.open (In trực tiếp trên trình duyệt)
+  const origWinOpen = window.open;
+  window.open = function(...args) {
+    const win = origWinOpen.apply(this, args);
+    if (win && win.document) {
+      const origDocWrite = win.document.write.bind(win.document);
+      win.document.write = function(content) {
+        return origDocWrite(sanitizeOfficialDocumentHtml(content, false));
+      };
+    }
+    return win;
+  };
+
+  // Ghi đè Blob (Xuất Excel & Xuất Word)
+  const OrigBlobRef = window.Blob;
+  window.Blob = function(parts, options) {
+    const type = (options && options.type ? options.type : "").toLowerCase();
+    const isDocExport =
+      type.includes("excel") ||
+      type.includes("spreadsheetml") ||
+      type.includes("word") ||
+      type.includes("msword") ||
+      (Array.isArray(parts) && parts.some(p => typeof p === "string" && (p.includes("urn:schemas-microsoft-com:office") || p.includes("<table"))));
+
+    if (isDocExport && Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const combined = parts.join("");
+      if (combined.includes("<table") && !combined.trim().startsWith("{")) {
+        const cleaned = sanitizeOfficialDocumentHtml(combined, true);
+        return new OrigBlobRef([cleaned], options);
+      }
+    }
+    return new OrigBlobRef(parts, options);
+  };
+  window.Blob.prototype = OrigBlobRef.prototype;
+})();
+</script>
 
 </body>
 </html>
