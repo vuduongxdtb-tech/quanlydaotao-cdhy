@@ -16105,6 +16105,111 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = OrigBlob.prototype;
 })();
 </script>
+<style>
+  /* KHÓA CHẶT NÚT TÁC VỤ TRONG TAB KHẢO THÍ & ĐBCL KHI Ở CHẾ ĐỘ NGƯỜI XEM (GUEST) HOẶC VAI TRÒ KHÁC */
+  body.role-guest #tab-khaothi button:not([onclick*="print"]):not([onclick*="In"]),
+  body.role-guest #tab-exam button:not([onclick*="print"]):not([onclick*="In"]),
+  body.kt-readonly #tab-khaothi button:not([onclick*="print"]):not([onclick*="In"]),
+  body.kt-readonly #tab-exam button:not([onclick*="print"]):not([onclick*="In"]) {
+    display: none !important;
+  }
+
+  body.role-guest #tab-khaothi input,
+  body.role-guest #tab-khaothi select,
+  body.role-guest #tab-khaothi textarea,
+  body.role-guest #tab-exam input,
+  body.role-guest #tab-exam select,
+  body.role-guest #tab-exam textarea,
+  body.kt-readonly #tab-khaothi input,
+  body.kt-readonly #tab-khaothi select,
+  body.kt-readonly #tab-khaothi textarea,
+  body.kt-readonly #tab-exam input,
+  body.kt-readonly #tab-exam select,
+  body.kt-readonly #tab-exam textarea {
+    pointer-events: none !important;
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+  }
+</style>
+
+<script>
+(function enforceKhaoThiRoleSecurity() {
+  function canEditKhaoThi() {
+    if (typeof currentSession === "undefined" || !currentSession || !currentSession.role) {
+      return false; // Chưa đăng nhập (Người xem) -> Khóa tuyệt đối
+    }
+    const role = String(currentSession.role || "").trim().toUpperCase();
+    // Chỉ cho phép Quản trị Phòng Đào tạo (ADMIN) và Phòng KT-ĐBCL (KHAOTHI / KTDBCL) được sửa
+    return role === "ADMIN" || role === "KHAOTHI" || role === "KTDBCL" || role === "EXAM";
+  }
+
+  function lockOrUnlockKhaoThiTab() {
+    const hasPermission = canEditKhaoThi();
+    document.body.classList.toggle("kt-readonly", !hasPermission);
+
+    // Tìm khung Tab Khảo thí & ĐBCL
+    const ktTab = document.getElementById("tab-khaothi") ||
+      document.getElementById("tab-exam") ||
+      Array.from(document.querySelectorAll(".tab-content, .tab-pane, div[id^='tab-']")).find(el =>
+        (el.textContent || "").includes("Tích chọn các lớp ghép chung ca thi") ||
+        (el.textContent || "").includes("CB Chấm 1")
+      );
+
+    if (!ktTab) return;
+
+    // Gắn nhãn trạng thái bảo mật ngay đầu Tab Khảo thí
+    let notice = document.getElementById("ktSecurityLockNotice");
+    if (!hasPermission) {
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.id = "ktSecurityLockNotice";
+        notice.style.cssText = "background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:700; margin-bottom:8px;";
+        notice.innerHTML = "🔒 Chế độ Chỉ xem (Phân hệ Khảo thí & ĐBCL): Toàn bộ ô nhập điểm chấm thi và chia phòng thi đã được khóa bảo vệ. Chỉ cán bộ Phòng KT-ĐBCL hoặc Quản trị Đào tạo mới có quyền chỉnh sửa.";
+        ktTab.insertBefore(notice, ktTab.firstChild);
+      }
+
+      // Khóa cứng thuộc tính disabled / readOnly trên mọi ô nhập và nút bấm thao tác trong Tab Khảo thí
+      ktTab.querySelectorAll("input, select, textarea").forEach(el => {
+        el.disabled = true;
+        el.readOnly = true;
+      });
+      ktTab.querySelectorAll("button").forEach(btn => {
+        const txt = (btn.textContent || "").toLowerCase();
+        if (!txt.includes("in ") && !txt.includes("xuất") && !txt.includes("xem")) {
+          btn.style.setProperty("display", "none", "important");
+        }
+      });
+    } else {
+      if (notice) notice.remove();
+      ktTab.querySelectorAll("input, select, textarea").forEach(el => {
+        if (el.dataset.wasOriginallyDisabled !== "1") {
+          el.disabled = false;
+          el.readOnly = false;
+        }
+      });
+      ktTab.querySelectorAll("button").forEach(btn => {
+        if (btn.style.display === "none" && !btn.classList.contains("hidden")) {
+          btn.style.removeProperty("display");
+        }
+      });
+    }
+  }
+
+  let t = null;
+  function scheduleCheck() {
+    if (t) return;
+    t = setTimeout(() => { t = null; lockOrUnlockKhaoThiTab(); }, 150);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleCheck);
+  if (document.body) {
+    new MutationObserver(scheduleCheck).observe(document.body, { childList: true, subtree: true });
+    scheduleCheck();
+  }
+  setInterval(lockOrUnlockKhaoThiTab, 800);
+})();
+</script>
 
 </body>
 </html>
