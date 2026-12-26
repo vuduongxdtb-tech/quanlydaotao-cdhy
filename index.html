@@ -16738,6 +16738,286 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(attachButtonNextToExportExcel, 250);
 })();
 </script>
+<script>
+(function initMergedTheoryClassHours() {
+  // Gọi trực tiếp hàm tính Hệ số sĩ số gốc theo QĐ 296/QĐ-CĐHY ngày 30/10/2026 đã có sẵn trong hệ thống
+  function calcClassSizeFactor(totalStudents, isPractice) {
+    const n = Number(totalStudents) || 0;
+    if (typeof getStudentSizeFactor === "function") return Number(getStudentSizeFactor(n, !!isPractice)) || 1.0;
+    if (typeof getClassSizeFactor === "function") return Number(getClassSizeFactor(n, !!isPractice)) || 1.0;
+    if (typeof calcSizeFactor === "function") return Number(calcSizeFactor(n, !!isPractice)) || 1.0;
+    if (typeof getHeSoSiSo === "function") return Number(getHeSoSiSo(n, !!isPractice)) || 1.0;
+
+    // Bảng quy đổi chuẩn theo QĐ 296/QĐ-CĐHY (Lý thuyết: <=35: 1.0; 36-45: 1.1; 46-55: 1.2; 56-65: 1.3; >65: 1.4)
+    if (!isPractice) {
+      if (n > 65) return 1.40;
+      if (n >= 56) return 1.30;
+      if (n >= 46) return 1.20;
+      if (n >= 36) return 1.10;
+      return 1.00;
+    } else {
+      if (n > 25) return 1.20;
+      if (n >= 21) return 1.10;
+      return 1.00;
+    }
+  }
+
+  function findTeachingTable() {
+    return Array.from(document.querySelectorAll("table")).find(tbl => {
+      const hTxt = (tbl.querySelector("thead")?.textContent || tbl.rows[0]?.textContent || "").toLowerCase();
+      return hTxt.includes("nhà giáo") && (hTxt.includes("học phần") || hTxt.includes("tổng giờ chuẩn"));
+    });
+  }
+
+  function mountMergeTheoryControls() {
+    const tbl = findTeachingTable();
+    if (!tbl) return;
+
+    if (!document.getElementById("cdhyMergeTheoryToolbar")) {
+      const refBtn = Array.from(document.querySelectorAll("button")).find(b =>
+        (b.textContent || "").includes("Thêm dòng giờ giảng") || (b.textContent || "").includes("Nạp từ Phân công")
+      );
+      if (refBtn && refBtn.parentElement) {
+        const bar = document.createElement("span");
+        bar.id = "cdhyMergeTheoryToolbar";
+        bar.className = "no-print";
+        bar.style.cssText = "display:inline-flex; align-items:center; gap:5px; margin-left:6px; flex-wrap:wrap;";
+        bar.innerHTML = `
+          <button type="button" class="btn btn-primary btn-sm" style="background:#7c3aed; border-color:#7c3aed; color:#fff; font-weight:700;" onclick="autoMergeDuplicateTheoryClasses()" title="Gộp lớp dạy chung Lý thuyết theo TT 05/2026/TT-BGDĐT & QĐ 296/QĐ-CĐHY">
+            🔗 Tự động gộp lớp trùng (LT)
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="border-color:#7c3aed; color:#7c3aed; background:#f5f3ff; font-weight:700;" onclick="mergeSelectedTheoryRows()" title="Tích chọn 2 hoặc nhiều dòng trong bảng rồi bấm nút này để gộp thành lớp ghép Lý thuyết">
+            ☑️ Gộp các dòng đã chọn
+          </button>
+        `;
+        refBtn.parentElement.appendChild(bar);
+      }
+    }
+
+    const tbody = tbl.querySelector("tbody") || tbl;
+    Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+      if (tr.classList.contains("cdhy-injected-part-row")) return;
+      const tds = tr.querySelectorAll("td");
+      if (tds.length < 8) return;
+      const firstCell = tds[0];
+      if (!firstCell.querySelector(".cdhy-merge-cb")) {
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "cdhy-merge-cb no-print";
+        cb.title = "Tích chọn dòng này để gộp lớp ghép Lý thuyết";
+        cb.style.cssText = "margin-right:4px; vertical-align:middle; cursor:pointer;";
+        firstCell.insertBefore(cb, firstCell.firstChild);
+      }
+    });
+  }
+
+  function extractRowData(tr) {
+    const tds = tr.querySelectorAll("td");
+    const getVal = (cell) => {
+      const inp = cell?.querySelector("input, select");
+      return inp ? inp.value : (cell?.textContent || "").trim();
+    };
+    return {
+      tr,
+      tds,
+      teacher: getVal(tds[1]),
+      classCode: getVal(tds[2]),
+      siSo: parseInt(getVal(tds[3]), 10) || 0,
+      hk: getVal(tds[4]),
+      subject: getVal(tds[5]),
+      gioLt: parseFloat(String(getVal(tds[6])).replace(",", ".")) || 0,
+      gioTh: parseFloat(String(getVal(tds[7])).replace(",", ".")) || 0,
+      heSo: parseFloat(String(getVal(tds[8])).replace(",", ".")) || 1.0,
+      gioKhac: parseFloat(String(getVal(tds[10])).replace(",", ".")) || 0
+    };
+  }
+
+  function setCellVal(cell, newVal) {
+    if (!cell) return;
+    const inp = cell.querySelector("input");
+    if (inp) {
+      inp.value = newVal;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      cell.textContent = newVal;
+    }
+  }
+
+  function executeMergeGroup(items) {
+    if (items.length < 2) return false;
+    const base = items[0];
+    if (base.gioLt <= 0) {
+      alert(`Học phần "${base.subject}" có Giờ LT = 0 (chỉ có Thực hành), không áp dụng gộp lớp Lý thuyết!`);
+      return false;
+    }
+
+    const totalSiSo = items.reduce((s, x) => s + x.siSo, 0);
+    const mergedClassNames = items.map(x => x.classCode).join(" + ") + ` (Ghép ${items.length} lớp LT)`;
+    const newFactor = calcClassSizeFactor(totalSiSo, false);
+    const mergedLt = base.gioLt;
+    const qdHours = Math.round(mergedLt * newFactor * 100) / 100;
+    const totalHours = Math.round((qdHours + base.gioKhac) * 100) / 100;
+
+    const backupHtmlList = items.map(x => x.tr.outerHTML);
+
+    setCellVal(base.tds[2], mergedClassNames);
+    setCellVal(base.tds[3], String(totalSiSo));
+    setCellVal(base.tds[6], String(mergedLt));
+    setCellVal(base.tds[7], "0");
+    setCellVal(base.tds[8], newFactor.toFixed(2));
+    setCellVal(base.tds[9], qdHours.toFixed(1));
+    setCellVal(base.tds[11] || base.tds[base.tds.length - 1], totalHours.toFixed(1));
+
+    base.tr.style.background = "#f5f3ff";
+    base.tr.dataset.mergedBackup = JSON.stringify(backupHtmlList);
+
+    const groupId = "MG_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+    base.tr.dataset.mergeGroupId = groupId;
+
+    if (!base.tds[2].querySelector(".btn-unmerge-lt")) {
+      const unBtn = document.createElement("button");
+      unBtn.type = "button";
+      unBtn.className = "btn-unmerge-lt no-print";
+      unBtn.style.cssText = "margin-left:4px; border:1px solid #c4b5fd; background:#fff; color:#6d28d9; font-size:10px; padding:0 4px; border-radius:3px; cursor:pointer;";
+      unBtn.textContent = "↩ Tách";
+      unBtn.title = "Tách lại thành các lớp riêng lẻ ban đầu";
+      unBtn.onclick = function() {
+        const rawList = JSON.parse(base.tr.dataset.mergedBackup || "[]");
+        if (rawList.length === 0) return;
+        const temp = document.createElement("tbody");
+        temp.innerHTML = rawList.join("");
+        const parent = base.tr.parentElement;
+        Array.from(temp.children).forEach(restoredTr => {
+          parent.insertBefore(restoredTr, base.tr);
+        });
+        base.tr.remove();
+        parent.querySelectorAll(`tr[data-split-th-of="${base.tr.dataset.mergeGroupId}"]`).forEach(r => r.remove());
+      };
+      base.tds[2].appendChild(unBtn);
+    }
+
+    items.forEach((item, idx) => {
+      if (item.gioTh > 0) {
+        const thFactor = calcClassSizeFactor(item.siSo, true);
+        const thQd = Math.round(item.gioTh * thFactor * 100) / 100;
+        if (idx === 0) {
+          const cloneTr = base.tr.cloneNode(true);
+          cloneTr.style.background = "#ffffff";
+          cloneTr.removeAttribute("data-merged-backup");
+          cloneTr.dataset.splitThOf = groupId;
+          cloneTr.querySelector(".btn-unmerge-lt")?.remove();
+          const cTds = cloneTr.querySelectorAll("td");
+          setCellVal(cTds[2], `${item.classCode} (Tách ca TH)`);
+          setCellVal(cTds[3], String(item.siSo));
+          setCellVal(cTds[6], "0");
+          setCellVal(cTds[7], String(item.gioTh));
+          setCellVal(cTds[8], thFactor.toFixed(2));
+          setCellVal(cTds[9], thQd.toFixed(1));
+          setCellVal(cTds[11] || cTds[cTds.length - 1], thQd.toFixed(1));
+          base.tr.parentElement.insertBefore(cloneTr, base.tr.nextSibling);
+        } else {
+          item.tr.dataset.splitThOf = groupId;
+          setCellVal(item.tds[2], `${item.classCode} (Tách ca TH)`);
+          setCellVal(item.tds[6], "0");
+          setCellVal(item.tds[7], String(item.gioTh));
+          setCellVal(item.tds[8], thFactor.toFixed(2));
+          setCellVal(item.tds[9], thQd.toFixed(1));
+          setCellVal(item.tds[11] || item.tds[item.tds.length - 1], thQd.toFixed(1));
+        }
+      } else if (idx > 0) {
+        item.tr.remove();
+      }
+    });
+
+    const cb = base.tds[0]?.querySelector(".cdhy-merge-cb");
+    if (cb) cb.checked = false;
+    return true;
+  }
+
+  window.autoMergeDuplicateTheoryClasses = function() {
+    const tbl = findTeachingTable();
+    if (!tbl) return;
+    const tbody = tbl.querySelector("tbody") || tbl;
+    const rows = Array.from(tbody.querySelectorAll("tr"))
+      .filter(tr => !tr.classList.contains("cdhy-injected-part-row") && tr.querySelectorAll("td").length >= 8)
+      .map(extractRowData)
+      .filter(r => r.gioLt > 0 && !r.classCode.includes("Ghép"));
+
+    const groups = {};
+    rows.forEach(r => {
+      const key = `${r.teacher.toLowerCase()}||${r.hk}||${r.subject.toLowerCase()}`;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(r);
+    });
+
+    const dupGroups = Object.values(groups).filter(g => g.length >= 2);
+    if (dupGroups.length === 0) {
+      return alert("Không tìm thấy nhóm lớp nào trùng (Cùng Giảng viên + Cùng Môn học + Cùng Học kỳ có Giờ Lý thuyết) để gộp tự động!");
+    }
+
+    if (!confirm(`Phát hiện ${dupGroups.length} nhóm lớp dạy chung Lý thuyết (theo TT 05/2026/TT-BGDĐT & QĐ 296/QĐ-CĐHY).\nHệ thống sẽ gộp tổng sĩ số để tính hệ số quy đổi, giữ nguyên 1 lần Giờ LT và tách riêng Giờ TH (nếu có).\n\nBạn có đồng ý gộp ngay không?`)) {
+      return;
+    }
+
+    let mergedCount = 0;
+    dupGroups.forEach(g => {
+      if (executeMergeGroup(g)) mergedCount++;
+    });
+
+    let stt = 1;
+    Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+      if (tr.classList.contains("cdhy-injected-part-row")) return;
+      const tds = tr.querySelectorAll("td");
+      if (tds.length >= 8) {
+        const cb = tds[0].querySelector(".cdhy-merge-cb");
+        tds[0].textContent = "";
+        if (cb) tds[0].appendChild(cb);
+        tds[0].appendChild(document.createTextNode(String(stt++)));
+      }
+    });
+
+    alert(`✅ Đã gộp thành công ${mergedCount} nhóm lớp ghép Lý thuyết theo TT 05/2026/TT-BGDĐT & QĐ 296/QĐ-CĐHY!`);
+  };
+
+  window.mergeSelectedTheoryRows = function() {
+    const tbl = findTeachingTable();
+    if (!tbl) return;
+    const tbody = tbl.querySelector("tbody") || tbl;
+    const selectedTrs = Array.from(tbody.querySelectorAll("tr")).filter(tr =>
+      !tr.classList.contains("cdhy-injected-part-row") && tr.querySelector(".cdhy-merge-cb")?.checked
+    );
+
+    if (selectedTrs.length < 2) {
+      return alert("Vui lòng tích chọn ít nhất 2 dòng lớp học muốn ghép chung Lý thuyết trong bảng rồi bấm nút này!");
+    }
+
+    const items = selectedTrs.map(extractRowData);
+    const sameTeacher = items.every(x => x.teacher.toLowerCase() === items[0].teacher.toLowerCase());
+    if (!sameTeacher && !confirm("Lưu ý: Các dòng đang chọn có tên Nhà giáo khác nhau. Bạn vẫn muốn gộp chung vào Nhà giáo đầu tiên chứ?")) {
+      return;
+    }
+
+    if (executeMergeGroup(items)) {
+      let stt = 1;
+      Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+        if (tr.classList.contains("cdhy-injected-part-row")) return;
+        const tds = tr.querySelectorAll("td");
+        if (tds.length >= 8) {
+          const cb = tds[0].querySelector(".cdhy-merge-cb");
+          tds[0].textContent = "";
+          if (cb) tds[0].appendChild(cb);
+          tds[0].appendChild(document.createTextNode(String(stt++)));
+        }
+      });
+      alert("✅ Đã gộp thành công các dòng đã chọn thành Lớp ghép Lý thuyết theo QĐ 296/QĐ-CĐHY!");
+    }
+  };
+
+  setInterval(mountMergeTheoryControls, 800);
+  setTimeout(mountMergeTheoryControls, 350);
+})();
+</script>
 
 </body>
 </html>
