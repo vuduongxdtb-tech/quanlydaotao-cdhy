@@ -16206,6 +16206,107 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setInterval(lockOrUnlockKhaoThiTab, 800);
 })();
 </script>
+<style>
+  /* KHÓA CHẶT TAB TÍNH GIỜ GIẢNG KHI Ở CHẾ ĐỘ NGƯỜI XEM (GUEST) HOẶC KHÔNG CÓ QUYỀN QUẢN TRỊ */
+  body.role-guest #tab-teaching button:not([onclick*="print"]):not([onclick*="In"]):not([onclick*="export"]),
+  body.role-guest #tab-hours button:not([onclick*="print"]):not([onclick*="In"]):not([onclick*="export"]),
+  body.teaching-readonly #tab-teaching button:not([onclick*="print"]):not([onclick*="In"]):not([onclick*="export"]),
+  body.teaching-readonly #tab-hours button:not([onclick*="print"]):not([onclick*="In"]):not([onclick*="export"]) {
+    display: none !important;
+  }
+
+  body.role-guest #tab-teaching input,
+  body.role-guest #tab-teaching select,
+  body.role-guest #tab-teaching textarea,
+  body.role-guest #tab-hours input,
+  body.role-guest #tab-hours select,
+  body.role-guest #tab-hours textarea,
+  body.teaching-readonly #tab-teaching input,
+  body.teaching-readonly #tab-teaching select,
+  body.teaching-readonly #tab-teaching textarea,
+  body.teaching-readonly #tab-hours input,
+  body.teaching-readonly #tab-hours select,
+  body.teaching-readonly #tab-hours textarea {
+    pointer-events: none !important;
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+  }
+</style>
+
+<script>
+(function enforceTeachingHoursRoleSecurity() {
+  function canEditTeachingHours() {
+    if (typeof currentSession === "undefined" || !currentSession || !currentSession.role) {
+      return false; // Người xem (GUEST) -> Khóa tuyệt đối
+    }
+    const role = String(currentSession.role || "").trim().toUpperCase();
+    return role === "ADMIN";
+  }
+
+  function lockOrUnlockTeachingTab() {
+    const canEdit = canEditTeachingHours();
+    document.body.classList.toggle("teaching-readonly", !canEdit);
+
+    // Tìm khung Tab Tính giờ giảng
+    const teachTab = document.getElementById("tab-teaching") ||
+      document.getElementById("tab-hours") ||
+      Array.from(document.querySelectorAll(".tab-content, .tab-pane, div[id^='tab-']")).find(el => {
+        const t = (el.textContent || "").toLowerCase();
+        return t.includes("tính giờ giảng") || t.includes("giờ chuẩn") || t.includes("định mức giảng dạy");
+      });
+
+    if (!teachTab) return;
+
+    let notice = document.getElementById("teachingSecurityLockNotice");
+    if (!canEdit) {
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.id = "teachingSecurityLockNotice";
+        notice.style.cssText = "background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:700; margin-bottom:8px;";
+        notice.innerHTML = "🔒 Chế độ Chỉ xem (Phân hệ Tính giờ giảng): Toàn bộ ô nhập định mức, hệ số quy đổi và nút lưu giờ giảng đã được khóa bảo vệ.";
+        teachTab.insertBefore(notice, teachTab.firstChild);
+      }
+
+      teachTab.querySelectorAll("input, select, textarea").forEach(el => {
+        // Cho phép chọn bộ lọc xem (nếu là select lọc học kỳ/năm học) hoặc khóa toàn bộ ô nhập liệu
+        el.disabled = true;
+        el.readOnly = true;
+      });
+      teachTab.querySelectorAll("button").forEach(btn => {
+        const txt = (btn.textContent || "").toLowerCase();
+        if (!txt.includes("in ") && !txt.includes("xuất") && !txt.includes("xem")) {
+          btn.style.setProperty("display", "none", "important");
+        }
+      });
+    } else {
+      if (notice) notice.remove();
+      teachTab.querySelectorAll("input, select, textarea").forEach(el => {
+        el.disabled = false;
+        el.readOnly = false;
+      });
+      teachTab.querySelectorAll("button").forEach(btn => {
+        if (btn.style.display === "none" && !btn.classList.contains("hidden")) {
+          btn.style.removeProperty("display");
+        }
+      });
+    }
+  }
+
+  let t = null;
+  function scheduleCheck() {
+    if (t) return;
+    t = setTimeout(() => { t = null; lockOrUnlockTeachingTab(); }, 150);
+  }
+
+  document.addEventListener("DOMContentLoaded", scheduleCheck);
+  if (document.body) {
+    new MutationObserver(scheduleCheck).observe(document.body, { childList: true, subtree: true });
+    scheduleCheck();
+  }
+  setInterval(lockOrUnlockTeachingTab, 800);
+})();
+</script>
 
 </body>
 </html>
