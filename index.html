@@ -18337,6 +18337,64 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(mountKhaoThiSaveButtons, 300);
 })();
 </script>
+<script>
+(function stripTopDivBordersOnPrintAndExport() {
+  function removeTopHeaderBorders(htmlStr) {
+    let html = String(htmlStr || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      // Tìm tất cả các khối div, p, h1-h4, span, table nằm PHÍA TRÊN bảng dữ liệu chính và xóa sạch viền khung
+      const dataTable = Array.from(doc.querySelectorAll("table")).find(t => {
+        const txt = (t.textContent || "").toLowerCase();
+        return (txt.includes("tt") || txt.includes("stt")) &&
+               (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
+      });
+
+      doc.querySelectorAll("div, p, h1, h2, h3, h4, span").forEach(el => {
+        // Nếu phần tử nằm trước bảng dữ liệu chính (hoặc không nằm trong bảng dữ liệu) -> xóa viền
+        if (!dataTable || (el.compareDocumentPosition(dataTable) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+          if (!el.closest("table") || el.closest("table") !== dataTable) {
+            el.style.setProperty("border", "none", "important");
+            el.style.setProperty("border-top", "none", "important");
+            el.style.setProperty("border-bottom", "none", "important");
+            el.style.setProperty("border-left", "none", "important");
+            el.style.setProperty("border-right", "none", "important");
+          }
+        }
+      });
+
+      return html.includes("office:excel")
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  const curOpen = window.open;
+  window.open = function(...args) {
+    const w = curOpen.apply(this, args);
+    if (w && w.document) {
+      const curWrite = w.document.write.bind(w.document);
+      w.document.write = function(s) { return curWrite(removeTopHeaderBorders(s)); };
+    }
+    return w;
+  };
+
+  const CurBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new CurBlob([removeTopHeaderBorders(joined)], opts);
+      }
+    }
+    return new CurBlob(parts, opts);
+  };
+  window.Blob.prototype = CurBlob.prototype;
+})();
+</script>
 
 </body>
 </html>
