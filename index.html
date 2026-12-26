@@ -16010,22 +16010,6 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 </script>
 <script>
 (function enhanceExcelExportOfficialFormat() {
-  // Tự động chuẩn hóa mọi tệp Excel xuất ra (Xét học bổng, Bảng điểm, Danh sách HSSV...)
-  const origCreateObjURL = URL.createObjectURL;
-  URL.createObjectURL = function(blob) {
-    try {
-      if (blob && blob instanceof Blob) {
-        const t = (blob.type || "").toLowerCase();
-        if (t.includes("excel") || t.includes("spreadsheetml") || t.includes("ms-excel")) {
-          // Đánh dấu để nâng cấp nội dung HTML-Excel trước khi tải xuống
-          if (blob._cdhyEnhanced) return origCreateObjURL.call(this, blob);
-        }
-      }
-    } catch (e) {}
-    return origCreateObjURL.call(this, blob);
-  };
-
-  // Can thiệp trực tiếp lúc tạo Blob Excel để chèn Quốc hiệu, kẻ khung bảng, ép Mã SV 1 dòng và thêm Chữ ký
   const OrigBlob = window.Blob;
   window.Blob = function(parts, options) {
     const type = (options && options.type ? options.type : "").toLowerCase();
@@ -16036,12 +16020,11 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 
     if (isExcelBlob && Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
       let html = parts.join("");
-      // Chỉ xử lý nếu là biểu mẫu xuất bảng (không xử lý file sao lưu JSON)
       if (html.includes("<table") && !html.trim().startsWith("{")) {
-        // 1. Gộp Mã SV bị ngắt xuống dòng (<br> / \n) thành 1 dòng ngang duy nhất
-        html = html.replace(/(K\d+[A-Z]*)\s*(?:<br\s*\/?>|\r?\n)+\s*([A-Z0-9]+)/gi, "$1 $2");
+        // 1. Gộp Mã SV bị ngắt 2 dòng (dù là <br>, <div>, <span> hay xuống dòng) thành 1 dòng duy nhất
+        html = html.replace(/(K\d+[A-Z]*)\s*(?:<[^>]+>|\s)*\s*([A-Z]{2,}\d+)/gi, "$1 $2");
 
-        // 2. Xác định số cột của bảng dữ liệu để căn chỉnh Quốc hiệu & Chữ ký vừa khít chiều ngang
+        // 2. Xác định số cột của bảng dữ liệu chính để căn chỉnh Quốc hiệu & Chữ ký
         const thMatches = html.match(/<th\b[^>]*>/gi) || [];
         const totalCols = Math.max(6, Math.min(16, thMatches.length || 10));
         const leftCols = Math.max(3, Math.floor(totalCols * 0.45));
@@ -16053,40 +16036,52 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
         const now = new Date();
         const dateLine = `Hưng Yên, ngày ${String(now.getDate()).padStart(2, "0")} tháng ${String(now.getMonth() + 1).padStart(2, "0")} năm ${now.getFullYear()}`;
 
-        const headerRows = `
-          <tr>
-            <td colspan="${leftCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;">UBND TỈNH HƯNG YÊN<br><b><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></b></td>
-            <td colspan="${rightCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b><u>Độc lập - Tự do - Hạnh phúc</u></b></td>
-          </tr>
-          <tr>
-            <td colspan="${leftCols}" style="border:none;"></td>
-            <td colspan="${rightCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;font-style:italic;">${dateLine}</td>
-          </tr>
+        const headerTableHtml = `
+          <table style="width:100%;border-collapse:collapse;margin-bottom:6pt;">
+            <tr>
+              <td colspan="${leftCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;">UBND TỈNH HƯNG YÊN<br><b><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></b></td>
+              <td colspan="${rightCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b><u>Độc lập - Tự do - Hạnh phúc</u></b></td>
+            </tr>
+            <tr>
+              <td colspan="${leftCols}" style="border:none;"></td>
+              <td colspan="${rightCols}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;font-style:italic;">${dateLine}</td>
+            </tr>
+          </table>
         `;
 
-        const footerRows = `
-          <tr><td colspan="${totalCols}" style="border:none;height:10pt;"></td></tr>
-          <tr>
-            <td colspan="${sigCol1}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>NGƯỜI LẬP BIỂU</b><br><i>(Ký, ghi rõ họ tên)</i></td>
-            <td colspan="${sigCol2}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>TRƯỞNG PHÒNG ĐÀO TẠO</b><br><i>(Ký, ghi rõ họ tên)</i></td>
-            <td colspan="${sigCol3}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>HIỆU TRƯỞNG</b><br><i>(Ký, đóng dấu)</i></td>
-          </tr>
+        const footerTableHtml = `
+          <table style="width:100%;border-collapse:collapse;margin-top:10pt;">
+            <tr><td colspan="${totalCols}" style="border:none;height:8pt;"></td></tr>
+            <tr>
+              <td colspan="${sigCol1}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>NGƯỜI LẬP BIỂU</b><br><i>(Ký, ghi rõ họ tên)</i></td>
+              <td colspan="${sigCol2}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>TRƯỞNG PHÒNG ĐÀO TẠO</b><br><i>(Ký, ghi rõ họ tên)</i></td>
+              <td colspan="${sigCol3}" style="border:none;text-align:center;font-family:'Times New Roman';font-size:11pt;vertical-align:top;"><b>HIỆU TRƯỞNG</b><br><i>(Ký, đóng dấu)</i></td>
+            </tr>
+          </table>
         `;
 
-        // 3. Kẻ viền đen (border: .5pt solid #000) cho toàn bộ ô trong bảng dữ liệu & giữ Mã SV trên 1 dòng
         const excelCss = `
           <style>
             table { border-collapse: collapse; font-family: "Times New Roman", Times, serif; font-size: 11pt; }
             th, td { border: 0.5pt solid #000000; padding: 3pt 4pt; vertical-align: middle; font-family: "Times New Roman", Times, serif; }
             th { background-color: #f1f5f9; font-weight: bold; text-align: center; }
-            td:nth-child(1), td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+            td:nth-child(1), td:nth-child(2), td:nth-child(3) { white-space: nowrap; mso-number-format:"\\@"; }
           </style>
         `;
 
-        // Chèn Quốc hiệu vào ngay đầu bảng chính nếu chưa có
+        // 3. Chèn Quốc hiệu lên TRÊN CÙNG (trước cả tiêu đề DANH SÁCH TỔNG HỢP...) và Chữ ký xuống DƯỚI CÙNG
         if (!html.includes("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM")) {
-          html = html.replace(/<table([^>]*)>/i, `<table$1>${headerRows}`);
-          html = html.replace(/<\/table>/i, `${footerRows}</table>`);
+          if (/<body[^>]*>/i.test(html)) {
+            html = html.replace(/<body([^>]*)>/i, `<body$1>${headerTableHtml}`);
+          } else {
+            html = headerTableHtml + html;
+          }
+
+          if (/<\/body>/i.test(html)) {
+            html = html.replace(/<\/body>/i, `${footerTableHtml}</body>`);
+          } else {
+            html = html + footerTableHtml;
+          }
         }
 
         if (html.includes("</head>")) {
@@ -16105,6 +16100,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = OrigBlob.prototype;
 })();
 </script>
+
 <style>
   /* KHÓA CHẶT NÚT TÁC VỤ TRONG TAB KHẢO THÍ & ĐBCL KHI Ở CHẾ ĐỘ NGƯỜI XEM (GUEST) HOẶC VAI TRÒ KHÁC */
   body.role-guest #tab-khaothi button:not([onclick*="print"]):not([onclick*="In"]),
