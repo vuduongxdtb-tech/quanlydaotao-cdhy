@@ -16307,6 +16307,382 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setInterval(lockOrUnlockTeachingTab, 800);
 })();
 </script>
+<script>
+(function initIndividualTeacherHoursReport() {
+  function normName(raw) {
+    return String(raw || "")
+      .replace(/^[^\p{L}]+/u, "")
+      .replace(/\s*\([^)]*\)\s*/g, "")
+      .trim();
+  }
+
+  function getExamRoomsListSafe() {
+    if (typeof appState === "undefined" || !appState) return [];
+    if (Array.isArray(appState.examRooms)) return appState.examRooms;
+    if (appState.examRooms && typeof appState.examRooms === "object") return Object.values(appState.examRooms);
+    return [];
+  }
+
+  // Thu thập toàn bộ dữ liệu Phần I (Giờ giảng dạy) và Phần II (Coi, chấm thi) của tất cả Giảng viên
+  function collectAllTeachersData() {
+    const part1List = [];
+    const part2List = [];
+    const teacherSet = new Set();
+
+    // 1. Đọc Phần I từ bảng giờ giảng đang hiển thị trên Tab 7
+    const mainTable = Array.from(document.querySelectorAll("table")).find(tbl => {
+      const hTxt = (tbl.querySelector("thead")?.textContent || tbl.rows[0]?.textContent || "").toLowerCase();
+      return hTxt.includes("nhà giáo") && (hTxt.includes("học phần") || hTxt.includes("tổng giờ chuẩn"));
+    });
+
+    if (mainTable) {
+      const tbody = mainTable.querySelector("tbody") || mainTable;
+      Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+        if (tr.classList.contains("cdhy-injected-part-row")) return;
+        const tds = tr.querySelectorAll("td");
+        if (tds.length < 8) return;
+
+        const tName = normName(tds[1]?.textContent || "");
+        if (!tName) return;
+        teacherSet.add(tName);
+
+        const clsCode = (tds[2]?.textContent || "").trim();
+        const siSo = (tds[3]?.textContent || "").trim();
+        const hk = (tds[4]?.textContent || "").trim();
+        const subject = (tds[5]?.textContent || "").trim();
+        const gioLt = (tds[6]?.textContent || "").trim();
+        const gioTh = (tds[7]?.textContent || "").trim();
+        const heSo = (tds[8]?.textContent || "1.00").trim();
+        const gioDayQd = (tds[9]?.textContent || "0.0").trim();
+        const gioKhac = (tds[10]?.textContent || "0.0").trim();
+        const tongGio = parseFloat(String(tds[tds.length - 1]?.textContent || "0").replace(",", ".")) || 0;
+
+        part1List.push({
+          teacher: tName,
+          classCode: clsCode,
+          siSo,
+          hk,
+          subject,
+          gioLt,
+          gioTh,
+          heSo,
+          gioDayQd,
+          gioKhac,
+          hours: Math.round(tongGio * 100) / 100
+        });
+      });
+    }
+
+    // 2. Đọc Phần II (Coi thi & Chấm thi chi tiết) từ Phòng KT-ĐBCL
+    const rateProctor = parseFloat(localStorage.getItem("cdhy_rate_proctor") || "1.5") || 1.5;
+    const rateGrade = parseFloat(localStorage.getItem("cdhy_rate_grade") || "0.1") || 0.1;
+
+    getExamRoomsListSafe().forEach(room => {
+      if (!room) return;
+      const roomName = room.roomName || room.name || "Phòng thi";
+      const subLabel = [room.subjectCode || room.subCode || "", room.subjectName || room.subName || ""].filter(Boolean).join(" - ") || "Môn thi";
+      const attempt = room.attempt || 1;
+      const timeNote = [room.shift || room.caThi || "", room.examDate || room.date || ""].filter(Boolean).join(" - ");
+      const students = Array.isArray(room.students) ? room.students : [];
+      const classListStr = Array.from(new Set(students.map(s => s.classCode || s.lop).filter(Boolean))).join(", ") || (room.classCode || "Ghép ca");
+      const hk = String(room.semester || room.hk || "1");
+
+      [
+        { role: "Coi thi (CB 1)", raw: room.proctor1 || room.cbCoi1 || room.invigilator1 },
+        { role: "Coi thi (CB 2)", raw: room.proctor2 || room.cbCoi2 || room.invigilator2 }
+      ].forEach(it => {
+        const tName = normName(it.raw);
+        if (!tName || tName.length < 3 || tName.startsWith("--") || tName.toLowerCase().includes("chọn")) return;
+        teacherSet.add(tName);
+        part2List.push({
+          teacher: tName,
+          classCode: classListStr,
+          siSo: students.length,
+          hk,
+          activity: `${it.role}: ${subLabel} — ${roomName} (Lần ${attempt}${timeNote ? ", " + timeNote : ""})`,
+          unitText: "1 ca",
+          rate: rateProctor.toFixed(2),
+          hours: Math.round(1 * rateProctor * 100) / 100
+        });
+      });
+
+      const g1 = normName(room.grader1 || room.cbCham1 || room.marker1);
+      const g2 = normName(room.grader2 || room.cbCham2 || room.marker2);
+      if (g1 || g2) {
+        let cnt1 = 0, cnt2 = 0;
+        students.forEach(st => {
+          const s1 = st.score1 ?? st.diem1 ?? st.g1;
+          const s2 = st.score2 ?? st.diem2 ?? st.g2;
+          if (s1 !== undefined && s1 !== null && String(s1).trim() !== "") cnt1++;
+          if (s2 !== undefined && s2 !== null && String(s2).trim() !== "") cnt2++;
+        });
+
+        if (g1 && g1.length >= 3 && !g1.startsWith("--") && !g1.toLowerCase().includes("chọn")) {
+          const papers = cnt1 > 0 ? cnt1 : students.length;
+          teacherSet.add(g1);
+          part2List.push({
+            teacher: g1,
+            classCode: classListStr,
+            siSo: papers,
+            hk,
+            activity: `Chấm thi (CB Chấm 1): ${subLabel} — ${roomName} (Lần ${attempt} - ${papers} bài)`,
+            unitText: `${papers} bài`,
+            rate: rateGrade.toFixed(2),
+            hours: Math.round(papers * rateGrade * 100) / 100
+          });
+        }
+
+        if (g2 && g2.length >= 3 && !g2.startsWith("--") && !g2.toLowerCase().includes("chọn")) {
+          const papers = cnt2 > 0 ? cnt2 : students.length;
+          teacherSet.add(g2);
+          part2List.push({
+            teacher: g2,
+            classCode: classListStr,
+            siSo: papers,
+            hk,
+            activity: `Chấm thi (CB Chấm 2): ${subLabel} — ${roomName} (Lần ${attempt} - ${papers} bài)`,
+            unitText: `${papers} bài`,
+            rate: rateGrade.toFixed(2),
+            hours: Math.round(papers * rateGrade * 100) / 100
+          });
+        }
+      }
+    });
+
+    const teachers = Array.from(teacherSet).sort((a, b) => a.localeCompare(b, "vi"));
+    return { teachers, part1List, part2List };
+  }
+
+  // Gắn nút mở Bảng tổng hợp Giờ Cá nhân Giảng viên lên Tab 7
+  function mountIndividualTeacherHoursButton() {
+    const teachTab = document.getElementById("tab-teaching") ||
+      document.getElementById("tab-hours") ||
+      Array.from(document.querySelectorAll(".tab-content, .tab-pane, div[id^='tab-']")).find(el => {
+        const t = (el.textContent || "").toLowerCase();
+        return t.includes("tính giờ giảng") || t.includes("giờ chuẩn") || t.includes("bảng tổng hợp giờ giảng");
+      });
+
+    if (!teachTab || document.getElementById("btnOpenIndividualTeacherReport")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnOpenIndividualTeacherReport";
+    btn.type = "button";
+    btn.className = "btn btn-primary btn-sm no-print";
+    btn.style.cssText = "background:#0d9488; border-color:#0d9488; color:#fff; font-weight:700; margin-bottom:8px; margin-right:6px;";
+    btn.innerHTML = "👤 Bảng Tổng hợp Giờ Cá nhân Giảng viên (Xem / In / Xuất)";
+    btn.onclick = window.openIndividualTeacherHoursModal;
+
+    const existingBtn = teachTab.querySelector("button");
+    if (existingBtn && existingBtn.parentElement) {
+      existingBtn.parentElement.appendChild(btn);
+    } else {
+      teachTab.insertBefore(btn, teachTab.firstChild);
+    }
+  }
+
+  window.openIndividualTeacherHoursModal = function() {
+    const { teachers } = collectAllTeachersData();
+    if (teachers.length === 0) {
+      return alert("Chưa có dữ liệu giờ giảng hoặc coi, chấm thi của giảng viên nào!");
+    }
+
+    let modal = document.getElementById("indTeacherHoursModal");
+    if (modal) modal.remove();
+
+    // Tự động chọn tên giảng viên nếu đang đăng nhập bằng tài khoản giảng viên
+    const loggedName = (typeof currentSession !== "undefined" && currentSession && currentSession.name) ? normName(currentSession.name) : "";
+    const defaultTeacher = teachers.find(t => t.toLowerCase() === loggedName.toLowerCase()) || teachers[0];
+
+    modal = document.createElement("div");
+    modal.id = "indTeacherHoursModal";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; display:flex; align-items:center; justify-content:center; padding:12px;";
+    modal.innerHTML = `
+      <div style="background:#fff; border-radius:8px; max-width:1080px; width:100%; max-height:92vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px; color:#0f766e;">👤 BẢNG TỔNG HỢP GIỜ GIẢNG DẠY, COI & CHẤM THI CÁ NHÂN GIẢNG VIÊN</strong>
+            <div style="font-size:11.5px; color:#475569;">Tra cứu, đối chiếu định mức và in xuất bảng kê chi tiết từng cá nhân giảng viên / giáo viên</div>
+          </div>
+          <button type="button" style="border:none; background:none; font-size:20px; cursor:pointer; color:#64748b;" onclick="document.getElementById('indTeacherHoursModal').remove()">✕</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0fdfa; border:1px solid #99f6e4; padding:8px 10px; border-radius:6px; margin-bottom:10px; font-size:12px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label><strong>Chọn Giảng viên / Giáo viên:</strong></label>
+            <select id="selIndividualTeacherName" style="min-width:230px; padding:4px 8px; font-weight:700; color:#0f766e;" onchange="renderIndividualTeacherPreview()">
+              ${teachers.map(t => `<option value="${escapeHtml(t)}" ${t === defaultTeacher ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+            </select>
+            <label>Định mức chuẩn: <input type="number" id="inpTeacherQuota" step="0.5" value="315" style="width:65px; text-align:center; font-weight:700; padding:3px;" onchange="renderIndividualTeacherPreview()" /> giờ</label>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1; border-color:#0369a1; font-weight:700;" onclick="printIndividualTeacherReport()">🖨 In Bảng Tổng hợp Cá nhân (A4)</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#15803d; border-color:#15803d; font-weight:700;" onclick="exportIndividualTeacherExcel()">📥 Xuất Excel Cá nhân</button>
+          </div>
+        </div>
+
+        <div id="indTeacherPreviewArea" style="overflow-y:auto; flex:1; border:1px solid #cbd5e1; border-radius:6px; padding:12px; background:#fff;"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    renderIndividualTeacherPreview();
+  };
+
+  window.renderIndividualTeacherPreview = function() {
+    const preview = document.getElementById("indTeacherPreviewArea");
+    const teacherName = document.getElementById("selIndividualTeacherName")?.value || "";
+    const quota = parseFloat(document.getElementById("inpTeacherQuota")?.value || "315") || 315;
+    if (!preview || !teacherName) return;
+
+    const { part1List, part2List } = collectAllTeachersData();
+    const myPart1 = part1List.filter(r => r.teacher === teacherName);
+    const myPart2 = part2List.filter(r => r.teacher === teacherName);
+
+    const sum1 = Math.round(myPart1.reduce((s, r) => s + r.hours, 0) * 100) / 100;
+    const sum2 = Math.round(myPart2.reduce((s, r) => s + r.hours, 0) * 100) / 100;
+    const totalAll = Math.round((sum1 + sum2) * 100) / 100;
+    const diffQuota = Math.round((totalAll - quota) * 100) / 100;
+
+    const now = new Date();
+    const dateStr = `Hưng Yên, ngày ${String(now.getDate()).padStart(2, "0")} tháng ${String(now.getMonth() + 1).padStart(2, "0")} năm ${now.getFullYear()}`;
+
+    preview.innerHTML = `
+      <div id="indTeacherPrintableDoc" style="font-family:'Times New Roman',Times,serif; color:#000; font-size:11.5pt;">
+        <table style="width:100%; border:none; margin-bottom:6pt;">
+          <tr>
+            <td style="width:45%; text-align:center; border:none; vertical-align:top;">UBND TỈNH HƯNG YÊN<br><strong><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></strong></td>
+            <td style="width:55%; text-align:center; border:none; vertical-align:top;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong><u>Độc lập - Tự do - Hạnh phúc</u></strong></td>
+          </tr>
+          <tr>
+            <td style="border:none;"></td>
+            <td style="text-align:center; border:none; font-style:italic;">${dateStr}</td>
+          </tr>
+        </table>
+
+        <h3 style="text-align:center; margin:6pt 0 2pt 0; font-size:13.5pt;">BẢNG TỔNG HỢP GIỜ GIẢNG CHUẨN CỦA GIẢNG VIÊN/GIÁO VIÊN</h3>
+        <div style="text-align:center; font-size:12pt; margin-bottom:6pt;">
+          Họ và tên Giảng viên/Giáo viên: <strong>${escapeHtml(teacherName)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Định mức giờ chuẩn: <strong>${quota.toFixed(1)} giờ</strong>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; font-size:10.5pt;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1pt solid #000; padding:3pt; width:30pt;">TT</th>
+              <th style="border:1pt solid #000; padding:3pt; width:85pt;">Lớp</th>
+              <th style="border:1pt solid #000; padding:3pt; width:35pt;">Sĩ số</th>
+              <th style="border:1pt solid #000; padding:3pt; width:28pt;">HK</th>
+              <th style="border:1pt solid #000; padding:3pt; text-align:left;">Học phần / Hoạt động quy đổi</th>
+              <th style="border:1pt solid #000; padding:3pt; width:42pt;">Giờ LT</th>
+              <th style="border:1pt solid #000; padding:3pt; width:48pt;">Giờ TH/TH</th>
+              <th style="border:1pt solid #000; padding:3pt; width:40pt;">Hệ số</th>
+              <th style="border:1pt solid #000; padding:3pt; width:52pt;">Giờ dạy QĐ</th>
+              <th style="border:1pt solid #000; padding:3pt; width:52pt;">Giờ QĐ khác</th>
+              <th style="border:1pt solid #000; padding:3pt; width:60pt;">Tổng giờ chuẩn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colspan="11" style="border:1pt solid #000; background:#e0f2fe; font-weight:bold; padding:3.5pt 5pt; text-align:left;">PHẦN I: GIỜ GIẢNG DẠY</td>
+            </tr>
+            ${myPart1.length === 0
+              ? `<tr><td colspan="11" style="border:1pt solid #000; text-align:center; font-style:italic; padding:4pt;">(Chưa có dữ liệu phân công giờ giảng dạy)</td></tr>`
+              : myPart1.map((r, i) => `<tr>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${i + 1}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt; white-space:nowrap;">${escapeHtml(r.classCode)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.siSo)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.hk)}</td>
+                  <td style="border:1pt solid #000; text-align:left; padding:2pt 4pt;">${escapeHtml(r.subject)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.gioLt)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.gioTh)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.heSo)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt; font-weight:bold;">${escapeHtml(r.gioDayQd)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.gioKhac)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt; font-weight:bold;">${r.hours.toFixed(1)}</td>
+                </tr>`).join("")
+            }
+            <tr>
+              <td colspan="10" style="border:1pt solid #000; background:#f8fafc; font-weight:bold; text-align:right; padding:3pt 6pt;">Cộng Phần I (Giờ giảng dạy):</td>
+              <td style="border:1pt solid #000; background:#f8fafc; font-weight:bold; text-align:center; padding:3pt;">${sum1.toFixed(1)}</td>
+            </tr>
+
+            <tr>
+              <td colspan="11" style="border:1pt solid #000; background:#fef3c7; font-weight:bold; padding:3.5pt 5pt; text-align:left;">PHẦN II: COI, CHẤM THI (LIỆT KÊ CHI TIẾT)</td>
+            </tr>
+            ${myPart2.length === 0
+              ? `<tr><td colspan="11" style="border:1pt solid #000; text-align:center; font-style:italic; padding:4pt;">(Chưa có dữ liệu coi thi, chấm thi tại Phòng KT-ĐBCL)</td></tr>`
+              : myPart2.map((r, i) => `<tr>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${i + 1}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.classCode)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${r.siSo}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.hk)}</td>
+                  <td style="border:1pt solid #000; text-align:left; padding:2pt 4pt;">${escapeHtml(r.activity)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">-</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${escapeHtml(r.unitText)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">${r.rate}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt;">0.0</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt; font-weight:bold;">${r.hours.toFixed(1)}</td>
+                  <td style="border:1pt solid #000; text-align:center; padding:2pt; font-weight:bold;">${r.hours.toFixed(1)}</td>
+                </tr>`).join("")
+            }
+            <tr>
+              <td colspan="10" style="border:1pt solid #000; background:#fffbeb; font-weight:bold; text-align:right; padding:3pt 6pt;">Cộng Phần II (Coi, chấm thi):</td>
+              <td style="border:1pt solid #000; background:#fffbeb; font-weight:bold; text-align:center; padding:3pt;">${sum2.toFixed(1)}</td>
+            </tr>
+
+            <tr>
+              <td colspan="10" style="border:1pt solid #000; background:#f1f5f9; font-weight:bold; text-align:right; padding:4pt 6pt; font-size:11pt;">TỔNG CỘNG GIỜ GIẢNG CHUẨN THỰC HIỆN (PHẦN I + PHẦN II):</td>
+              <td style="border:1pt solid #000; background:#f1f5f9; font-weight:bold; text-align:center; padding:4pt; font-size:11pt; color:#b91c1c;">${totalAll.toFixed(1)}</td>
+            </tr>
+            <tr>
+              <td colspan="10" style="border:1pt solid #000; font-weight:bold; text-align:right; padding:3pt 6pt;">So sánh với định mức (${quota.toFixed(1)} giờ) — ${diffQuota >= 0 ? "Số giờ vượt định mức" : "Số giờ còn thiếu"}:</td>
+              <td style="border:1pt solid #000; font-weight:bold; text-align:center; padding:3pt; color:${diffQuota >= 0 ? '#15803d' : '#dc2626'};">${diffQuota >= 0 ? "+" + diffQuota.toFixed(1) : diffQuota.toFixed(1)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table style="width:100%; border:none; margin-top:12pt;">
+          <tr>
+            <td style="width:25%; text-align:center; border:none; vertical-align:top;"><strong>GIẢNG VIÊN / GIÁO VIÊN</strong><br><em>(Ký, ghi rõ họ tên)</em><br><br><br><strong>${escapeHtml(teacherName)}</strong></td>
+            <td style="width:25%; text-align:center; border:none; vertical-align:top;"><strong>TRƯỞNG KHOA</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+            <td style="width:25%; text-align:center; border:none; vertical-align:top;"><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+            <td style="width:25%; text-align:center; border:none; vertical-align:top;"><strong>BAN GIÁM HIỆU</strong><br><em>(Ký, duyệt)</em></td>
+          </tr>
+        </table>
+      </div>
+    `;
+  };
+
+  window.printIndividualTeacherReport = function() {
+    const content = document.getElementById("indTeacherPrintableDoc")?.outerHTML || "";
+    const teacherName = document.getElementById("selIndividualTeacherName")?.value || "GiangVien";
+    const w = window.open("", "_blank", "width=1050,height=800");
+    if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>BangTongHopGio_${escapeHtml(teacherName)}</title>
+      <style>
+        @page { size: A4 landscape; margin: 0; }
+        body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10mm 12mm; color: #000; }
+      </style>
+    </head><body>${content}</body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 250);
+  };
+
+  window.exportIndividualTeacherExcel = function() {
+    const content = document.getElementById("indTeacherPrintableDoc")?.outerHTML || "";
+    const teacherName = (document.getElementById("selIndividualTeacherName")?.value || "GiangVien").replace(/\s+/g, "_");
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/></head><body>${content}</body></html>`;
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `BangTongHopGio_${teacherName}.xls`;
+    a.click();
+  };
+
+  setInterval(mountIndividualTeacherHoursButton, 900);
+  setTimeout(mountIndividualTeacherHoursButton, 400);
+})();
+</script>
 
 </body>
 </html>
