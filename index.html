@@ -17608,6 +17608,112 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     transform: translateY(-1px) !important;
   }
 </style>
+<script>
+(function enhanceIndividualTeacherQuota296() {
+  // Đọc thông tin ngạch (Cao đẳng 450h / Trung cấp 510h) và chế độ giảm định mức của từng giảng viên
+  function getTeacherQuotaProfile(teacherName) {
+    const savedMap = JSON.parse(localStorage.getItem("cdhy_teacher_quotas_296") || "{}");
+    if (savedMap[teacherName]) return savedMap[teacherName];
+
+    // Tự động tra cứu trong danh sách cán bộ / giảng viên của hệ thống nếu có
+    let baseQuota = 450; // Mặc định GV Cao đẳng (450h -> 70% = 315h)
+    let reducePct = 0;
+
+    const teacherList = (typeof appState !== "undefined" && Array.isArray(appState.teachers)) ? appState.teachers : [];
+    const found = teacherList.find(t => String(t.name || t.hoTen || "").trim().toLowerCase() === teacherName.toLowerCase());
+    if (found) {
+      const rankStr = String(found.level || found.trinhDo || found.chucDanh || found.role || "").toLowerCase();
+      if (rankStr.includes("trung cấp") || rankStr.includes("tc")) baseQuota = 510;
+      if (found.reducePct) reducePct = Number(found.reducePct) || 0;
+    }
+
+    const effective70 = Math.round(baseQuota * 0.7 * (1 - reducePct / 100) * 10) / 10;
+    return { baseQuota, reducePct, effective70 };
+  }
+
+  function saveTeacherQuotaProfile(teacherName, profile) {
+    const savedMap = JSON.parse(localStorage.getItem("cdhy_teacher_quotas_296") || "{}");
+    savedMap[teacherName] = profile;
+    localStorage.setItem("cdhy_teacher_quotas_296", JSON.stringify(savedMap));
+  }
+
+  // Nâng cấp thanh điều khiển trong hộp thoại Cá nhân Giảng viên ngay khi mở
+  const prevOpen = window.openIndividualTeacherHoursModal;
+  window.openIndividualTeacherHoursModal = function() {
+    if (typeof prevOpen === "function") prevOpen();
+    setTimeout(injectQuotaControlsIntoModal, 60);
+  };
+
+  function injectQuotaControlsIntoModal() {
+    const selTeacher = document.getElementById("selIndividualTeacherName");
+    const inpQuota = document.getElementById("inpTeacherQuota");
+    if (!selTeacher || !inpQuota || document.getElementById("selIndTeacherBaseQuota")) return;
+
+    const wrap = inpQuota.parentElement;
+    if (!wrap) return;
+
+    const ctrlSpan = document.createElement("span");
+    ctrlSpan.style.cssText = "display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;";
+    ctrlSpan.innerHTML = `
+      <select id="selIndTeacherBaseQuota" style="padding:3px 6px; font-weight:600; color:#0369a1;" title="Chọn đối tượng giảng dạy theo TT 05/2026 & QĐ 296/QĐ-CĐHY">
+        <option value="450">GV Cao đẳng (Chuẩn 450h)</option>
+        <option value="510">GV Trung cấp (Chuẩn 510h)</option>
+      </select>
+      <select id="selIndTeacherReducePct" style="padding:3px 6px; font-weight:600; color:#b45309;" title="Chọn tỷ lệ giảm định mức chức vụ / kiêm nhiệm (Đ.11)">
+        <option value="0">Giảm định mức: 0% (Không kiêm nhiệm)</option>
+        <option value="15">Giảm 15% (GVCN / CVHT / NV chuyên trách)</option>
+        <option value="20">Giảm 20% (Tổ phó / Kiêm nhiệm)</option>
+        <option value="25">Giảm 25% (Tổ trưởng CM / Phụ trách xưởng)</option>
+        <option value="30">Giảm 30% (Phó Trưởng khoa / Phòng)</option>
+        <option value="50">Giảm 50% (Trưởng khoa / Phòng)</option>
+      </select>
+    `;
+
+    wrap.insertBefore(ctrlSpan, inpQuota);
+
+    const selBase = document.getElementById("selIndTeacherBaseQuota");
+    const selReduce = document.getElementById("selIndTeacherReducePct");
+
+    function syncQuotaForCurrentTeacher(recalcFromSelects) {
+      const tName = selTeacher.value;
+      if (!tName) return;
+      const prof = getTeacherQuotaProfile(tName);
+
+      if (recalcFromSelects) {
+        const b = Number(selBase.value) || 450;
+        const r = Number(selReduce.value) || 0;
+        const eff = Math.round(b * 0.7 * (1 - r / 100) * 10) / 10;
+        inpQuota.value = eff;
+        saveTeacherQuotaProfile(tName, { baseQuota: b, reducePct: r, effective70: eff });
+      } else {
+        selBase.value = String(prof.baseQuota || 450);
+        selReduce.value = String(prof.reducePct || 0);
+        inpQuota.value = prof.effective70;
+      }
+
+      if (typeof window.renderIndividualTeacherPreviewV3 === "function") {
+        window.renderIndividualTeacherPreviewV3();
+      }
+    }
+
+    selTeacher.addEventListener("change", () => syncQuotaForCurrentTeacher(false));
+    selBase.addEventListener("change", () => syncQuotaForCurrentTeacher(true));
+    selReduce.addEventListener("change", () => syncQuotaForCurrentTeacher(true));
+    inpQuota.addEventListener("change", () => {
+      const tName = selTeacher.value;
+      if (!tName) return;
+      saveTeacherQuotaProfile(tName, {
+        baseQuota: Number(selBase.value) || 450,
+        reducePct: Number(selReduce.value) || 0,
+        effective70: parseFloat(inpQuota.value) || 315
+      });
+    });
+
+    // Nạp ngay định mức riêng của giảng viên đang chọn
+    syncQuotaForCurrentTeacher(false);
+  }
+})();
+</script>
 
 </body>
 </html>
