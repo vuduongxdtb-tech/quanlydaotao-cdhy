@@ -11512,7 +11512,7 @@ function saveExamRoomScoreToClass(classId, subCode, studentId, field, rawVal) {
   if (typeof saveStateLocal === "function") saveStateLocal();
   if (typeof renderScoreTable === "function") renderScoreTable();
 }
-function buildExamRoomListHtml() {
+function buildExamRoomListHtml(mode = "print") {
   const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "-1", 10);
   if (isNaN(roomIdx) || !currentExamRooms[roomIdx]) {
     alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần xuất/in trước!");
@@ -11534,85 +11534,82 @@ function buildExamRoomListHtml() {
   const batchName = (batchObj && (batchObj.name || batchObj.title || batchObj.label)) || batchSelectText.trim() || ".......................";
   const roundSuffix = room.roundType === "thi2" ? " (THI LẦN 2)" : "";
 
-  const cellStyle = "border:0.5pt solid #000; mso-border-alt:solid windowtext .5pt; padding:3pt 4pt; vertical-align:middle;";
+  const isExcel = mode === "excel";
+  const isWord = mode === "word";
 
+  const tdBase = "border:0.5pt solid windowtext; mso-border-alt:solid windowtext .5pt; padding:3pt 4pt; vertical-align:middle;";
   const rowsHtml = room.students.map((st, idx) => `
     <tr style="height:22pt;">
-      <td style="${cellStyle} text-align:center; width:28pt;">${idx + 1}</td>
-      <td style="${cellStyle} text-align:center; font-weight:bold; width:42pt; mso-number-format:'\\@';">${escapeHtml(st.sbd)}</td>
-      <td style="${cellStyle} text-align:left; padding-left:6pt; width:160pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
-      <td style="${cellStyle} text-align:center; width:68pt; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
-      <td style="${cellStyle} text-align:center; width:56pt;"></td>
-      <td style="${cellStyle} text-align:center; width:56pt;"></td>
-      <td style="${cellStyle} text-align:center; font-size:11pt; width:95pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
+      <td style="${tdBase} text-align:center;">${idx + 1}</td>
+      <td style="${tdBase} text-align:center; font-weight:bold; mso-number-format:'\\@';">${isExcel ? `="${escapeHtml(st.sbd)}"` : escapeHtml(st.sbd)}</td>
+      <td style="${tdBase} text-align:left; padding-left:6pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
+      <td style="${tdBase} text-align:center; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
+      <td style="${tdBase} text-align:center;"></td>
+      <td style="${tdBase} text-align:center;"></td>
+      <td style="${tdBase} text-align:center; font-size:11pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
     </tr>
   `).join("");
 
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+  const htmlOpen = isExcel
+    ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">`
+    : isWord
+    ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org">`
+    : `<!DOCTYPE html><html>`;
+
+  const officeXml = isExcel
+    ? `<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${escapeHtml(room.roomName)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`
+    : isWord
+    ? `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`
+    : ``;
+
+  return `${htmlOpen}
 <head>
 <meta charset="UTF-8" />
-<!--[if gte mso 9]><xml>
-  <w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument>
-  <x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${escapeHtml(room.roomName)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
-</xml><![endif]-->
+${officeXml}
 <style>
-  @page Section1 {
-    size: 595.3pt 841.9pt;
-    margin: 34pt 34pt 34pt 42.5pt;
-  }
+  @page Section1 { size: 595.3pt 841.9pt; margin: 34pt 34pt 34pt 42.5pt; }
   div.Section1 { page: Section1; }
   body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; margin: 0; line-height: 1.3; }
-  table.no-border { border-collapse: collapse; border-spacing: 0; width: 100%; border: none !important; mso-border-alt: none !important; }
-  table.no-border td { border: none !important; mso-border-alt: none !important; }
-  table.word-grid {
-    border-collapse: collapse;
-    border-spacing: 0;
-    width: 100%;
-    border: none !important;
-    mso-border-alt: none !important;
-    mso-padding-alt: 0cm 4pt 0cm 4pt;
-    font-size: 11.5pt;
-    table-layout: fixed;
-  }
+  table { border-collapse: collapse; border-spacing: 0; font-family: "Times New Roman", Times, serif; }
 </style>
 </head>
 <body>
 <div class="Section1">
-  <table class="no-border" style="margin-bottom:8pt;">
+  <!-- Quốc hiệu & Cơ quan ban hành: dùng border="0" để Word tuyệt đối không kẻ khung -->
+  <table border="0" cellpadding="0" cellspacing="0" style="width:100%; border:none; mso-border-alt:none; margin-bottom:8pt;">
     <tr>
-      <td style="width:44%; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
+      <td colspan="3" style="width:44%; border:none; mso-border-alt:none; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
         UBND TỈNH HƯNG YÊN<br>
         <strong>TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong><br>
         <span style="display:inline-block; width:95pt; border-bottom:1pt solid #000; height:2pt;">&nbsp;</span>
       </td>
-      <td style="width:56%; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
+      <td colspan="4" style="width:56%; border:none; mso-border-alt:none; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
         <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
         <strong style="font-size:12.5pt;">Độc lập - Tự do - Hạnh phúc</strong><br>
         <span style="display:inline-block; width:145pt; border-bottom:1pt solid #000; height:2pt;">&nbsp;</span>
       </td>
     </tr>
-  </table>
-
-  <div style="text-align:center; font-weight:bold; font-size:13.5pt; margin:8pt 0 8pt 0;">
-    DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
-  </div>
-
-  <table class="no-border" style="font-size:12pt; margin-bottom:4pt;">
     <tr>
-      <td style="width:48%; padding:2pt 0;"><strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)}</td>
-      <td style="width:24%; padding:2pt 0;"><strong>Khóa:</strong> ${escapeHtml(batchName)}</td>
-      <td style="width:28%; padding:2pt 0;"><strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}</td>
+      <td colspan="7" style="border:none; mso-border-alt:none; text-align:center; font-weight:bold; font-size:13.5pt; padding:10pt 0 6pt 0;">
+        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
+      </td>
     </tr>
     <tr>
-      <td colspan="3" style="padding:2pt 0;"><strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}</td>
+      <td colspan="3" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0;"><strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)}</td>
+      <td colspan="2" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0;"><strong>Khóa:</strong> ${escapeHtml(batchName)}</td>
+      <td colspan="2" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0;"><strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}</td>
     </tr>
     <tr>
-      <td style="padding:2pt 0;"><strong>Hình thức thi:</strong> ${escapeHtml(examFormat)}</td>
-      <td colspan="2" style="padding:2pt 0;"><strong>Ngày thi:</strong> ${formattedExamDate}</td>
+      <td colspan="7" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0;"><strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0 6pt 0;"><strong>Hình thức thi:</strong> ${escapeHtml(examFormat)}</td>
+      <td colspan="4" style="border:none; mso-border-alt:none; font-size:12pt; padding:2pt 0 6pt 0;"><strong>Ngày thi:</strong> ${formattedExamDate}</td>
     </tr>
   </table>
 
-  <table class="word-grid">
+  <!-- Bảng danh sách thí sinh: dùng border="0" trên table + viền đơn 0.5pt trên từng ô để Word không bao giờ tạo viền đôi 2 lớp -->
+  <table border="0" cellpadding="0" cellspacing="0" style="width:100%; border:none; mso-border-alt:none; font-size:11.5pt; table-layout:fixed;">
     <colgroup>
       <col width="38" style="width:28pt;" />
       <col width="56" style="width:42pt;" />
@@ -11624,13 +11621,13 @@ function buildExamRoomListHtml() {
     </colgroup>
     <thead>
       <tr style="height:28pt; background-color:#f2f2f2; font-weight:bold; text-align:center;">
-        <th style="${cellStyle} width:28pt;">TT</th>
-        <th style="${cellStyle} width:42pt;">SBD</th>
-        <th style="${cellStyle} width:160pt;">Họ và tên HSSV</th>
-        <th style="${cellStyle} width:68pt;">Ngày sinh</th>
-        <th style="${cellStyle} width:56pt;">Số tờ giấy thi</th>
-        <th style="${cellStyle} width:56pt;">Ký nộp</th>
-        <th style="${cellStyle} width:95pt;">Ghi chú</th>
+        <th style="${tdBase} width:28pt;">TT</th>
+        <th style="${tdBase} width:42pt;">SBD</th>
+        <th style="${tdBase} width:160pt;">Họ và tên HSSV</th>
+        <th style="${tdBase} width:68pt;">Ngày sinh</th>
+        <th style="${tdBase} width:56pt;">Số tờ giấy thi</th>
+        <th style="${tdBase} width:56pt;">Ký nộp</th>
+        <th style="${tdBase} width:95pt;">Ghi chú</th>
       </tr>
     </thead>
     <tbody>
@@ -11638,20 +11635,23 @@ function buildExamRoomListHtml() {
     </tbody>
   </table>
 
-  <div style="font-size:12pt; margin-top:8pt; line-height:1.4;">
-    <div>Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................</div>
-    <div>Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................</div>
-  </div>
-
-  <table class="no-border" style="margin-top:10pt; text-align:center; font-size:12pt;">
+  <table border="0" cellpadding="0" cellspacing="0" style="width:100%; border:none; mso-border-alt:none; margin-top:8pt; font-size:12pt;">
     <tr>
-      <td style="width:50%; vertical-align:top;">
-        <strong>CÁN BỘ COI THI 1</strong><br>
-        <em>(Ký, ghi rõ họ tên)</em>
+      <td colspan="7" style="border:none; mso-border-alt:none; padding:2pt 0;">
+        Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................
       </td>
-      <td style="width:50%; vertical-align:top;">
-        <strong>CÁN BỘ COI THI 2</strong><br>
-        <em>(Ký, ghi rõ họ tên)</em>
+    </tr>
+    <tr>
+      <td colspan="7" style="border:none; mso-border-alt:none; padding:2pt 0 10pt 0;">
+        Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="width:50%; border:none; mso-border-alt:none; text-align:center; vertical-align:top;">
+        <strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em>
+      </td>
+      <td colspan="4" style="width:50%; border:none; mso-border-alt:none; text-align:center; vertical-align:top;">
+        <strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em>
       </td>
     </tr>
   </table>
@@ -11660,13 +11660,8 @@ function buildExamRoomListHtml() {
 </html>`;
 }
 
-
-
-
-
-
 function printExamRoomList() {
-  const html = buildExamRoomListHtml();
+  const html = buildExamRoomListHtml("print");
   if (!html) return;
   const w = window.open("", "_blank", "width=950,height=780");
   if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
@@ -11677,35 +11672,25 @@ function printExamRoomList() {
 }
 
 function exportExamRoomWord() {
-  const html = buildExamRoomListHtml();
+  const html = buildExamRoomListHtml("word");
   if (!html) return;
-  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "0", 10);
-  const room = currentExamRooms[roomIdx] || { roomName: "PhongThi", subCode: "Mon" };
-  const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+  const room = currentExamRooms[parseInt(document.getElementById("erRoomSelect").value, 10)];
+  const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
   const a = document.createElement("a");
-  a.href = url;
-  a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}_${(room.subCode || "Mon").replace(/\s+/g, "_")}.doc`;
-  document.body.appendChild(a);
+  a.href = URL.createObjectURL(blob);
+  a.download = `DS_Thi_${(room.roomName || "Phong").replace(/\s+/g, "_")}.doc`;
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 function exportExamRoomExcel() {
-  const html = buildExamRoomListHtml();
+  const html = buildExamRoomListHtml("excel");
   if (!html) return;
-  const roomIdx = parseInt(document.getElementById("erRoomSelect")?.value || "0", 10);
-  const room = currentExamRooms[roomIdx] || { roomName: "PhongThi", subCode: "Mon" };
-  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+  const room = currentExamRooms[parseInt(document.getElementById("erRoomSelect").value, 10)];
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" });
   const a = document.createElement("a");
-  a.href = url;
-  a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}_${(room.subCode || "Mon").replace(/\s+/g, "_")}.xls`;
-  document.body.appendChild(a);
+  a.href = URL.createObjectURL(blob);
+  a.download = `DS_Thi_${(room.roomName || "Phong").replace(/\s+/g, "_")}.xls`;
   a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 function closeAppealModal() {
   const modal = document.getElementById("appealFormModal");
