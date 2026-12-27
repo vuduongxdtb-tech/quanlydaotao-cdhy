@@ -18495,6 +18495,97 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = PrevBlob.prototype;
 })();
 </script>
+<script>
+(function nukeAllHeaderTableBordersForever() {
+  function cleanNonDataBorders(htmlStr) {
+    let html = String(htmlStr || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+    try {
+      const isExcel = html.includes("office:excel");
+      const doc = new DOMParser().parseFromString(html, "text/html");
+
+      // 1. Xóa sạch viền của MỌI thẻ div, p, h1-h4, span ngoài bảng
+      doc.querySelectorAll("div, p, h1, h2, h3, h4, span").forEach(el => {
+        if (!el.closest("table")) {
+          el.style.setProperty("border", "none", "important");
+        }
+      });
+
+      // 2. Duyệt tất cả thẻ <table>:
+      //    - Bảng nào KHÔNG chứa dòng tiêu đề cột ("TT / STT" + "Họ và tên / SBD / Nhà giáo") -> XÓA SẠCH VIỀN TOÀN BỘ BẢNG ĐÓ (kể cả bảng tiêu đề DANH SÁCH, bảng Tên MH, bảng Hình thức thi, bảng Quốc hiệu, bảng Chữ ký)
+      //    - Bảng nào LÀ bảng dữ liệu chính -> Chỉ kẻ viền từ dòng tiêu đề cột trở xuống (bỏ qua dòng chữ ký cuối nếu có)
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        const headerIdx = rows.findIndex(tr => {
+          const txt = (tr.textContent || "").toLowerCase();
+          return (txt.includes("tt") || txt.includes("stt")) &&
+                 (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
+        });
+
+        if (headerIdx === -1) {
+          tbl.style.setProperty("border", "none", "important");
+          tbl.removeAttribute("border");
+          tbl.querySelectorAll("tr, th, td").forEach(el => {
+            el.style.setProperty("border", "none", "important");
+            el.removeAttribute("border");
+          });
+          return;
+        }
+
+        // Bảng dữ liệu chính: Xóa viền mọi dòng nằm phía trên dòng tiêu đề cột
+        tbl.style.setProperty("border", "none", "important");
+        tbl.removeAttribute("border");
+        rows.forEach((tr, rIdx) => {
+          const rTxt = (tr.textContent || "").toLowerCase();
+          const isBottomRow = rIdx > headerIdx && (
+            rTxt.includes("danh sách có") || rTxt.includes("tổng số") || rTxt.includes("hưng yên, ngày") ||
+            rTxt.includes("giám thị") || rTxt.includes("người lập") || rTxt.includes("trưởng khoa") ||
+            rTxt.includes("phòng đào tạo") || rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") ||
+            rTxt.includes("giáo viên nhập") || rTxt.includes("hiệu trưởng")
+          );
+          tr.querySelectorAll("th, td").forEach(cell => {
+            if (rIdx < headerIdx || isBottomRow) {
+              cell.style.setProperty("border", "none", "important");
+              cell.removeAttribute("border");
+            } else {
+              cell.style.setProperty("border", "0.75pt solid #000000", "important");
+            }
+          });
+        });
+      });
+
+      return isExcel
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // Bọc lớp ngoài cùng cho cả In trực tiếp (window.open) và Xuất Word / Excel (window.Blob)
+  const topOpen = window.open;
+  window.open = function(...args) {
+    const w = topOpen.apply(this, args);
+    if (w && w.document) {
+      const topWrite = w.document.write.bind(w.document);
+      w.document.write = function(s) { return topWrite(cleanNonDataBorders(s)); };
+    }
+    return w;
+  };
+
+  const TopBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new TopBlob([cleanNonDataBorders(joined)], opts);
+      }
+    }
+    return new TopBlob(parts, opts);
+  };
+  window.Blob.prototype = TopBlob.prototype;
+})();
+</script>
 
 </body>
 </html>
