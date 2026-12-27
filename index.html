@@ -20184,21 +20184,35 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     autoBtn.parentElement.insertBefore(btn, autoBtn.nextSibling);
   }
 
-  function getTargetRoomsForCurrentSession() {
-    if (typeof appState === "undefined" || !appState) return [];
-    const rooms = Array.isArray(appState.examRooms)
-      ? appState.examRooms
-      : (appState.examRooms && typeof appState.examRooms === "object" ? Object.values(appState.examRooms) : []);
-
-    const activeRoomSel = Array.from(document.querySelectorAll("select")).find(s =>
-      (s.selectedOptions?.[0]?.textContent || "").includes("Phòng ")
+  // Tự động dò tìm chính xác kho lưu phòng thi thực tế trong appState / window dựa theo danh sách chọn Phòng trên màn hình
+  function locateRoomStoreAndTargets() {
+    const roomSel = Array.from(document.querySelectorAll("select")).find(s =>
+      Array.from(s.options || []).some(o => (o.textContent || "").includes("Phòng "))
     );
-    if (activeRoomSel && activeRoomSel.options.length > 0) {
-      const optionIds = Array.from(activeRoomSel.options).map(o => String(o.value));
-      const matched = rooms.filter(r => optionIds.includes(String(r.id)));
-      if (matched.length > 0) return matched;
+    const optionIds = roomSel ? Array.from(roomSel.options).map(o => String(o.value)) : [];
+
+    // Tìm mảng/đối tượng chứa các phòng thi có ID khớp với dropdown Phòng thi
+    const candidateContainers = [];
+    if (typeof appState !== "undefined" && appState && typeof appState === "object") {
+      Object.entries(appState).forEach(([k, v]) => {
+        if (Array.isArray(v)) candidateContainers.push({ parent: appState, key: k, isArray: true, list: v });
+        else if (v && typeof v === "object" && !Array.isArray(v)) candidateContainers.push({ parent: appState, key: k, isArray: false, list: Object.values(v), mapObj: v });
+      });
     }
-    return rooms;
+
+    for (const c of candidateContainers) {
+      if (!c.list || c.list.length === 0) continue;
+      const sample = c.list[0];
+      if (sample && typeof sample === "object" && Array.isArray(sample.students)) {
+        const matched = optionIds.length > 0
+          ? c.list.filter(r => optionIds.includes(String(r.id)))
+          : c.list;
+        if (matched.length > 0) {
+          return { store: c, rooms: matched, roomSel };
+        }
+      }
+    }
+    return { store: null, rooms: [], roomSel };
   }
 
   function openManualEqualSplitModal() {
@@ -20206,28 +20220,35 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       (b.textContent || "").toLowerCase().includes("tự động xếp phòng") && b.id !== "btnManualEqualSplitRooms"
     );
 
+    // Chạy ngầm "Tự động Xếp phòng" (tự động đồng ý confirm & ẩn alert) để hệ thống lọc chuẩn danh sách thí sinh đủ ĐK
     const origAlert = window.alert;
+    const origConfirm = window.confirm;
     window.alert = function() {};
+    window.confirm = function() { return true; };
+
     try {
       if (autoBtn) autoBtn.click();
     } finally {
-      setTimeout(() => { window.alert = origAlert; }, 150);
+      setTimeout(() => {
+        window.alert = origAlert;
+        window.confirm = origConfirm;
+      }, 200);
     }
 
     setTimeout(() => {
-      const targetRooms = getTargetRoomsForCurrentSession();
+      const { store, rooms } = locateRoomStoreAndTargets();
       const rawStudents = [];
-      targetRooms.forEach(r => {
+      rooms.forEach(r => {
         if (Array.isArray(r.students)) {
           r.students.forEach(st => rawStudents.push({ ...st }));
         }
       });
 
       if (rawStudents.length === 0) {
-        return origAlert("Chưa có thí sinh nào đủ điều kiện dự thi! Vui lòng tích chọn ít nhất 1 lớp ở mục 5 trước.");
+        return origAlert("Chưa có thí sinh nào đủ điều kiện dự thi! Vui lòng tích chọn ít nhất 1 lớp có thí sinh đủ ĐK ở mục 5 trước.");
       }
 
-      // Gom nhóm lần lượt từng lớp (xếp hết lớp này rồi mới nối tiếp sang lớp khác)
+      // Gom nhóm lần lượt từng lớp (xếp hết lớp này rồi mới nối tiếp sang lớp khác, không trộn xen kẽ)
       const byClass = {};
       const classOrder = [];
       rawStudents.forEach(st => {
@@ -20245,18 +20266,20 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       });
 
       window._cdhyManualSplitPool = sequentialByClass;
-      window._cdhyManualSplitBaseRoom = targetRooms[0] || {};
+      window._cdhyManualSplitBaseRoom = rooms[0] || {};
+      window._cdhyManualSplitStore = store;
+      window._cdhyManualSplitOldIds = new Set(rooms.map(r => String(r.id)));
 
       let modal = document.getElementById("cdhyManualSplitModal");
       if (modal) modal.remove();
 
-      const defaultRoomCount = Math.max(2, targetRooms.length);
+      const defaultRoomCount = Math.max(2, rooms.length);
 
       modal = document.createElement("div");
       modal.id = "cdhyManualSplitModal";
       modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; display:flex; align-items:center; justify-content:center; padding:12px;";
       modal.innerHTML = `
-        <div style="background:#fff; border-radius:8px; max-width:640px; width:100%; max-height:90vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+        <div style="background:#fff; border-radius:8px; max-width:660px; width:100%; max-height:90vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.3);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
             <div>
               <strong style="font-size:15px; color:#0f766e;">⚖️ CHIA ĐỀU THÍ SINH VÀO CÁC PHÒNG THI (TỰ CHỌN THỦ CÔNG)</strong>
@@ -20290,7 +20313,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
       `;
       document.body.appendChild(modal);
       previewManualEqualSplit();
-    }, 100);
+    }, 150);
   }
 
   window.previewManualEqualSplit = function() {
@@ -20352,7 +20375,9 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.applyManualEqualSplit = function() {
     const orderedList = window._cdhyManualSplitPool || [];
     const baseRoom = window._cdhyManualSplitBaseRoom || {};
-    if (orderedList.length === 0 || typeof appState === "undefined") return;
+    const store = window._cdhyManualSplitStore;
+    const oldIds = window._cdhyManualSplitOldIds || new Set();
+    if (orderedList.length === 0 || !store) return;
 
     const numRooms = Math.max(1, Math.min(30, parseInt(document.getElementById("inpManualRoomCount")?.value || "2", 10) || 2));
     const startSbd = Math.max(1, parseInt(document.getElementById("inpManualStartSbd")?.value || "1", 10) || 1);
@@ -20362,15 +20387,11 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     const base = Math.floor(total / numRooms);
     const rem = total % numRooms;
 
-    const oldTargetRooms = getTargetRoomsForCurrentSession();
-    const oldIds = new Set(oldTargetRooms.map(r => String(r.id)));
-
-    if (Array.isArray(appState.examRooms)) {
-      appState.examRooms = appState.examRooms.filter(r => !oldIds.has(String(r.id)));
-    } else if (appState.examRooms && typeof appState.examRooms === "object") {
-      oldIds.forEach(id => delete appState.examRooms[id]);
-    } else {
-      appState.examRooms = [];
+    // Xóa các phòng cũ của ca thi hiện tại
+    if (store.isArray) {
+      store.parent[store.key] = store.parent[store.key].filter(r => !oldIds.has(String(r.id)));
+    } else if (store.mapObj) {
+      oldIds.forEach(id => delete store.mapObj[id]);
     }
 
     let cursor = 0;
@@ -20398,14 +20419,18 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
         students: slice
       };
 
-      if (Array.isArray(appState.examRooms)) {
-        appState.examRooms.push(newRoomObj);
-      } else {
-        appState.examRooms[newId] = newRoomObj;
+      if (store.isArray) {
+        store.parent[store.key].push(newRoomObj);
+      } else if (store.mapObj) {
+        store.mapObj[newId] = newRoomObj;
       }
     }
 
-    if (firstNewId) appState.activeExamRoomId = firstNewId;
+    if (firstNewId && typeof appState !== "undefined") {
+      if ("activeExamRoomId" in appState) appState.activeExamRoomId = firstNewId;
+      if ("erActiveRoomId" in appState) appState.erActiveRoomId = firstNewId;
+    }
+
     document.getElementById("cdhyManualSplitModal")?.remove();
 
     if (typeof saveState === "function") saveState("Chia đều phòng thi thủ công lần lượt từng lớp");
@@ -20419,6 +20444,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(mountManualEqualSplitBtn, 300);
 })();
 </script>
+
 
 </body>
 </html>
