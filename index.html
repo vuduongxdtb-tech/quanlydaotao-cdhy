@@ -18984,6 +18984,50 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = LastBlob.prototype;
 })();
 </script>
+<script>
+(function hookIframeSrcdocForCleanPrint() {
+  function stripNonStudentBorders(rawHtml) {
+    let html = String(rawHtml || "");
+    if (!html.includes("<table")) return html;
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        const isStudentTable = rows.some(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("sbd") && t.includes("họ và tên")) ||
+                 (t.includes("mã sv") && t.includes("họ và tên")) ||
+                 (t.includes("nhà giáo") && t.includes("học phần"));
+        });
+        if (!isStudentTable) {
+          tbl.removeAttribute("border");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important;";
+          tbl.querySelectorAll("tr, th, td").forEach(el => {
+            el.removeAttribute("border");
+            el.style.setProperty("border", "none", "important");
+            el.style.setProperty("mso-border-alt", "none", "important");
+          });
+        }
+      });
+      return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // Chặn trực tiếp HTMLIFrameElement.prototype.srcdoc (nơi bản in A4 nạp nội dung)
+  const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+  if (desc && desc.set) {
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      get: desc.get,
+      set: function(val) {
+        return desc.set.call(this, stripNonStudentBorders(val));
+      },
+      configurable: true
+    });
+  }
+})();
+</script>
 
 </body>
 </html>
