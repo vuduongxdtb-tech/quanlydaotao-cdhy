@@ -19180,22 +19180,75 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 
   // 2. Lấy đúng phòng thi đang mở trên Tab Khảo thí
+    // 2. Đọc trực tiếp phòng thi & danh sách thí sinh đang hiển thị ngay trên Tab Khảo thí
   function getActiveExamRoomObj() {
-    if (typeof appState === "undefined" || !appState || !appState.examRooms) return null;
-    const rooms = Array.isArray(appState.examRooms) ? appState.examRooms : Object.values(appState.examRooms);
-    if (rooms.length === 0) return null;
+    const ktTab = document.getElementById("tab-khaothi") || document.getElementById("tab-exam") || document.body;
 
-    if (appState.activeExamRoomId) {
-      const found = rooms.find(r => String(r.id) === String(appState.activeExamRoomId));
-      if (found) return found;
-    }
-    const sel = document.getElementById("erRoomSelect") || document.getElementById("ktRoomSelect");
-    if (sel && sel.value) {
-      const bySel = rooms.find(r => String(r.id) === String(sel.value) || String(r.roomName) === String(sel.value));
-      if (bySel) return bySel;
-    }
-    return rooms[0];
+    // Tìm bảng danh sách thí sinh đang hiển thị ở dưới cùng Tab Khảo thí
+    const studentTable = Array.from(ktTab.querySelectorAll("table")).find(tbl => {
+      const hTxt = (tbl.querySelector("thead")?.textContent || tbl.rows[0]?.textContent || "").toLowerCase();
+      return (hTxt.includes("sbd") || hTxt.includes("tt")) && (hTxt.includes("họ và tên") || hTxt.includes("họ tên"));
+    });
+
+    if (!studentTable) return null;
+
+    const headerCells = Array.from(studentTable.querySelectorAll("thead th, thead td, tr:first-child th, tr:first-child td"));
+    const findCol = (keywords) => headerCells.findIndex(c => keywords.some(k => (c.textContent || "").toLowerCase().includes(k)));
+
+    const idxSbd = findCol(["sbd"]);
+    const idxName = findCol(["họ và tên", "họ tên"]);
+    const idxDob = findCol(["ngày sinh"]);
+    const idxClass = findCol(["lớp", "ghi chú"]);
+
+    const students = [];
+    Array.from(studentTable.querySelectorAll("tbody tr")).forEach((tr, i) => {
+      const tds = Array.from(tr.querySelectorAll("td"));
+      if (tds.length < 3) return;
+      const getVal = (idx) => {
+        if (idx < 0 || !tds[idx]) return "";
+        const inp = tds[idx].querySelector("input, select");
+        return (inp ? inp.value : tds[idx].textContent || "").trim();
+      };
+      const name = getVal(idxName !== -1 ? idxName : 2);
+      if (!name) return;
+      students.push({
+        sbd: getVal(idxSbd !== -1 ? idxSbd : 1) || String(i + 1).padStart(3, "0"),
+        name: name,
+        dob: getVal(idxDob !== -1 ? idxDob : 3),
+        classCode: getVal(idxClass !== -1 ? idxClass : tds.length - 1)
+      });
+    });
+
+    if (students.length === 0) return null;
+
+    // Đọc thông tin Môn thi, Ngày thi, Hình thức thi, Phòng thi đang chọn trên giao diện
+    const subSel = Array.from(ktTab.querySelectorAll("select")).find(s => !s.classList.contains("exam-major-filter") && (s.parentElement?.textContent || "").toLowerCase().includes("môn học"));
+    let subjectName = subSel?.selectedOptions?.[0]?.textContent?.trim() || "";
+    subjectName = subjectName.replace(/\s*\(\d+\s*TC\).*$/i, "").trim();
+
+    const dateInp = Array.from(ktTab.querySelectorAll("input")).find(el => (el.parentElement?.textContent || "").toLowerCase().includes("2. ngày thi"));
+    const examDate = (dateInp?.value || "").trim();
+
+    const fmtEl = Array.from(ktTab.querySelectorAll("select, input")).find(el => (el.parentElement?.textContent || "").toLowerCase().includes("3. hình thức thi"));
+    const examFormat = (fmtEl?.tagName === "SELECT" ? fmtEl.selectedOptions?.[0]?.textContent : fmtEl?.value || "Tự luận").trim();
+
+    const roomSel = Array.from(ktTab.querySelectorAll("select")).find(el => (el.selectedOptions?.[0]?.textContent || "").includes("Phòng "));
+    const roomRaw = roomSel?.selectedOptions?.[0]?.textContent || "Phòng 01";
+    const roomName = (roomRaw.match(/Phòng\s*\d+/i)?.[0] || "Phòng 01").trim();
+
+    const roundSel = Array.from(ktTab.querySelectorAll("select")).find(el => (el.selectedOptions?.[0]?.textContent || "").includes("Thi Lần"));
+    const attempt = (roundSel?.selectedOptions?.[0]?.textContent || "").includes("Lần 2") ? 2 : 1;
+
+    return {
+      roomName,
+      subjectName,
+      examDate,
+      examFormat,
+      attempt,
+      students
+    };
   }
+
 
   // 3. Đồng bộ 100% hành động của 3 nút: In Danh sách, Xuất Word, Xuất Excel
   function bindUnifiedButtons() {
