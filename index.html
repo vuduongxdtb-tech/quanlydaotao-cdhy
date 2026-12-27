@@ -20165,6 +20165,260 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }, true);
 })();
 </script>
+<script>
+(function initManualEqualExamRoomSplit() {
+  function mountManualEqualSplitBtn() {
+    if (document.getElementById("btnManualEqualSplitRooms")) return;
+    const autoBtn = Array.from(document.querySelectorAll("button")).find(b =>
+      (b.textContent || "").toLowerCase().includes("tự động xếp phòng")
+    );
+    if (!autoBtn || !autoBtn.parentElement) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnManualEqualSplitRooms";
+    btn.type = "button";
+    btn.className = "btn btn-primary btn-sm kt-edit-btn";
+    btn.style.cssText = "background:#0d9488; border-color:#0d9488; color:#fff; font-weight:700; margin-left:6px;";
+    btn.innerHTML = "⚖️ Chia đều thí sinh (Tự chọn thủ công)";
+    btn.onclick = openManualEqualSplitModal;
+    autoBtn.parentElement.insertBefore(btn, autoBtn.nextSibling);
+  }
+
+  function getTargetRoomsForCurrentSession() {
+    if (typeof appState === "undefined" || !appState) return [];
+    const rooms = Array.isArray(appState.examRooms)
+      ? appState.examRooms
+      : (appState.examRooms && typeof appState.examRooms === "object" ? Object.values(appState.examRooms) : []);
+
+    const activeRoomSel = Array.from(document.querySelectorAll("select")).find(s =>
+      (s.selectedOptions?.[0]?.textContent || "").includes("Phòng ")
+    );
+    if (activeRoomSel && activeRoomSel.options.length > 0) {
+      const optionIds = Array.from(activeRoomSel.options).map(o => String(o.value));
+      const matched = rooms.filter(r => optionIds.includes(String(r.id)));
+      if (matched.length > 0) return matched;
+    }
+    return rooms;
+  }
+
+  function openManualEqualSplitModal() {
+    const autoBtn = Array.from(document.querySelectorAll("button")).find(b =>
+      (b.textContent || "").toLowerCase().includes("tự động xếp phòng") && b.id !== "btnManualEqualSplitRooms"
+    );
+
+    const origAlert = window.alert;
+    window.alert = function() {};
+    try {
+      if (autoBtn) autoBtn.click();
+    } finally {
+      setTimeout(() => { window.alert = origAlert; }, 150);
+    }
+
+    setTimeout(() => {
+      const targetRooms = getTargetRoomsForCurrentSession();
+      const rawStudents = [];
+      targetRooms.forEach(r => {
+        if (Array.isArray(r.students)) {
+          r.students.forEach(st => rawStudents.push({ ...st }));
+        }
+      });
+
+      if (rawStudents.length === 0) {
+        return origAlert("Chưa có thí sinh nào đủ điều kiện dự thi! Vui lòng tích chọn ít nhất 1 lớp ở mục 5 trước.");
+      }
+
+      // Gom nhóm lần lượt từng lớp (xếp hết lớp này rồi mới nối tiếp sang lớp khác)
+      const byClass = {};
+      const classOrder = [];
+      rawStudents.forEach(st => {
+        const cls = st.classCode || st.lop || "KHAC";
+        if (!byClass[cls]) {
+          byClass[cls] = [];
+          classOrder.push(cls);
+        }
+        byClass[cls].push(st);
+      });
+
+      const sequentialByClass = [];
+      classOrder.forEach(cls => {
+        byClass[cls].forEach(st => sequentialByClass.push(st));
+      });
+
+      window._cdhyManualSplitPool = sequentialByClass;
+      window._cdhyManualSplitBaseRoom = targetRooms[0] || {};
+
+      let modal = document.getElementById("cdhyManualSplitModal");
+      if (modal) modal.remove();
+
+      const defaultRoomCount = Math.max(2, targetRooms.length);
+
+      modal = document.createElement("div");
+      modal.id = "cdhyManualSplitModal";
+      modal.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; display:flex; align-items:center; justify-content:center; padding:12px;";
+      modal.innerHTML = `
+        <div style="background:#fff; border-radius:8px; max-width:640px; width:100%; max-height:90vh; display:flex; flex-direction:column; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+            <div>
+              <strong style="font-size:15px; color:#0f766e;">⚖️ CHIA ĐỀU THÍ SINH VÀO CÁC PHÒNG THI (TỰ CHỌN THỦ CÔNG)</strong>
+              <div style="font-size:11.5px; color:#475569;">Tổng số thí sinh đủ ĐK: <strong style="color:#0284c7; font-size:13px;">${sequentialByClass.length} thí sinh</strong> (${classOrder.length} lớp)</div>
+            </div>
+            <button type="button" style="border:none; background:none; font-size:20px; cursor:pointer; color:#64748b;" onclick="document.getElementById('cdhyManualSplitModal').remove()">✕</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#f0fdfa; border:1px solid #99f6e4; padding:10px; border-radius:6px; margin-bottom:10px; font-size:12px;">
+            <div>
+              <label style="display:block; font-weight:700; margin-bottom:3px; color:#115e59;">1. Số phòng muốn chia đều:</label>
+              <input type="number" id="inpManualRoomCount" min="1" max="30" value="${defaultRoomCount}" style="width:100%; padding:5px 8px; font-weight:800; font-size:13px; color:#0369a1; border:1.5px solid #38bdf8; border-radius:4px;" oninput="previewManualEqualSplit()" />
+            </div>
+            <div>
+              <label style="display:block; font-weight:700; margin-bottom:3px; color:#115e59;">2. SBD bắt đầu:</label>
+              <input type="number" id="inpManualStartSbd" min="1" value="1" style="width:100%; padding:5px 8px; font-weight:700; border:1px solid #cbd5e1; border-radius:4px;" oninput="previewManualEqualSplit()" />
+            </div>
+            <div style="grid-column:span 2; background:#ffffff; border:1px dashed #5eead4; padding:5px 8px; border-radius:4px; color:#0f766e;">
+              📋 <strong>Thứ tự xếp:</strong> Chia nối tiếp hết lớp <strong>${classOrder.map(escapeHtml).join(" → ")}</strong> và rải đều sĩ số giữa các phòng.
+            </div>
+          </div>
+
+          <div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:5px;">3. Xem trước & Tùy chỉnh tên từng phòng thi:</div>
+          <div id="manualSplitPreviewList" style="overflow-y:auto; flex:1; border:1px solid #cbd5e1; border-radius:6px; padding:8px; margin-bottom:12px; max-height:260px;"></div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('cdhyManualSplitModal').remove()">Hủy bỏ</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#0d9488; border-color:#0d9488; font-weight:700; padding:6px 14px;" onclick="applyManualEqualSplit()">✅ Xác nhận chia phòng thi</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      previewManualEqualSplit();
+    }, 100);
+  }
+
+  window.previewManualEqualSplit = function() {
+    const box = document.getElementById("manualSplitPreviewList");
+    const pool = window._cdhyManualSplitPool || [];
+    if (!box || pool.length === 0) return;
+
+    const numRooms = Math.max(1, Math.min(30, parseInt(document.getElementById("inpManualRoomCount")?.value || "2", 10) || 2));
+    const startSbd = Math.max(1, parseInt(document.getElementById("inpManualStartSbd")?.value || "1", 10) || 1);
+
+    const total = pool.length;
+    const base = Math.floor(total / numRooms);
+    const rem = total % numRooms;
+
+    const oldNames = {};
+    box.querySelectorAll("input.manual-room-name-inp").forEach((inp, idx) => {
+      oldNames[idx] = inp.value;
+    });
+
+    let cursor = 0;
+    let curSbd = startSbd;
+    let html = `<table style="width:100%; border-collapse:collapse; font-size:12px;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="border:1px solid #cbd5e1; padding:4px; width:36px;">TT</th>
+          <th style="border:1px solid #cbd5e1; padding:4px; text-align:left;">Tên Phòng thi</th>
+          <th style="border:1px solid #cbd5e1; padding:4px; text-align:left;">Lớp trong phòng</th>
+          <th style="border:1px solid #cbd5e1; padding:4px; width:95px;">Số thí sinh</th>
+          <th style="border:1px solid #cbd5e1; padding:4px; width:105px;">Dải SBD</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+    for (let i = 0; i < numRooms; i++) {
+      const cnt = base + (i < rem ? 1 : 0);
+      const slice = pool.slice(cursor, cursor + cnt);
+      cursor += cnt;
+
+      const classesInRoom = Array.from(new Set(slice.map(s => s.classCode || s.lop).filter(Boolean))).join(", ") || "-";
+      const defaultName = oldNames[i] || `Phòng ${String(i + 1).padStart(2, "0")}`;
+      const fromSbd = cnt > 0 ? String(curSbd).padStart(3, "0") : "-";
+      const toSbd = cnt > 0 ? String(curSbd + cnt - 1).padStart(3, "0") : "-";
+      curSbd += cnt;
+
+      html += `<tr>
+        <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${i + 1}</td>
+        <td style="border:1px solid #cbd5e1; padding:4px;">
+          <input type="text" class="manual-room-name-inp" value="${escapeHtml(defaultName)}" style="width:100%; padding:3px 6px; font-weight:700; color:#0369a1;" />
+        </td>
+        <td style="border:1px solid #cbd5e1; padding:4px; font-size:11px; color:#334155;">${escapeHtml(classesInRoom)}</td>
+        <td style="border:1px solid #cbd5e1; padding:4px; text-align:center; font-weight:800; color:#15803d;">${cnt} SV</td>
+        <td style="border:1px solid #cbd5e1; padding:4px; text-align:center; color:#475569;">${cnt > 0 ? `${fromSbd} → ${toSbd}` : "Trống"}</td>
+      </tr>`;
+    }
+    html += `</tbody></table>`;
+    box.innerHTML = html;
+  };
+
+  window.applyManualEqualSplit = function() {
+    const orderedList = window._cdhyManualSplitPool || [];
+    const baseRoom = window._cdhyManualSplitBaseRoom || {};
+    if (orderedList.length === 0 || typeof appState === "undefined") return;
+
+    const numRooms = Math.max(1, Math.min(30, parseInt(document.getElementById("inpManualRoomCount")?.value || "2", 10) || 2));
+    const startSbd = Math.max(1, parseInt(document.getElementById("inpManualStartSbd")?.value || "1", 10) || 1);
+    const nameInputs = Array.from(document.querySelectorAll("#manualSplitPreviewList input.manual-room-name-inp"));
+
+    const total = orderedList.length;
+    const base = Math.floor(total / numRooms);
+    const rem = total % numRooms;
+
+    const oldTargetRooms = getTargetRoomsForCurrentSession();
+    const oldIds = new Set(oldTargetRooms.map(r => String(r.id)));
+
+    if (Array.isArray(appState.examRooms)) {
+      appState.examRooms = appState.examRooms.filter(r => !oldIds.has(String(r.id)));
+    } else if (appState.examRooms && typeof appState.examRooms === "object") {
+      oldIds.forEach(id => delete appState.examRooms[id]);
+    } else {
+      appState.examRooms = [];
+    }
+
+    let cursor = 0;
+    let sbdCounter = startSbd;
+    let firstNewId = null;
+
+    for (let i = 0; i < numRooms; i++) {
+      const cnt = base + (i < rem ? 1 : 0);
+      const roomName = (nameInputs[i]?.value || `Phòng ${String(i + 1).padStart(2, "0")}`).trim();
+      const slice = orderedList.slice(cursor, cursor + cnt).map(st => {
+        const copy = { ...st };
+        copy.sbd = String(sbdCounter++).padStart(3, "0");
+        return copy;
+      });
+      cursor += cnt;
+
+      const newId = "ER_" + Date.now() + "_" + i;
+      if (i === 0) firstNewId = newId;
+
+      const newRoomObj = {
+        ...baseRoom,
+        id: newId,
+        roomName: roomName,
+        name: roomName,
+        students: slice
+      };
+
+      if (Array.isArray(appState.examRooms)) {
+        appState.examRooms.push(newRoomObj);
+      } else {
+        appState.examRooms[newId] = newRoomObj;
+      }
+    }
+
+    if (firstNewId) appState.activeExamRoomId = firstNewId;
+    document.getElementById("cdhyManualSplitModal")?.remove();
+
+    if (typeof saveState === "function") saveState("Chia đều phòng thi thủ công lần lượt từng lớp");
+    if (typeof renderExamRoomControls === "function") renderExamRoomControls();
+    if (typeof renderAll === "function") renderAll();
+
+    alert(`✅ Đã chia đều thành công ${total} thí sinh vào ${numRooms} phòng thi theo thứ tự lần lượt từng lớp!`);
+  };
+
+  setInterval(mountManualEqualSplitBtn, 700);
+  setTimeout(mountManualEqualSplitBtn, 300);
+})();
+</script>
 
 </body>
 </html>
