@@ -18906,6 +18906,84 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = B.prototype;
 })();
 </script>
+<script>
+(function purgeInlineBordersOnNonStudentTables() {
+  function cleanHtmlFinal(rawHtml) {
+    let html = String(rawHtml || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+
+    try {
+      const isExcel = html.includes("office:excel");
+      const doc = new DOMParser().parseFromString(html, "text/html");
+
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        // Nhận diện duy nhất Bảng Danh sách thí sinh (có cột "SBD" hoặc "Họ và tên HSSV" hoặc "Nhà giáo")
+        const isStudentTable = rows.some(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("sbd") && t.includes("họ và tên")) ||
+                 (t.includes("mã sv") && t.includes("họ và tên")) ||
+                 (t.includes("nhà giáo") && t.includes("học phần"));
+        });
+
+        if (!isStudentTable) {
+          // Xóa sạch mọi thuộc tính border và style inline trên bảng đầu trang & bảng cuối trang
+          tbl.removeAttribute("border");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important;";
+          tbl.querySelectorAll("tr, th, td").forEach(el => {
+            el.removeAttribute("border");
+            el.style.removeProperty("border");
+            el.style.removeProperty("border-top");
+            el.style.removeProperty("border-bottom");
+            el.style.removeProperty("border-left");
+            el.style.removeProperty("border-right");
+            el.style.setProperty("border", "none", "important");
+            el.style.setProperty("mso-border-alt", "none", "important");
+          });
+        } else {
+          // Bảng danh sách thí sinh: Đảm bảo kẻ viền đen sắc nét 100%
+          tbl.querySelectorAll("th, td").forEach(cell => {
+            cell.style.setProperty("border", "0.75pt solid #000000", "important");
+            cell.style.setProperty("padding", "2pt 3pt", "important");
+          });
+        }
+      });
+
+      return isExcel
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // Can thiệp ở lớp ngoài cùng nhất cho In trực tiếp (window.open)
+  const lastWinOpen = window.open;
+  window.open = function(...args) {
+    const w = lastWinOpen.apply(this, args);
+    if (w && w.document) {
+      const lastDocWrite = w.document.write.bind(w.document);
+      w.document.write = function(s) {
+        return lastDocWrite(cleanHtmlFinal(s));
+      };
+    }
+    return w;
+  };
+
+  // Can thiệp ở lớp ngoài cùng nhất cho Xuất Word & Xuất Excel (Blob)
+  const LastBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new LastBlob([cleanHtmlFinal(joined)], opts);
+      }
+    }
+    return new LastBlob(parts, opts);
+  };
+  window.Blob.prototype = LastBlob.prototype;
+})();
+</script>
 
 </body>
 </html>
