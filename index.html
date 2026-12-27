@@ -19942,6 +19942,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   }
 
   // Tạo bản HTML chuẩn thể thức hành chính dùng chung cho cả 3 nút: In, Word, Excel
+   // Tạo bản HTML chuẩn thể thức hành chính dùng chung cho cả 3 nút: In, Word, Excel (chỉ kẻ viền duy nhất Bảng thí sinh)
   function buildUnifiedExamDocument(room, mode) {
     const students = room.students || [];
     const classesStr = Array.from(new Set(students.map(s => s.classCode).filter(Boolean))).join(", ");
@@ -19950,13 +19951,13 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 
     const rowsHtml = students.map((st, idx) => `
       <tr style="height:21pt;">
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;">${idx + 1}</td>
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; font-weight:bold; mso-number-format:'\\@';">${esc(st.sbd)}</td>
-        <td style="border:0.75pt solid #000; text-align:left; padding:2pt 4pt; white-space:nowrap;">${esc(st.name)}</td>
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; white-space:nowrap;">${esc(st.dob)}</td>
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;"></td>
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;"></td>
-        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; white-space:nowrap;">${esc(st.classCode)}</td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt;">${idx + 1}</td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt; font-weight:bold; mso-number-format:'\\@';">${esc(st.sbd)}</td>
+        <td style="border:0.75pt solid #000 !important; text-align:left; padding:2pt 4pt; white-space:nowrap;">${esc(st.name)}</td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt; white-space:nowrap;">${esc(st.dob)}</td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt;"></td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt;"></td>
+        <td style="border:0.75pt solid #000 !important; text-align:center; padding:2pt 3pt; white-space:nowrap;">${esc(st.classCode)}</td>
       </tr>
     `).join("");
 
@@ -19974,40 +19975,38 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   <style>
     @page { size: A4 portrait; margin: 0; }
     body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #000; margin: 0; padding: 10mm 12mm; }
-    table.clean-header-tbl, table.clean-header-tbl tr, table.clean-header-tbl td { border: none !important; border-collapse: collapse; }
-    table.exam-student-tbl { width: 100%; border-collapse: collapse; margin-top: 4pt; font-size: 11pt; }
+    div, p { border: none !important; box-shadow: none !important; }
+    table.exam-student-tbl { width: 100%; border-collapse: collapse; margin-top: 5pt; font-size: 11pt; }
     table.exam-student-tbl th, table.exam-student-tbl td { border: 0.75pt solid #000 !important; padding: 2pt 3pt; vertical-align: middle; }
     table.exam-student-tbl th { font-weight: bold; text-align: center; background-color: #f8fafc; }
   </style>
 </head>
 <body>
-  <table class="clean-header-tbl" style="width:100%; margin-bottom:6pt;">
-    <tr>
-      <td colspan="3" style="width:45%; text-align:center; vertical-align:top; line-height:1.25;">
-        UBND TỈNH HƯNG YÊN<br><strong><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></strong>
-      </td>
-      <td colspan="4" style="width:55%; text-align:center; vertical-align:top; line-height:1.25;">
-        <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong><u>Độc lập - Tự do - Hạnh phúc</u></strong>
-      </td>
-    </tr>
-    <tr>
-      <td colspan="7" style="text-align:center; font-weight:bold; font-size:13pt; padding:8pt 0 4pt 0;">
-        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
-      </td>
-    </tr>
-    <tr>
-      <td colspan="3" style="padding:1.5pt 0;"><strong>Lớp:</strong> ${esc(classesStr)}</td>
-      <td colspan="2" style="padding:1.5pt 0;"><strong>Khóa:</strong> ${esc(cohortStr)}</td>
-      <td colspan="2" style="padding:1.5pt 0;"><strong>Phòng thi:</strong> ${esc(room.roomName)}</td>
-    </tr>
-    <tr>
-      <td colspan="7" style="padding:1.5pt 0;"><strong>Tên MH, MĐ:</strong> ${esc(room.subjectName)}</td>
-    </tr>
-    <tr>
-      <td colspan="3" style="padding:1.5pt 0 4pt 0;"><strong>Hình thức thi:</strong> ${esc(room.examFormat)}</td>
-      <td colspan="4" style="padding:1.5pt 0 4pt 0;"><strong>Ngày thi:</strong> ${esc(room.examDate)}</td>
-    </tr>
-  </table>
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; margin-bottom:6pt; line-height:1.25;">
+    <div style="width:45%; text-align:center;">
+      UBND TỈNH HƯNG YÊN<br><strong><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></strong>
+    </div>
+    <div style="width:55%; text-align:center;">
+      <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong><u>Độc lập - Tự do - Hạnh phúc</u></strong>
+    </div>
+  </div>
+
+  <div style="text-align:center; font-weight:bold; font-size:13pt; margin:8pt 0 5pt 0;">
+    DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
+  </div>
+
+  <div style="display:flex; justify-content:space-between; margin-bottom:2pt;">
+    <span style="width:48%;"><strong>Lớp:</strong> ${esc(classesStr)}</span>
+    <span style="width:24%;"><strong>Khóa:</strong> ${esc(cohortStr)}</span>
+    <span style="width:28%;"><strong>Phòng thi:</strong> ${esc(room.roomName)}</span>
+  </div>
+  <div style="margin-bottom:2pt;">
+    <strong>Tên MH, MĐ:</strong> ${esc(room.subjectName)}
+  </div>
+  <div style="display:flex; justify-content:space-between; margin-bottom:4pt;">
+    <span style="width:48%;"><strong>Hình thức thi:</strong> ${esc(room.examFormat)}</span>
+    <span style="width:52%;"><strong>Ngày thi:</strong> ${esc(room.examDate)}</span>
+  </div>
 
   <table class="exam-student-tbl">
     <thead>
@@ -20024,24 +20023,25 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     <tbody>${rowsHtml}</tbody>
   </table>
 
-  <table class="clean-header-tbl" style="width:100%; margin-top:6pt; font-size:11pt;">
-    <tr>
-      <td colspan="3" style="padding:2pt 0;">Tổng số HSSV dự thi theo danh sách: <strong>${students.length}</strong></td>
-      <td colspan="2" style="padding:2pt 0;">Có mặt: ......................</td>
-      <td colspan="2" style="padding:2pt 0;">Vắng mặt: ......................</td>
-    </tr>
-    <tr>
-      <td colspan="3" style="padding:2pt 0 8pt 0;">Tổng số bài thi: ..........................</td>
-      <td colspan="4" style="padding:2pt 0 8pt 0;">Tổng số tờ giấy thi: ..........................</td>
-    </tr>
-    <tr>
-      <td colspan="3" style="text-align:center; vertical-align:top;"><strong>GIÁM THỊ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
-      <td colspan="4" style="text-align:center; vertical-align:top;"><strong>GIÁM THỊ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
-    </tr>
-  </table>
+  <div style="margin-top:6pt; font-size:11pt; line-height:1.35;">
+    <div style="display:flex; justify-content:space-between;">
+      <span style="width:48%;">Tổng số HSSV dự thi theo danh sách: <strong>${students.length}</strong></span>
+      <span style="width:26%;">Có mặt: ......................</span>
+      <span style="width:26%;">Vắng mặt: ......................</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:8pt;">
+      <span style="width:48%;">Tổng số bài thi: ..........................</span>
+      <span style="width:52%;">Tổng số tờ giấy thi: ..........................</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; text-align:center;">
+      <div style="width:48%;"><strong>GIÁM THỊ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em></div>
+      <div style="width:52%;"><strong>GIÁM THỊ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em></div>
+    </div>
+  </div>
 </body>
 </html>`;
   }
+
 
   // Chặn ở cấp window (ưu tiên cao nhất trên trình duyệt) cho cả 3 nút: In, Word, Excel
   window.addEventListener("click", function(e) {
