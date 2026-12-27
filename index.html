@@ -18839,6 +18839,73 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = BlobFinal.prototype;
 })();
 </script>
+<script>
+(function absoluteKillNonThTableBorders() {
+  const overrideCss = `
+    <style id="cdhyMasterBorderOverride">
+      @page { margin: 0 !important; }
+      body { font-family: "Times New Roman", Times, serif !important; padding: 8mm 12mm !important; margin: 0 !important; color: #000 !important; }
+      /* MỌI BẢNG KHÔNG CHỨA THẺ <th> (Bảng Quốc hiệu, Tiêu đề DANH SÁCH, Tên MH, Hình thức thi, Tổng số bài, Chữ ký) -> TUYỆT ĐỐI KHÔNG VIỀN */
+      table:not(:has(th)),
+      table:not(:has(th)) tr,
+      table:not(:has(th)) td {
+        border: none !important;
+        border-top: none !important;
+        border-bottom: none !important;
+        border-left: none !important;
+        border-right: none !important;
+        mso-border-alt: none !important;
+      }
+      /* DUY NHẤT BẢNG DỮ LIỆU CÓ THẺ <th> -> KẺ VIỀN ĐEN 0.75pt SẮC NÉT */
+      table:has(th) {
+        width: 100% !important;
+        border-collapse: collapse !important;
+      }
+      table:has(th) th,
+      table:has(th) td {
+        border: 0.75pt solid #000000 !important;
+        padding: 2pt 3pt !important;
+        vertical-align: middle !important;
+      }
+    </style>
+  `;
+
+  function injectMasterStyle(htmlStr) {
+    let s = String(htmlStr || "");
+    if (!s.includes("<table") || s.trim().startsWith("{")) return s;
+    // Gỡ bỏ các thẻ style cũ gây xung đột nếu có
+    s = s.replace(/<style id="cdhyMasterBorderOverride">[\s\S]*?<\/style>/gi, "");
+    if (s.includes("</head>")) {
+      return s.replace("</head>", overrideCss + "</head>");
+    }
+    return overrideCss + s;
+  }
+
+  // 1. Áp dụng cho In trực tiếp (window.open)
+  const wOpen = window.open;
+  window.open = function(...args) {
+    const w = wOpen.apply(this, args);
+    if (w && w.document) {
+      const wWrite = w.document.write.bind(w.document);
+      w.document.write = function(str) { return wWrite(injectMasterStyle(str)); };
+    }
+    return w;
+  };
+
+  // 2. Áp dụng cho Xuất Word & Xuất Excel (Blob)
+  const B = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new B([injectMasterStyle(joined)], opts);
+      }
+    }
+    return new B(parts, opts);
+  };
+  window.Blob.prototype = B.prototype;
+})();
+</script>
 
 </body>
 </html>
