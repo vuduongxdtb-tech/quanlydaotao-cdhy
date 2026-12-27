@@ -11552,50 +11552,62 @@ function buildExamRoomListHtml() {
 </style>
 </head>
 <body>
-  <table>
-    <colgroup>
-      <col style="width:28pt;" />
-      <col style="width:42pt;" />
-      <col style="width:135pt;" />
-      <col style="width:66pt;" />
-      <col style="width:68pt;" />
-      <col style="width:54pt;" />
-      <col style="width:54pt;" />
-      <col style="width:68pt;" />
-    </colgroup>
-    <tr>
-      <td colspan="3" style="text-align:center; vertical-align:top; font-size:11.5pt;">
-        UBND TỈNH HƯNG YÊN<br>
-        <strong style="text-decoration:underline;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
-      </td>
-      <td colspan="5" style="text-align:center; vertical-align:top; font-size:11.5pt;">
-        <strong>CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
-        <strong style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</strong>
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:8pt 0 6pt 0;">
-        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0;">
-        <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;&nbsp;
-        <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
-        <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0;">
-        <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8" style="text-align:left; font-size:12pt; padding:2pt 0 8pt 0;">
-        <strong>Hình thức thi:</strong> ${escapeHtml(examFormat)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-        <strong>Ngày thi:</strong> ${escapeHtml(examDate)}
-      </td>
-    </tr>
+ <table style="border-collapse:collapse; width:100%;">
+  <colgroup>
+    <col style="width:28pt;" />
+    <col style="width:42pt;" />
+    <col style="width:135pt;" />
+    <col style="width:66pt;" />
+    <col style="width:68pt;" />
+    <col style="width:54pt;" />
+    <col style="width:54pt;" />
+    <col style="width:68pt;" />
+  </colgroup>
+  <tr>
+    <td colspan="3" style="border:none; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
+      UBND TỈNH HƯNG YÊN<br>
+      <strong>TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
+      <table align="center" style="width:95pt; border-collapse:collapse; margin:2pt auto 0;">
+        <tr><td style="border:none; border-bottom:1pt solid #000; height:1pt; font-size:1pt; line-height:1pt; padding:0;">&nbsp;</td></tr>
+      </table>
+    </td>
+    <td colspan="5" style="border:none; text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
+      <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
+      <strong style="font-size:12.5pt; border-bottom:1pt solid #000; padding-bottom:1pt;">Độc lập - Tự do - Hạnh phúc</strong>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="8" style="border:none; text-align:center; font-weight:bold; font-size:13.5pt; padding:10pt 0 6pt 0;">
+      DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
+    </td>
+  </tr>
+  <tr>
+    <td colspan="8" style="border:none; text-align:left; font-size:12pt; padding:2pt 0;">
+      <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;&nbsp;
+      <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
+      <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
+    </td>
+  </tr>
+  <tr>
+    <td colspan="8" style="border:none; text-align:left; font-size:12pt; padding:2pt 0;">
+      <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}
+    </td>
+  </tr>
+
+      <tr>
+    <td colspan="8" style="border:none; text-align:left; font-size:12pt; padding:2pt 0 8pt 0;">
+      <strong>Hình thức thi:</strong> ${escapeHtml(examFormat)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+      <strong>Ngày thi:</strong> ${(() => {
+        const raw = String(examDate || '').trim();
+        if (!raw) return '...../...../202...';
+        const parts = raw.includes('-') ? raw.split('-').reverse() : raw.split(/[./]/);
+        return parts.length === 3
+          ? `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`
+          : escapeHtml(raw);
+      })()}
+    </td>
+  </tr>
+
     <tr style="height:28pt;">
       <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">TT</th>
       <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">SBD</th>
@@ -11607,25 +11619,26 @@ function buildExamRoomListHtml() {
       <th style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold;">Ghi chú</th>
     </tr>
     ${rowsHtml}
-    <tr>
-      <td colspan="8" style="text-align:left; font-size:12pt; padding-top:8pt;">
-        Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ............... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ...............
-      </td>
-    </tr>
-    <tr>
-      <td colspan="8" style="text-align:left; font-size:12pt; padding:3pt 0 10pt 0;">
-        Tổng số bài thi: ........................... &nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ...........................
-      </td>
-    </tr>
-    <tr>
-      <td colspan="4" style="text-align:center; vertical-align:top; font-size:12pt;">
-        <strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em>
-      </td>
-      <td colspan="4" style="text-align:center; vertical-align:top; font-size:12pt;">
-        <strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em>
-      </td>
-    </tr>
-  </table>
+   <tr>
+  <td colspan="8" style="border:none; text-align:left; font-size:12pt; padding:8pt 0 2pt 0;">
+    Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................
+  </td>
+</tr>
+<tr>
+  <td colspan="8" style="border:none; text-align:left; font-size:12pt; padding:2pt 0 12pt 0;">
+    Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................
+  </td>
+</tr>
+<tr>
+  <td colspan="4" style="border:none; text-align:center; vertical-align:top; font-size:12pt;">
+    <strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em>
+  </td>
+  <td colspan="4" style="border:none; text-align:center; vertical-align:top; font-size:12pt;">
+    <strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em>
+  </td>
+</tr>
+</table>
+
 </body>
 </html>`;
 }
