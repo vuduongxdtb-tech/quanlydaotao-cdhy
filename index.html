@@ -18677,6 +18677,98 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = B.prototype;
 })();
 </script>
+<style>
+  /* XÓA SẠCH MỌI VIỀN HỘP QUANH TIÊU ĐỀ, TÊN MÔN THI, HÌNH THỨC THI KHI IN TRỰC TIẾP TRÊN TRANG */
+  @media print {
+    @page { margin: 0 !important; }
+    body {
+      padding: 8mm 12mm !important;
+      margin: 0 !important;
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000 !important;
+    }
+    /* Gỡ sạch viền của mọi khung div, p, tiêu đề, hộp bao quanh */
+    div, p, h1, h2, h3, h4, span, section, header, footer {
+      border: none !important;
+      box-shadow: none !important;
+    }
+    /* Chỉ kẻ viền cho duy nhất các bảng dữ liệu chính có cột TT / SBD / Họ và tên */
+    table:not(:has(th)) td,
+    table:not(:has(th)) th {
+      border: none !important;
+    }
+    table:has(th) {
+      width: 100% !important;
+      border-collapse: collapse !important;
+    }
+    table:has(th) th,
+    table:has(th) td {
+      border: 0.75pt solid #000000 !important;
+      padding: 2pt 3pt !important;
+    }
+  }
+</style>
+
+<script>
+(function hookDirectWindowPrintAndIframe() {
+  // 1. Làm sạch khung in ẩn (<iframe>) hoặc vùng in trực tiếp ngay trước khi gọi window.print()
+  function cleanDocumentBeforePrint(targetDoc) {
+    if (!targetDoc) return;
+    targetDoc.querySelectorAll("div, p, h1, h2, h3, h4, span").forEach(el => {
+      if (!el.closest("table")) {
+        el.style.setProperty("border", "none", "important");
+      }
+    });
+
+    targetDoc.querySelectorAll("table").forEach(tbl => {
+      const rows = Array.from(tbl.querySelectorAll("tr"));
+      const headerIdx = rows.findIndex(tr => {
+        const txt = (tr.textContent || "").toLowerCase();
+        return (txt.includes("tt") || txt.includes("stt")) &&
+               (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
+      });
+
+      if (headerIdx === -1) {
+        tbl.style.setProperty("border", "none", "important");
+        tbl.querySelectorAll("th, td").forEach(c => c.style.setProperty("border", "none", "important"));
+        return;
+      }
+
+      rows.forEach((tr, rIdx) => {
+        const rTxt = (tr.textContent || "").toLowerCase();
+        const isBottom = rIdx > headerIdx && (
+          rTxt.includes("tổng số") || rTxt.includes("danh sách có") || rTxt.includes("hưng yên, ngày") ||
+          rTxt.includes("giám thị") || rTxt.includes("người lập") || rTxt.includes("trưởng khoa") ||
+          rTxt.includes("phòng đào tạo") || rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu")
+        );
+        tr.querySelectorAll("th, td").forEach(c => {
+          if (rIdx < headerIdx || isBottom) {
+            c.style.setProperty("border", "none", "important");
+          } else {
+            c.style.setProperty("border", "0.75pt solid #000000", "important");
+          }
+        });
+      });
+    });
+  }
+
+  const origPrint = window.print;
+  window.print = function() {
+    cleanDocumentBeforePrint(document);
+    document.querySelectorAll("iframe").forEach(ifr => {
+      try { if (ifr.contentDocument) cleanDocumentBeforePrint(ifr.contentDocument); } catch (e) {}
+    });
+    return origPrint.apply(this, arguments);
+  };
+
+  window.addEventListener("beforeprint", () => {
+    cleanDocumentBeforePrint(document);
+    document.querySelectorAll("iframe").forEach(ifr => {
+      try { if (ifr.contentDocument) cleanDocumentBeforePrint(ifr.contentDocument); } catch (e) {}
+    });
+  });
+})();
+</script>
 
 </body>
 </html>
