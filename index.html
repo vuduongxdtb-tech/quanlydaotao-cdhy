@@ -19312,6 +19312,282 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(bindUnifiedButtons, 300);
 })();
 </script>
+<script>
+(function fixExamRoomPrintAndExportFinal() {
+  function escHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // 1. Bắt chính xác bảng thí sinh đang mở ngay dưới thanh "In Điểm thi | Xóa SV đã chọn khỏi phòng"
+  function extractLiveExamRoomData() {
+    // Tìm nút "Xóa SV đã chọn khỏi phòng" hoặc "In Điểm thi" làm mốc định vị
+    const anchorBtn = Array.from(document.querySelectorAll("button")).find(b => {
+      const t = (b.textContent || "").toLowerCase();
+      return t.includes("xóa sv đã chọn") || t.includes("in điểm thi");
+    });
+
+    let studentTable = null;
+    if (anchorBtn) {
+      let container = anchorBtn.parentElement;
+      while (container && container !== document.body) {
+        const tbl = container.querySelector("table");
+        if (tbl && tbl.querySelectorAll("tbody tr").length > 0) {
+          studentTable = tbl;
+          break;
+        }
+        container = container.parentElement;
+      }
+    }
+
+    // Dự phòng: Quét tất cả bảng đang hiển thị trên màn hình có cột SBD / Họ / Tên
+    if (!studentTable) {
+      studentTable = Array.from(document.querySelectorAll("table")).find(tbl => {
+        if (tbl.offsetParent === null) return false;
+        const headTxt = (tbl.querySelector("thead")?.textContent || tbl.rows[0]?.textContent || "").toLowerCase();
+        return (headTxt.includes("sbd") || headTxt.includes("điểm thi")) && (headTxt.includes("họ") || headTxt.includes("tên"));
+      });
+    }
+
+    if (!studentTable) return null;
+
+    const headerCells = Array.from(studentTable.querySelectorAll("thead th, thead td, tr:first-child th, tr:first-child td"));
+    const findColIdx = (keys) => headerCells.findIndex(c => keys.some(k => (c.textContent || "").toLowerCase().includes(k)));
+
+    const idxSbd = findColIdx(["sbd"]);
+    const idxFullName = findColIdx(["họ và tên", "họ tên", "tên thí sinh", "tên hssv"]);
+    const idxLastName = findColIdx(["họ đệm", "họ lót"]);
+    const idxFirstName = headerCells.findIndex(c => (c.textContent || "").trim().toLowerCase() === "tên");
+    const idxDob = findColIdx(["ngày sinh"]);
+    const idxClass = findColIdx(["lớp", "ghi chú"]);
+
+    const students = [];
+    Array.from(studentTable.querySelectorAll("tbody tr")).forEach((tr, i) => {
+      const tds = Array.from(tr.querySelectorAll("td"));
+      if (tds.length < 3) return;
+
+      const getVal = (idx) => {
+        if (idx < 0 || !tds[idx]) return "";
+        const inp = tds[idx].querySelector("input, select");
+        return (inp ? inp.value : tds[idx].textContent || "").trim();
+      };
+
+      let fullName = "";
+      if (idxFullName !== -1) {
+        fullName = getVal(idxFullName);
+      } else if (idxLastName !== -1 && idxFirstName !== -1) {
+        fullName = `${getVal(idxLastName)} ${getVal(idxFirstName)}`.trim();
+      } else {
+        // Lấy cột chứa chuỗi chữ tiếng Việt (Họ tên) đầu tiên
+        const textTd = tds.find((td, idx) => idx >= 1 && /[a-zA-ZÀ-ỹ]{2,}\s+[a-zA-ZÀ-ỹ]{2,}/.test(td.textContent || ""));
+        fullName = textTd ? (textTd.textContent || "").trim() : "";
+      }
+
+      if (!fullName) return;
+
+      students.push({
+        sbd: getVal(idxSbd !== -1 ? idxSbd : 2) || String(i + 1).padStart(3, "0"),
+        name: fullName,
+        dob: getVal(idxDob),
+        classCode: getVal(idxClass !== -1 ? idxClass : tds.length - 1)
+      });
+    });
+
+    if (students.length === 0) return null;
+
+    // Đọc thông tin Môn thi, Ngày thi, Hình thức thi, Phòng thi đang chọn trên giao diện
+    const subSel = Array.from(document.querySelectorAll("select")).find(s =>
+      !s.classList.contains("exam-major-filter") && (s.parentElement?.textContent || "").toLowerCase().includes("1. môn học")
+    );
+    let subjectName = subSel?.selectedOptions?.[0]?.textContent?.trim() || "";
+    subjectName = subjectName.replace(/\s*\(\d+\s*TC\).*$/i, "").trim();
+
+    const dateInp = Array.from(document.querySelectorAll("input")).find(el =>
+      (el.parentElement?.textContent || "").toLowerCase().includes("2. ngày thi")
+    );
+    const examDate = (dateInp?.value || "").trim() || "....................";
+
+    const fmtEl = Array.from(document.querySelectorAll("select, input")).find(el =>
+      (el.parentElement?.textContent || "").toLowerCase().includes("3. hình thức thi")
+    );
+    const examFormat = (fmtEl?.tagName === "SELECT" ? fmtEl.selectedOptions?.[0]?.textContent : fmtEl?.value || "Tự luận").trim();
+
+    const roomSel = Array.from(document.querySelectorAll("select")).find(el =>
+      (el.selectedOptions?.[0]?.textContent || "").includes("Phòng ")
+    );
+    const roomRaw = roomSel?.selectedOptions?.[0]?.textContent || "Phòng 01";
+    const roomName = (roomRaw.match(/Phòng\s*\d+/i)?.[0] || "Phòng 01").trim();
+
+    const roundSel = Array.from(document.querySelectorAll("select")).find(el =>
+      (el.selectedOptions?.[0]?.textContent || "").includes("Thi Lần")
+    );
+    const attempt = (roundSel?.selectedOptions?.[0]?.textContent || "").includes("Lần 2") ? 2 : 1;
+
+    return { roomName, subjectName, examDate, examFormat, attempt, students };
+  }
+
+  // 2. Tạo HTML chuẩn thể thức hành chính dùng chung 100% cho In, Word và Excel
+  function buildOfficialRoomHtml(room, mode) {
+    const students = room.students || [];
+    const classesStr = Array.from(new Set(students.map(s => s.classCode).filter(Boolean))).join(", ");
+    const cohortStr = Array.from(new Set(students.map(s => String(s.classCode || "").match(/K\d+[A-Z]*/i)?.[0]).filter(Boolean))).join(", ");
+    const roundSuffix = room.attempt > 1 ? ` (LẦN ${room.attempt})` : "";
+
+    const rowsHtml = students.map((st, idx) => `
+      <tr style="height:21pt;">
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;">${idx + 1}</td>
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; font-weight:bold; mso-number-format:'\\@';">${escHtml(st.sbd)}</td>
+        <td style="border:0.75pt solid #000; text-align:left; padding:2pt 4pt; white-space:nowrap;">${escHtml(st.name)}</td>
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; white-space:nowrap;">${escHtml(st.dob)}</td>
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;"></td>
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt;"></td>
+        <td style="border:0.75pt solid #000; text-align:center; padding:2pt 3pt; white-space:nowrap;">${escHtml(st.classCode)}</td>
+      </tr>
+    `).join("");
+
+    const officeNs = mode === "EXCEL"
+      ? `xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"`
+      : mode === "WORD"
+      ? `xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org"`
+      : "";
+
+    return `<!DOCTYPE html>
+<html ${officeNs}>
+<head>
+  <meta charset="UTF-8" />
+  <title>DanhSachDuThi_${escHtml(room.roomName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #000; margin: 0; padding: 10mm 12mm; }
+    table.no-border-tbl, table.no-border-tbl tr, table.no-border-tbl td { border: none !important; border-collapse: collapse; }
+    table.data-grid-tbl { width: 100%; border-collapse: collapse; margin-top: 4pt; font-size: 11pt; }
+    table.data-grid-tbl th, table.data-grid-tbl td { border: 0.75pt solid #000 !important; padding: 2pt 3pt; vertical-align: middle; }
+    table.data-grid-tbl th { font-weight: bold; text-align: center; background-color: #f8fafc; }
+  </style>
+</head>
+<body>
+  <table class="no-border-tbl" style="width:100%; margin-bottom:6pt;">
+    <tr>
+      <td colspan="3" style="width:45%; text-align:center; vertical-align:top; line-height:1.25;">
+        UBND TỈNH HƯNG YÊN<br><strong><u>TRƯỜNG CAO ĐẲNG HƯNG YÊN</u></strong>
+      </td>
+      <td colspan="4" style="width:55%; text-align:center; vertical-align:top; line-height:1.25;">
+        <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong><u>Độc lập - Tự do - Hạnh phúc</u></strong>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="7" style="text-align:center; font-weight:bold; font-size:13pt; padding:8pt 0 4pt 0;">
+        DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="padding:1.5pt 0;"><strong>Lớp:</strong> ${escHtml(classesStr)}</td>
+      <td colspan="2" style="padding:1.5pt 0;"><strong>Khóa:</strong> ${escHtml(cohortStr)}</td>
+      <td colspan="2" style="padding:1.5pt 0;"><strong>Phòng thi:</strong> ${escHtml(room.roomName)}</td>
+    </tr>
+    <tr>
+      <td colspan="7" style="padding:1.5pt 0;"><strong>Tên MH, MĐ:</strong> ${escHtml(room.subjectName)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="padding:1.5pt 0 4pt 0;"><strong>Hình thức thi:</strong> ${escHtml(room.examFormat)}</td>
+      <td colspan="4" style="padding:1.5pt 0 4pt 0;"><strong>Ngày thi:</strong> ${escHtml(room.examDate)}</td>
+    </tr>
+  </table>
+
+  <table class="data-grid-tbl">
+    <thead>
+      <tr style="height:26pt;">
+        <th style="width:28pt;">TT</th>
+        <th style="width:38pt;">SBD</th>
+        <th>Họ và tên HSSV</th>
+        <th style="width:68pt;">Ngày sinh</th>
+        <th style="width:52pt;">Số tờ giấy<br>thi</th>
+        <th style="width:55pt;">Ký nộp</th>
+        <th style="width:92pt;">Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+
+  <table class="no-border-tbl" style="width:100%; margin-top:6pt; font-size:11pt;">
+    <tr>
+      <td colspan="3" style="padding:2pt 0;">Tổng số HSSV dự thi theo danh sách: <strong>${students.length}</strong></td>
+      <td colspan="2" style="padding:2pt 0;">Có mặt: ......................</td>
+      <td colspan="2" style="padding:2pt 0;">Vắng mặt: ......................</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="padding:2pt 0 8pt 0;">Tổng số bài thi: ..........................</td>
+      <td colspan="4" style="padding:2pt 0 8pt 0;">Tổng số tờ giấy thi: ..........................</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="text-align:center; vertical-align:top;"><strong>GIÁM THỊ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+      <td colspan="4" style="text-align:center; vertical-align:top;"><strong>GIÁM THỊ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  }
+
+  // 3. Gắn lại sự kiện cho cả 3 nút: In DS Phòng thi, Xuất Word DS Phòng thi, Xuất Excel DS Phòng thi
+  function rebindRoomButtons() {
+    document.querySelectorAll("button").forEach(btn => {
+      if (btn.dataset.cdhyFinalRoomBtn === "1") return;
+      const txt = (btn.textContent || "").toLowerCase().trim();
+
+      if (txt.includes("in ds phòng") || txt.includes("in danh sách phòng") || txt === "in danh sách") {
+        btn.dataset.cdhyFinalRoomBtn = "1";
+        btn.onclick = function(e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const room = extractLiveExamRoomData();
+          if (!room) return alert("Không tìm thấy bảng danh sách thí sinh trên màn hình! Vui lòng cuộn xuống kiểm tra danh sách phòng thi.");
+          const html = buildOfficialRoomHtml(room, "PRINT");
+          const w = window.open("", "_blank", "width=950,height=800");
+          if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
+          w.document.open();
+          w.document.write(html);
+          w.document.close();
+          setTimeout(() => { w.focus(); w.print(); }, 250);
+        };
+      } else if (txt.includes("xuất word") && (txt.includes("phòng") || txt.includes("danh sách"))) {
+        btn.dataset.cdhyFinalRoomBtn = "1";
+        btn.onclick = function(e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const room = extractLiveExamRoomData();
+          if (!room) return alert("Không tìm thấy bảng danh sách thí sinh trên màn hình!");
+          const html = buildOfficialRoomHtml(room, "WORD");
+          const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}.doc`;
+          a.click();
+        };
+      } else if (txt.includes("xuất excel") && (txt.includes("phòng") || txt.includes("danh sách"))) {
+        btn.dataset.cdhyFinalRoomBtn = "1";
+        btn.onclick = function(e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const room = extractLiveExamRoomData();
+          if (!room) return alert("Không tìm thấy bảng danh sách thí sinh trên màn hình!");
+          const html = buildOfficialRoomHtml(room, "EXCEL");
+          const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `DanhSachDuThi_${room.roomName.replace(/\s+/g, "_")}.xls`;
+          a.click();
+        };
+      }
+    });
+  }
+
+  setInterval(rebindRoomButtons, 600);
+  setTimeout(rebindRoomButtons, 250);
+})();
+</script>
 
 </body>
 </html>
