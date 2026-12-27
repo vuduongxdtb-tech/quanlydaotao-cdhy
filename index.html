@@ -11540,18 +11540,21 @@ function buildExamRoomListHtml() {
     <tr style="height:22pt;">
       <td style="${cellStyle} text-align:center; width:28pt;">${idx + 1}</td>
       <td style="${cellStyle} text-align:center; font-weight:bold; width:42pt; mso-number-format:'\\@';">${escapeHtml(st.sbd)}</td>
-      <td style="${cellStyle} text-align:left; padding-left:6pt; width:155pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
+      <td style="${cellStyle} text-align:left; padding-left:6pt; width:160pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
       <td style="${cellStyle} text-align:center; width:68pt; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
-      <td style="${cellStyle} text-align:center; width:58pt;"></td>
-      <td style="${cellStyle} text-align:center; width:58pt;"></td>
+      <td style="${cellStyle} text-align:center; width:56pt;"></td>
+      <td style="${cellStyle} text-align:center; width:56pt;"></td>
       <td style="${cellStyle} text-align:center; font-size:11pt; width:95pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
     </tr>
   `).join("");
 
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org">
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
 <head>
 <meta charset="UTF-8" />
-<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<!--[if gte mso 9]><xml>
+  <w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument>
+  <x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${escapeHtml(room.roomName)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
+</xml><![endif]-->
 <style>
   @page Section1 {
     size: 595.3pt 841.9pt;
@@ -11559,14 +11562,14 @@ function buildExamRoomListHtml() {
   }
   div.Section1 { page: Section1; }
   body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; margin: 0; line-height: 1.3; }
-  table.no-border { border-collapse: collapse; border-spacing: 0; width: 100%; border: none; mso-border-alt: none; }
+  table.no-border { border-collapse: collapse; border-spacing: 0; width: 100%; border: none !important; mso-border-alt: none !important; }
   table.no-border td { border: none !important; mso-border-alt: none !important; }
   table.word-grid {
     border-collapse: collapse;
     border-spacing: 0;
     width: 100%;
-    border: 0.5pt solid #000;
-    mso-border-alt: solid windowtext .5pt;
+    border: none !important;
+    mso-border-alt: none !important;
     mso-padding-alt: 0cm 4pt 0cm 4pt;
     font-size: 11.5pt;
     table-layout: fixed;
@@ -11610,14 +11613,23 @@ function buildExamRoomListHtml() {
   </table>
 
   <table class="word-grid">
+    <colgroup>
+      <col width="38" style="width:28pt;" />
+      <col width="56" style="width:42pt;" />
+      <col width="215" style="width:160pt;" />
+      <col width="90" style="width:68pt;" />
+      <col width="75" style="width:56pt;" />
+      <col width="75" style="width:56pt;" />
+      <col width="126" style="width:95pt;" />
+    </colgroup>
     <thead>
       <tr style="height:28pt; background-color:#f2f2f2; font-weight:bold; text-align:center;">
         <th style="${cellStyle} width:28pt;">TT</th>
         <th style="${cellStyle} width:42pt;">SBD</th>
-        <th style="${cellStyle} width:155pt;">Họ và tên HSSV</th>
+        <th style="${cellStyle} width:160pt;">Họ và tên HSSV</th>
         <th style="${cellStyle} width:68pt;">Ngày sinh</th>
-        <th style="${cellStyle} width:58pt;">Số tờ giấy thi</th>
-        <th style="${cellStyle} width:58pt;">Ký nộp</th>
+        <th style="${cellStyle} width:56pt;">Số tờ giấy thi</th>
+        <th style="${cellStyle} width:56pt;">Ký nộp</th>
         <th style="${cellStyle} width:95pt;">Ghi chú</th>
       </tr>
     </thead>
@@ -11647,6 +11659,7 @@ function buildExamRoomListHtml() {
 </body>
 </html>`;
 }
+
 
 
 
