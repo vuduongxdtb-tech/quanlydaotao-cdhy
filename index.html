@@ -11536,107 +11536,111 @@ function buildExamRoomListHtml() {
 
   const rowsHtml = room.students.map((st, idx) => `
     <tr style="height:24pt;">
-      <td class="cell-box" style="text-align:center;">${idx + 1}</td>
-      <td class="cell-box" style="text-align:center; font-weight:bold; mso-number-format:'\\@';">${escapeHtml(st.sbd)}</td>
-      <td class="cell-box" style="text-align:left; padding-left:5pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
-      <td class="cell-box" style="text-align:center; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
-      <td class="cell-box" style="text-align:center;"></td>
-      <td class="cell-box" style="text-align:center;"></td>
-      <td class="cell-box" style="text-align:center; font-size:11pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;">${idx + 1}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; font-weight:bold; mso-number-format:'\\@';">${escapeHtml(st.sbd)}</td>
+      <td style="border:1pt solid #000; text-align:left; vertical-align:middle; padding-left:5pt; mso-number-format:'\\@';">${escapeHtml(st.name)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; mso-number-format:'\\@';">${escapeHtml(st.dob)}</td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;"></td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle;"></td>
+      <td style="border:1pt solid #000; text-align:center; vertical-align:middle; font-size:11pt; mso-number-format:'\\@';">${escapeHtml(st.classCode)}</td>
     </tr>
   `).join("");
 
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">
+  return `<!DOCTYPE html>
+<html>
 <head>
 <meta charset="UTF-8" />
-<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${escapeHtml(room.roomName)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:PageSetup><x:Layout x:Orientation="Portrait"/></x:PageSetup></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
 <style>
   @page { size: A4 portrait; margin: 12mm 12mm 12mm 15mm; }
-  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; margin: 0; }
-  table { border-collapse: collapse; width: 100%; font-family: "Times New Roman", Times, serif; }
-  td.no-border, th.no-border { border: none !important; }
-  td.cell-box, th.cell-box { border: 1pt solid #000 !important; vertical-align: middle; font-size: 11.5pt; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; margin: 0; line-height: 1.3; }
+  .header-wrap { display: flex; justify-content: space-between; align-items: flex-start; width: 100%; margin-bottom: 10pt; }
+  .header-left { width: 44%; text-align: center; font-size: 11.5pt; }
+  .header-right { width: 56%; text-align: center; font-size: 11.5pt; }
+  .line-school { width: 95pt; height: 1px; background: #000; border-bottom: 1pt solid #000; margin: 2pt auto 0; }
+  .line-motto { width: 145pt; height: 1px; background: #000; border-bottom: 1pt solid #000; margin: 2pt auto 0; }
+  .doc-title { text-align: center; font-weight: bold; font-size: 13.5pt; margin: 10pt 0 8pt 0; border: none !important; }
+  .info-line { text-align: left; font-size: 12pt; margin: 2pt 0; border: none !important; }
+  table.exam-table { border-collapse: collapse; width: 100%; margin-top: 6pt; font-size: 11.5pt; }
+  table.exam-table th, table.exam-table td { border: 1pt solid #000; }
+  .footer-stat { font-size: 12pt; margin-top: 8pt; line-height: 1.4; }
+  .sign-wrap { display: flex; justify-content: space-between; width: 100%; margin-top: 10pt; text-align: center; font-size: 12pt; }
+  .sign-col { width: 48%; }
 </style>
 </head>
 <body>
-<table>
-  <colgroup>
-    <col style="width:30pt;" />
-    <col style="width:45pt;" />
-    <col style="width:155pt;" />
-    <col style="width:70pt;" />
-    <col style="width:65pt;" />
-    <col style="width:60pt;" />
-    <col style="width:90pt;" />
-  </colgroup>
-  <tr>
-    <td colspan="3" class="no-border" style="text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
-      UBND TỈNH HƯNG YÊN<br>
-      <strong>TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong>
-      <table align="center" style="width:95pt; border-collapse:collapse; margin:2pt auto 0;">
-        <tr><td style="border:none !important; border-bottom:1pt solid #000 !important; height:1pt; font-size:1pt; line-height:1pt; padding:0;">&nbsp;</td></tr>
-      </table>
-    </td>
-    <td colspan="4" class="no-border" style="text-align:center; vertical-align:top; font-size:11.5pt; line-height:1.25; padding:0;">
-      <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br>
-      <strong style="font-size:12.5pt; border-bottom:1pt solid #000; padding-bottom:1pt;">Độc lập - Tự do - Hạnh phúc</strong>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:center; font-weight:bold; font-size:13.5pt; padding:10pt 0 6pt 0;">
-      DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}
-    </td>
-  </tr>
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:left; font-size:12pt; padding:2pt 0;">
-      <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;&nbsp;
-      <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
-      <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
-    </td>
-  </tr>
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:left; font-size:12pt; padding:2pt 0;">
-      <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}
-    </td>
-  </tr>
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:left; font-size:12pt; padding:2pt 0 8pt 0;">
-      <strong>Hình thức thi:</strong> ${escapeHtml(examFormat)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-      <strong>Ngày thi:</strong> ${formattedExamDate}
-    </td>
-  </tr>
-  <tr style="height:28pt; background-color:#f2f2f2; font-weight:bold; text-align:center;">
-    <th class="cell-box">TT</th>
-    <th class="cell-box">SBD</th>
-    <th class="cell-box">Họ và tên HSSV</th>
-    <th class="cell-box">Ngày sinh</th>
-    <th class="cell-box">Số tờ giấy thi</th>
-    <th class="cell-box">Ký nộp</th>
-    <th class="cell-box">Ghi chú</th>
-  </tr>
-  ${rowsHtml}
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:left; font-size:12pt; padding:8pt 0 2pt 0;">
-      Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................
-    </td>
-  </tr>
-  <tr>
-    <td colspan="7" class="no-border" style="text-align:left; font-size:12pt; padding:2pt 0 12pt 0;">
-      Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................
-    </td>
-  </tr>
-  <tr>
-    <td colspan="3" class="no-border" style="text-align:center; vertical-align:top; font-size:12pt;">
-      <strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em>
-    </td>
-    <td colspan="4" class="no-border" style="text-align:center; vertical-align:top; font-size:12pt;">
-      <strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em>
-    </td>
-  </tr>
-</table>
+  <div class="header-wrap">
+    <div class="header-left">
+      <div>UBND TỈNH HƯNG YÊN</div>
+      <div style="font-weight:bold;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+      <div class="line-school"></div>
+    </div>
+    <div class="header-right">
+      <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+      <div style="font-weight:bold; font-size:12.5pt;">Độc lập - Tự do - Hạnh phúc</div>
+      <div class="line-motto"></div>
+    </div>
+  </div>
+
+  <div class="doc-title">DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${roundSuffix}</div>
+
+  <div class="info-line">
+    <strong>Lớp:</strong> ${escapeHtml(actualClassesInRoom)} &nbsp;&nbsp;&nbsp;&nbsp;
+    <strong>Khóa:</strong> ${escapeHtml(batchName)} &nbsp;&nbsp;&nbsp;&nbsp;
+    <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}
+  </div>
+  <div class="info-line">
+    <strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}
+  </div>
+  <div class="info-line" style="margin-bottom:6pt;">
+    <strong>Hình thức thi:</strong> ${escapeHtml(examFormat)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    <strong>Ngày thi:</strong> ${formattedExamDate}
+  </div>
+
+  <table class="exam-table">
+    <colgroup>
+      <col style="width:30pt;" />
+      <col style="width:45pt;" />
+      <col style="width:155pt;" />
+      <col style="width:70pt;" />
+      <col style="width:65pt;" />
+      <col style="width:60pt;" />
+      <col style="width:90pt;" />
+    </colgroup>
+    <thead>
+      <tr style="height:28pt; background-color:#f2f2f2; font-weight:bold; text-align:center;">
+        <th>TT</th>
+        <th>SBD</th>
+        <th>Họ và tên HSSV</th>
+        <th>Ngày sinh</th>
+        <th>Số tờ giấy thi</th>
+        <th>Ký nộp</th>
+        <th>Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+
+  <div class="footer-stat">
+    <div>Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................</div>
+    <div>Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................</div>
+  </div>
+
+  <div class="sign-wrap">
+    <div class="sign-col">
+      <strong>CÁN BỘ COI THI 1</strong><br>
+      <em>(Ký, ghi rõ họ tên)</em>
+    </div>
+    <div class="sign-col">
+      <strong>CÁN BỘ COI THI 2</strong><br>
+      <em>(Ký, ghi rõ họ tên)</em>
+    </div>
+  </div>
 </body>
 </html>`;
 }
+
 
 
 
