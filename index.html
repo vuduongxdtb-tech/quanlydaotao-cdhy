@@ -18769,6 +18769,76 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   });
 })();
 </script>
+<script>
+(function finalCleanTopHeaderAndSignatureTables() {
+  function sanitizeExportedDoc(rawHtml) {
+    let html = String(rawHtml || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+
+    try {
+      const isExcel = html.includes("office:excel");
+      const doc = new DOMParser().parseFromString(html, "text/html");
+
+      // 1. Gỡ bỏ quy tắc kẻ viền trên mọi bảng KHÔNG phải bảng danh sách thí sinh/dữ liệu
+      doc.querySelectorAll("table").forEach(tbl => {
+        const hasDataHeader = Array.from(tbl.querySelectorAll("tr")).some(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("tt") || t.includes("stt")) &&
+                 (t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
+        });
+
+        if (!hasDataHeader) {
+          tbl.removeAttribute("border");
+          tbl.style.setProperty("border", "none", "important");
+          tbl.style.setProperty("mso-border-alt", "none", "important");
+          tbl.querySelectorAll("tr, th, td").forEach(cell => {
+            cell.removeAttribute("border");
+            cell.style.setProperty("border", "none", "important");
+            cell.style.setProperty("mso-border-alt", "none", "important");
+            cell.style.setProperty("vertical-align", "top", "important");
+          });
+        }
+      });
+
+      // 2. Xóa bỏ các thẻ <style> thừa chèn sau cùng ép viền lên mọi th, td
+      doc.querySelectorAll("style").forEach((st, idx) => {
+        if (idx > 0 && (st.textContent || "").includes("border: 1pt solid #000")) {
+          st.remove();
+        }
+      });
+
+      return isExcel
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // Ghi đè ở lớp ngoài cùng nhất cho In (window.open) và Word/Excel (Blob)
+  const wOpenFinal = window.open;
+  window.open = function(...args) {
+    const w = wOpenFinal.apply(this, args);
+    if (w && w.document) {
+      const wWriteFinal = w.document.write.bind(w.document);
+      w.document.write = function(s) { return wWriteFinal(sanitizeExportedDoc(s)); };
+    }
+    return w;
+  };
+
+  const BlobFinal = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new BlobFinal([sanitizeExportedDoc(joined)], opts);
+      }
+    }
+    return new BlobFinal(parts, opts);
+  };
+  window.Blob.prototype = BlobFinal.prototype;
+})();
+</script>
 
 </body>
 </html>
