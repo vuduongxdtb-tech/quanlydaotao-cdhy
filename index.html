@@ -18586,6 +18586,97 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = TopBlob.prototype;
 })();
 </script>
+<script>
+(function absoluteStripBoxBorders() {
+  function stripBoxes(htmlStr) {
+    let s = String(htmlStr || "");
+    if (!s.includes("<table") || s.trim().startsWith("{")) return s;
+
+    // 1. Xóa sạch mọi quy tắc border: 1px solid ... bên trong các thẻ <style> gốc của biểu mẫu in
+    s = s.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(match, cssBody) {
+      const cleanedCss = cssBody.replace(/border(?:-(?:top|bottom|left|right))?\s*:\s*[^;\}]+;?/gi, "");
+      return `<style>${cleanedCss}</style>`;
+    });
+
+    // 2. Xóa sạch thuộc tính border="..." và style="...border..." trên các dòng không phải bảng dữ liệu chính
+    try {
+      const isExcel = s.includes("office:excel");
+      const doc = new DOMParser().parseFromString(s, "text/html");
+
+      // Gỡ toàn bộ border inline trên mọi thẻ ngoài bảng dữ liệu
+      doc.querySelectorAll("*").forEach(el => {
+        if (el.tagName === "STYLE" || el.tagName === "SCRIPT") return;
+        el.removeAttribute("border");
+        if (el.style) {
+          el.style.border = "none";
+          el.style.borderTop = "none";
+          el.style.borderBottom = "none";
+          el.style.borderLeft = "none";
+          el.style.borderRight = "none";
+        }
+      });
+
+      // Chỉ kẻ lại khung viền đen cho duy nhất BẢNG DỮ LIỆU CHÍNH (từ dòng tiêu đề cột TT/SBD/Họ tên đến hết dòng sinh viên cuối cùng)
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        const headerIdx = rows.findIndex(tr => {
+          const txt = (tr.textContent || "").toLowerCase();
+          return (txt.includes("tt") || txt.includes("stt")) &&
+                 (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
+        });
+        if (headerIdx === -1) return;
+
+        rows.forEach((tr, rIdx) => {
+          if (rIdx < headerIdx) return;
+          const rTxt = (tr.textContent || "").toLowerCase();
+          const isSummaryOrSig =
+            rTxt.includes("tổng số hssv") || rTxt.includes("tổng số bài") || rTxt.includes("danh sách có") ||
+            rTxt.includes("hưng yên, ngày") || rTxt.includes("giám thị") || rTxt.includes("người lập") ||
+            rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") || rTxt.includes("phòng kt") ||
+            rTxt.includes("ban giám hiệu") || rTxt.includes("giáo viên nhập") || rTxt.includes("hiệu trưởng");
+          if (isSummaryOrSig) return;
+
+          tr.querySelectorAll("th, td").forEach((cell, cIdx, allCells) => {
+            cell.style.setProperty("border", "0.75pt solid #000000", "important");
+            cell.style.setProperty("padding", "2pt 3pt", "important");
+            if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2 || cIdx === allCells.length - 1)) {
+              cell.style.setProperty("white-space", "nowrap", "important");
+            }
+          });
+        });
+      });
+
+      return isExcel
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return s;
+    }
+  }
+
+  const wOpen = window.open;
+  window.open = function(...args) {
+    const w = wOpen.apply(this, args);
+    if (w && w.document) {
+      const wWrite = w.document.write.bind(w.document);
+      w.document.write = function(str) { return wWrite(stripBoxes(str)); };
+    }
+    return w;
+  };
+
+  const B = window.Blob;
+  window.Blob = function(parts, opts) {
+    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        return new B([stripBoxes(joined)], opts);
+      }
+    }
+    return new B(parts, opts);
+  };
+  window.Blob.prototype = B.prototype;
+})();
+</script>
 
 </body>
 </html>
