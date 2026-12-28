@@ -19836,6 +19836,41 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 })();
 </script>
 
+<script>
+(function connectAllTabsToUnifiedOfficeFormatter() {
+  if (typeof window.__cdhyFormatOfficeHtml !== "function") return;
+
+  // 1. Kết nối mọi kênh xuất qua Blob (Tab 1 DS SV, Tab 7 Giờ giảng...)
+  const OrigBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    const t = (opts && opts.type ? opts.type : "").toLowerCase();
+    if (Array.isArray(parts) && parts.length > 0 && !parts._cdhyFormatted) {
+      const joined = parts.map(p => (typeof p === "string" ? p : "")).join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{") && (t.includes("word") || t.includes("excel") || t.includes("spreadsheetml"))) {
+        const isExcel = t.includes("excel") || t.includes("spreadsheetml");
+        const out = window.__cdhyFormatOfficeHtml(joined, isExcel ? "EXCEL" : "WORD");
+        const b = new OrigBlob(["\ufeff" + out], opts);
+        return b;
+      }
+    }
+    return new OrigBlob(parts, opts);
+  };
+  window.Blob.prototype = OrigBlob.prototype;
+
+  // 2. Kết nối mọi kênh In trực tiếp (window.open)
+  const origOpen = window.open;
+  window.open = function(...args) {
+    const w = origOpen.apply(this, args);
+    if (w && w.document) {
+      const origWrite = w.document.write.bind(w.document);
+      w.document.write = function(s) {
+        return origWrite(window.__cdhyFormatOfficeHtml(s, "PRINT"));
+      };
+    }
+    return w;
+  };
+})();
+</script>
 
 </body>
 </html>
