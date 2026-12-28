@@ -7498,7 +7498,131 @@ function sanitizeDownloadFilename(filename) {
 }
 function triggerBlobDownload(content, mimeType, filename) {
   const safeName = sanitizeDownloadFilename(filename);
-  const blob = new Blob(["\ufeff" + content], { type: mimeType });
+  let finalContent = String(content || "");
+  const mType = String(mimeType || "").toLowerCase();
+  const fLow = safeName.toLowerCase();
+
+  // Tự động chuẩn hóa thể thức văn bản cho TẤT CẢ file Word (.doc) và Excel (.xls) trên toàn bộ 8 Tab
+  if (finalContent.includes("<table") && !finalContent.trim().startsWith("{") && (mType.includes("word") || mType.includes("excel") || fLow.endsWith(".doc") || fLow.endsWith(".xls"))) {
+    const isExcel = mType.includes("excel") || fLow.endsWith(".xls");
+
+    // 1. Bỏ dòng Số hiệu dưới Quốc hiệu (Số: ....../BĐ-CĐHY, ĐKT-CĐHY, BĐGG-CĐHY...)
+    finalContent = finalContent.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY\s*<\/[^>]+>/gi, "");
+    finalContent = finalContent.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY/gi, "");
+
+    // 2. Gộp Mã SV bị ngắt 2 dòng (K66B + CĐCN001) thành 1 dòng ngang duy nhất
+    finalContent = finalContent.replace(/(K\d+[A-Z]*)(?:\s|<\/?div[^>]*>|<\/?span[^>]*>|<br\s*\/?>)+([A-Z]{2,}\d+)/gi, "$1 $2");
+
+    // 3. Xóa bỏ các quy tắc border mặc định trong thẻ <style> gốc để Word/Excel không tô viền Quốc hiệu
+    finalContent = finalContent.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
+      const noBorderCss = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
+      return `<style>${noBorderCss}</style>`;
+    });
+
+    try {
+      const doc = new DOMParser().parseFromString(finalContent, "text/html");
+      let maxCols = 0;
+
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        rows.forEach(r => {
+          const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
+          if (cols > maxCols) maxCols = cols;
+        });
+
+        // Tìm dòng tiêu đề cột bảng dữ liệu thực sự (STT / TT + Mã SV / Họ và tên / SBD / Nhà giáo)
+        const headerIdx = rows.findIndex(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("stt") || t.includes("tt")) &&
+                 (t.includes("mã sv") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
+        });
+
+        // Bảng Quốc hiệu (UBND... | CỘNG HÒA...), Tiêu đề, Thông tin lớp, Chữ ký -> Bỏ viền 100%
+        if (headerIdx === -1) {
+          tbl.setAttribute("border", "0");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+          tbl.querySelectorAll("tr, th, td").forEach(c => {
+            c.setAttribute("border", "0");
+            c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important;";
+          });
+          return;
+        }
+
+        // Bảng dữ liệu chính:
+        tbl.setAttribute("border", "0");
+        tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none;";
+
+        const fSize = maxCols >= 15 ? "8pt" : maxCols >= 10 ? "9pt" : "11pt";
+        const pad = maxCols >= 15 ? "1.5pt 1.5pt" : maxCols >= 10 ? "2pt 2pt" : "2.5pt 4pt";
+
+        rows.forEach((tr, rIdx) => {
+          const rTxt = (tr.textContent || "").toLowerCase();
+          const isBottomSig = rIdx > headerIdx && (
+            rTxt.includes("hưng yên, ngày") || rTxt.includes("giáo viên") || rTxt.includes("giảng viên") ||
+            rTxt.includes("người lập") || rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") ||
+            rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") || rTxt.includes("hiệu trưởng") ||
+            rTxt.includes("giám thị") || rTxt.includes("tổng số") || rTxt.includes("danh sách có")
+          );
+
+          tr.querySelectorAll("th, td").forEach((cell, cIdx) => {
+            if (rIdx < headerIdx || isBottomSig) {
+              cell.setAttribute("border", "0");
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("border-style", "none", "important");
+              cell.style.setProperty("mso-border-alt", "none", "important");
+              cell.style.setProperty("padding", "2pt 3pt", "important");
+              if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
+            } else {
+              cell.style.setProperty("border", "0.5pt solid #000000", "important");
+              cell.style.setProperty("padding", pad, "important");
+              cell.style.setProperty("font-size", fSize, "important");
+              cell.style.setProperty("line-height", "1.12", "important");
+              cell.style.setProperty("vertical-align", "middle", "important");
+
+              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
+                cell.style.setProperty("white-space", "nowrap", "important");
+                cell.style.setProperty("mso-number-format", "'\\@'", "important");
+              }
+            }
+          });
+        });
+      });
+
+      const isLandscape = maxCols >= 10;
+      const pageCss = isLandscape
+        ? `@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 20pt 20pt 20pt 20pt; }
+           @page { size: A4 landscape; margin: 8mm; }
+           div.WordSection1 { page: WordSection1; width: 100%; max-width: 798pt; }`
+        : `@page WordSection1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 28pt 32pt 28pt 32pt; }
+           @page { size: A4 portrait; margin: 10mm 12mm; }
+           div.WordSection1 { page: WordSection1; width: 100%; max-width: 530pt; }`;
+
+      const styleTag = doc.createElement("style");
+      styleTag.textContent = `
+        ${pageCss}
+        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; }
+        table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+      `;
+      if (doc.head) doc.head.appendChild(styleTag);
+
+      if (doc.body && !doc.body.querySelector(".WordSection1")) {
+        const sec = doc.createElement("div");
+        sec.className = "WordSection1";
+        while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
+        doc.body.appendChild(sec);
+      }
+
+      if (isExcel) {
+        const excelXml = `<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation="${isLandscape ? "Landscape" : "Portrait"}"/><x:PageMargins x:Left="0.3" x:Right="0.3" x:Top="0.4" x:Bottom="0.4"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
+        finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${excelXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
+      } else {
+        const wordXml = `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>95</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`;
+        finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${wordXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
+      }
+    } catch (e) {}
+  }
+
+  const blob = new Blob(["\ufeff" + finalContent], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -7511,6 +7635,7 @@ function triggerBlobDownload(content, mimeType, filename) {
     URL.revokeObjectURL(url);
   }, 10000);
 }
+
 
 function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename, totalCols = 12, isLandscape = true) {
   const leftSpan = Math.max(3, Math.floor(totalCols / 2));
@@ -17937,133 +18062,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = OrigBlobRef.prototype;
 })();
 </script>
-<script>
-(function finalCleanupDocExportAndPrint() {
-  function finalPolishHtml(rawHtml, isExcel) {
-    let html = String(rawHtml || "");
-    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
 
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, "text/html");
-
-      // 1. Nếu có từ 2 cụm Quốc hiệu ("UBND TỈNH HƯNG YÊN") trở lên -> Xóa bỏ cụm bị lặp thừa ở trên cùng
-      const qhTables = Array.from(doc.querySelectorAll("table")).filter(t =>
-        (t.textContent || "").toUpperCase().includes("UBND TỈNH HƯNG YÊN") && t.rows.length <= 3
-      );
-      if (qhTables.length >= 2) {
-        qhTables[0].remove();
-      }
-
-      // 2. Xóa bỏ viền của tất cả các dòng nằm TRÊN dòng tiêu đề bảng ("TT | SBD | Họ và tên")
-      //    và kẻ viền đen sắc nét cho bảng dữ liệu HSSV bên dưới
-      doc.querySelectorAll("table").forEach(tbl => {
-        const rows = Array.from(tbl.querySelectorAll("tr"));
-        const headerIdx = rows.findIndex(tr => {
-          const txt = (tr.textContent || "").toLowerCase();
-          return (txt.includes("tt") || txt.includes("stt")) &&
-                 (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("nhà giáo") || txt.includes("sbd"));
-        });
-
-        if (headerIdx === -1) {
-          rows.forEach(tr => {
-            tr.querySelectorAll("th, td").forEach(c => {
-              c.style.setProperty("border", "none", "important");
-              c.style.setProperty("vertical-align", "top", "important");
-            });
-          });
-          return;
-        }
-
-        rows.forEach((tr, rIdx) => {
-          const trTxt = (tr.textContent || "").toLowerCase();
-          const cells = Array.from(tr.querySelectorAll("th, td"));
-
-          // Phần đầu trên dòng tiêu đề cột -> Không kẻ khung
-          if (rIdx < headerIdx) {
-            cells.forEach(c => {
-              c.style.setProperty("border", "none", "important");
-              c.style.setProperty("padding", "1.5pt 3pt", "important");
-            });
-            return;
-          }
-
-          // Phần tổng kết & chữ ký cuối bảng -> Không kẻ khung, căn ngang hàng trên
-          const isBottomSig = rIdx > headerIdx && (
-            trTxt.includes("danh sách có") || trTxt.includes("tổng số") || trTxt.includes("hưng yên, ngày") ||
-            trTxt.includes("giám thị") || trTxt.includes("người lập") || trTxt.includes("trưởng khoa") ||
-            trTxt.includes("phòng đào tạo") || trTxt.includes("phòng kt") || trTxt.includes("ban giám hiệu") ||
-            trTxt.includes("giáo viên nhập") || trTxt.includes("hiệu trưởng")
-          );
-          if (isBottomSig) {
-            cells.forEach(c => {
-              c.style.setProperty("border", "none", "important");
-              c.style.setProperty("vertical-align", "top", "important");
-              c.style.setProperty("padding", "4pt 3pt 1pt 3pt", "important");
-            });
-            return;
-          }
-
-          // Bảng dữ liệu chính -> Kẻ viền đen 0.5pt chuẩn Excel/Word/In, giữ Mã SV & Ghi chú 1 dòng
-          cells.forEach((c, cIdx) => {
-            c.style.setProperty("border", "0.5pt solid #000000", "important");
-            c.style.setProperty("padding", "2pt 3pt", "important");
-            c.style.setProperty("vertical-align", "middle", "important");
-            if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2 || cIdx === cells.length - 1)) {
-              c.style.setProperty("white-space", "nowrap", "important");
-            }
-          });
-        });
-      });
-
-      const lockStyle = doc.createElement("style");
-      lockStyle.textContent = `
-        @page { margin: 0 !important; }
-        body { font-family: "Times New Roman", Times, serif !important; padding: 8mm 12mm !important; margin: 0 !important; color: #000 !important; }
-        table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
-      `;
-      if (doc.head) doc.head.appendChild(lockStyle);
-
-      // Giữ nguyên khai báo chuẩn Microsoft Excel/Word ở thẻ <html> để mở file mượt mà
-      if (isExcel) {
-        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`;
-      }
-      return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return html;
-    }
-  }
-
-  // 1. In trực tiếp (window.open)
-  const prevWinOpen = window.open;
-  window.open = function(...args) {
-    const w = prevWinOpen.apply(this, args);
-    if (w && w.document) {
-      const prevWrite = w.document.write.bind(w.document);
-      w.document.write = function(str) {
-        const stripped = String(str || "").replace(/function formatAllRows\(\)[\s\S]*?formatAllRows\(\);/g, "");
-        return prevWrite(finalPolishHtml(stripped, false));
-      };
-    }
-    return w;
-  };
-
-  // 2. Xuất Excel & Xuất Word (window.Blob)
-  const PrevBlob = window.Blob;
-  window.Blob = function(parts, options) {
-    const type = (options && options.type ? options.type : "").toLowerCase();
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        const isExcel = type.includes("excel") || type.includes("spreadsheetml") || joined.includes("office:excel");
-        return new PrevBlob([finalPolishHtml(joined, isExcel)], options);
-      }
-    }
-    return new PrevBlob(parts, options);
-  };
-  window.Blob.prototype = PrevBlob.prototype;
-})();
-</script>
 <script>
 (function initKhaoThiSnapshotVault() {
   const STORAGE_KEY = "cdhy_kt_snapshots_v1";
@@ -18382,64 +18381,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(mountKhaoThiSaveButtons, 300);
 })();
 </script>
-<script>
-(function stripTopDivBordersOnPrintAndExport() {
-  function removeTopHeaderBorders(htmlStr) {
-    let html = String(htmlStr || "");
-    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
-    try {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      // Tìm tất cả các khối div, p, h1-h4, span, table nằm PHÍA TRÊN bảng dữ liệu chính và xóa sạch viền khung
-      const dataTable = Array.from(doc.querySelectorAll("table")).find(t => {
-        const txt = (t.textContent || "").toLowerCase();
-        return (txt.includes("tt") || txt.includes("stt")) &&
-               (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
-      });
 
-      doc.querySelectorAll("div, p, h1, h2, h3, h4, span").forEach(el => {
-        // Nếu phần tử nằm trước bảng dữ liệu chính (hoặc không nằm trong bảng dữ liệu) -> xóa viền
-        if (!dataTable || (el.compareDocumentPosition(dataTable) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          if (!el.closest("table") || el.closest("table") !== dataTable) {
-            el.style.setProperty("border", "none", "important");
-            el.style.setProperty("border-top", "none", "important");
-            el.style.setProperty("border-bottom", "none", "important");
-            el.style.setProperty("border-left", "none", "important");
-            el.style.setProperty("border-right", "none", "important");
-          }
-        }
-      });
-
-      return html.includes("office:excel")
-        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
-        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return html;
-    }
-  }
-
-  const curOpen = window.open;
-  window.open = function(...args) {
-    const w = curOpen.apply(this, args);
-    if (w && w.document) {
-      const curWrite = w.document.write.bind(w.document);
-      w.document.write = function(s) { return curWrite(removeTopHeaderBorders(s)); };
-    }
-    return w;
-  };
-
-  const CurBlob = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new CurBlob([removeTopHeaderBorders(joined)], opts);
-      }
-    }
-    return new CurBlob(parts, opts);
-  };
-  window.Blob.prototype = CurBlob.prototype;
-})();
-</script>
 <script>
 (function hideExamPaperCodeColumnEverywhere() {
   // 1. Hàm tự động ẩn/xóa cột "Mã đề thi / Đề thi số" trong một tài liệu (cả trên màn hình lẫn trang In/Word/Excel)
@@ -18520,188 +18462,8 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = PrevBlob.prototype;
 })();
 </script>
-<script>
-(function nukeAllHeaderTableBordersForever() {
-  function cleanNonDataBorders(htmlStr) {
-    let html = String(htmlStr || "");
-    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
-    try {
-      const isExcel = html.includes("office:excel");
-      const doc = new DOMParser().parseFromString(html, "text/html");
 
-      // 1. Xóa sạch viền của MỌI thẻ div, p, h1-h4, span ngoài bảng
-      doc.querySelectorAll("div, p, h1, h2, h3, h4, span").forEach(el => {
-        if (!el.closest("table")) {
-          el.style.setProperty("border", "none", "important");
-        }
-      });
 
-      // 2. Duyệt tất cả thẻ <table>:
-      //    - Bảng nào KHÔNG chứa dòng tiêu đề cột ("TT / STT" + "Họ và tên / SBD / Nhà giáo") -> XÓA SẠCH VIỀN TOÀN BỘ BẢNG ĐÓ (kể cả bảng tiêu đề DANH SÁCH, bảng Tên MH, bảng Hình thức thi, bảng Quốc hiệu, bảng Chữ ký)
-      //    - Bảng nào LÀ bảng dữ liệu chính -> Chỉ kẻ viền từ dòng tiêu đề cột trở xuống (bỏ qua dòng chữ ký cuối nếu có)
-      doc.querySelectorAll("table").forEach(tbl => {
-        const rows = Array.from(tbl.querySelectorAll("tr"));
-        const headerIdx = rows.findIndex(tr => {
-          const txt = (tr.textContent || "").toLowerCase();
-          return (txt.includes("tt") || txt.includes("stt")) &&
-                 (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
-        });
-
-        if (headerIdx === -1) {
-          tbl.style.setProperty("border", "none", "important");
-          tbl.removeAttribute("border");
-          tbl.querySelectorAll("tr, th, td").forEach(el => {
-            el.style.setProperty("border", "none", "important");
-            el.removeAttribute("border");
-          });
-          return;
-        }
-
-        // Bảng dữ liệu chính: Xóa viền mọi dòng nằm phía trên dòng tiêu đề cột
-        tbl.style.setProperty("border", "none", "important");
-        tbl.removeAttribute("border");
-        rows.forEach((tr, rIdx) => {
-          const rTxt = (tr.textContent || "").toLowerCase();
-          const isBottomRow = rIdx > headerIdx && (
-            rTxt.includes("danh sách có") || rTxt.includes("tổng số") || rTxt.includes("hưng yên, ngày") ||
-            rTxt.includes("giám thị") || rTxt.includes("người lập") || rTxt.includes("trưởng khoa") ||
-            rTxt.includes("phòng đào tạo") || rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") ||
-            rTxt.includes("giáo viên nhập") || rTxt.includes("hiệu trưởng")
-          );
-          tr.querySelectorAll("th, td").forEach(cell => {
-            if (rIdx < headerIdx || isBottomRow) {
-              cell.style.setProperty("border", "none", "important");
-              cell.removeAttribute("border");
-            } else {
-              cell.style.setProperty("border", "0.75pt solid #000000", "important");
-            }
-          });
-        });
-      });
-
-      return isExcel
-        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
-        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return html;
-    }
-  }
-
-  // Bọc lớp ngoài cùng cho cả In trực tiếp (window.open) và Xuất Word / Excel (window.Blob)
-  const topOpen = window.open;
-  window.open = function(...args) {
-    const w = topOpen.apply(this, args);
-    if (w && w.document) {
-      const topWrite = w.document.write.bind(w.document);
-      w.document.write = function(s) { return topWrite(cleanNonDataBorders(s)); };
-    }
-    return w;
-  };
-
-  const TopBlob = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new TopBlob([cleanNonDataBorders(joined)], opts);
-      }
-    }
-    return new TopBlob(parts, opts);
-  };
-  window.Blob.prototype = TopBlob.prototype;
-})();
-</script>
-<script>
-(function absoluteStripBoxBorders() {
-  function stripBoxes(htmlStr) {
-    let s = String(htmlStr || "");
-    if (!s.includes("<table") || s.trim().startsWith("{")) return s;
-
-    // 1. Xóa sạch mọi quy tắc border: 1px solid ... bên trong các thẻ <style> gốc của biểu mẫu in
-    s = s.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(match, cssBody) {
-      const cleanedCss = cssBody.replace(/border(?:-(?:top|bottom|left|right))?\s*:\s*[^;\}]+;?/gi, "");
-      return `<style>${cleanedCss}</style>`;
-    });
-
-    // 2. Xóa sạch thuộc tính border="..." và style="...border..." trên các dòng không phải bảng dữ liệu chính
-    try {
-      const isExcel = s.includes("office:excel");
-      const doc = new DOMParser().parseFromString(s, "text/html");
-
-      // Gỡ toàn bộ border inline trên mọi thẻ ngoài bảng dữ liệu
-      doc.querySelectorAll("*").forEach(el => {
-        if (el.tagName === "STYLE" || el.tagName === "SCRIPT") return;
-        el.removeAttribute("border");
-        if (el.style) {
-          el.style.border = "none";
-          el.style.borderTop = "none";
-          el.style.borderBottom = "none";
-          el.style.borderLeft = "none";
-          el.style.borderRight = "none";
-        }
-      });
-
-      // Chỉ kẻ lại khung viền đen cho duy nhất BẢNG DỮ LIỆU CHÍNH (từ dòng tiêu đề cột TT/SBD/Họ tên đến hết dòng sinh viên cuối cùng)
-      doc.querySelectorAll("table").forEach(tbl => {
-        const rows = Array.from(tbl.querySelectorAll("tr"));
-        const headerIdx = rows.findIndex(tr => {
-          const txt = (tr.textContent || "").toLowerCase();
-          return (txt.includes("tt") || txt.includes("stt")) &&
-                 (txt.includes("họ và tên") || txt.includes("họ tên") || txt.includes("sbd") || txt.includes("nhà giáo"));
-        });
-        if (headerIdx === -1) return;
-
-        rows.forEach((tr, rIdx) => {
-          if (rIdx < headerIdx) return;
-          const rTxt = (tr.textContent || "").toLowerCase();
-          const isSummaryOrSig =
-            rTxt.includes("tổng số hssv") || rTxt.includes("tổng số bài") || rTxt.includes("danh sách có") ||
-            rTxt.includes("hưng yên, ngày") || rTxt.includes("giám thị") || rTxt.includes("người lập") ||
-            rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") || rTxt.includes("phòng kt") ||
-            rTxt.includes("ban giám hiệu") || rTxt.includes("giáo viên nhập") || rTxt.includes("hiệu trưởng");
-          if (isSummaryOrSig) return;
-
-          tr.querySelectorAll("th, td").forEach((cell, cIdx, allCells) => {
-            cell.style.setProperty("border", "0.75pt solid #000000", "important");
-            cell.style.setProperty("padding", "2pt 3pt", "important");
-            if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2 || cIdx === allCells.length - 1)) {
-              cell.style.setProperty("white-space", "nowrap", "important");
-            }
-          });
-        });
-      });
-
-      return isExcel
-        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
-        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return s;
-    }
-  }
-
-  const wOpen = window.open;
-  window.open = function(...args) {
-    const w = wOpen.apply(this, args);
-    if (w && w.document) {
-      const wWrite = w.document.write.bind(w.document);
-      w.document.write = function(str) { return wWrite(stripBoxes(str)); };
-    }
-    return w;
-  };
-
-  const B = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new B([stripBoxes(joined)], opts);
-      }
-    }
-    return new B(parts, opts);
-  };
-  window.Blob.prototype = B.prototype;
-})();
-</script>
 <style>
   /* XÓA SẠCH MỌI VIỀN HỘP QUANH TIÊU ĐỀ, TÊN MÔN THI, HÌNH THỨC THI KHI IN TRỰC TIẾP TRÊN TRANG */
   @media print {
@@ -18794,221 +18556,9 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   });
 })();
 </script>
-<script>
-(function finalCleanTopHeaderAndSignatureTables() {
-  function sanitizeExportedDoc(rawHtml) {
-    let html = String(rawHtml || "");
-    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
 
-    try {
-      const isExcel = html.includes("office:excel");
-      const doc = new DOMParser().parseFromString(html, "text/html");
 
-      // 1. Gỡ bỏ quy tắc kẻ viền trên mọi bảng KHÔNG phải bảng danh sách thí sinh/dữ liệu
-      doc.querySelectorAll("table").forEach(tbl => {
-        const hasDataHeader = Array.from(tbl.querySelectorAll("tr")).some(tr => {
-          const t = (tr.textContent || "").toLowerCase();
-          return (t.includes("tt") || t.includes("stt")) &&
-                 (t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
-        });
 
-        if (!hasDataHeader) {
-          tbl.removeAttribute("border");
-          tbl.style.setProperty("border", "none", "important");
-          tbl.style.setProperty("mso-border-alt", "none", "important");
-          tbl.querySelectorAll("tr, th, td").forEach(cell => {
-            cell.removeAttribute("border");
-            cell.style.setProperty("border", "none", "important");
-            cell.style.setProperty("mso-border-alt", "none", "important");
-            cell.style.setProperty("vertical-align", "top", "important");
-          });
-        }
-      });
-
-      // 2. Xóa bỏ các thẻ <style> thừa chèn sau cùng ép viền lên mọi th, td
-      doc.querySelectorAll("style").forEach((st, idx) => {
-        if (idx > 0 && (st.textContent || "").includes("border: 1pt solid #000")) {
-          st.remove();
-        }
-      });
-
-      return isExcel
-        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
-        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return html;
-    }
-  }
-
-  // Ghi đè ở lớp ngoài cùng nhất cho In (window.open) và Word/Excel (Blob)
-  const wOpenFinal = window.open;
-  window.open = function(...args) {
-    const w = wOpenFinal.apply(this, args);
-    if (w && w.document) {
-      const wWriteFinal = w.document.write.bind(w.document);
-      w.document.write = function(s) { return wWriteFinal(sanitizeExportedDoc(s)); };
-    }
-    return w;
-  };
-
-  const BlobFinal = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new BlobFinal([sanitizeExportedDoc(joined)], opts);
-      }
-    }
-    return new BlobFinal(parts, opts);
-  };
-  window.Blob.prototype = BlobFinal.prototype;
-})();
-</script>
-<script>
-(function absoluteKillNonThTableBorders() {
-  const overrideCss = `
-    <style id="cdhyMasterBorderOverride">
-      @page { margin: 0 !important; }
-      body { font-family: "Times New Roman", Times, serif !important; padding: 8mm 12mm !important; margin: 0 !important; color: #000 !important; }
-      /* MỌI BẢNG KHÔNG CHỨA THẺ <th> (Bảng Quốc hiệu, Tiêu đề DANH SÁCH, Tên MH, Hình thức thi, Tổng số bài, Chữ ký) -> TUYỆT ĐỐI KHÔNG VIỀN */
-      table:not(:has(th)),
-      table:not(:has(th)) tr,
-      table:not(:has(th)) td {
-        border: none !important;
-        border-top: none !important;
-        border-bottom: none !important;
-        border-left: none !important;
-        border-right: none !important;
-        mso-border-alt: none !important;
-      }
-      /* DUY NHẤT BẢNG DỮ LIỆU CÓ THẺ <th> -> KẺ VIỀN ĐEN 0.75pt SẮC NÉT */
-      table:has(th) {
-        width: 100% !important;
-        border-collapse: collapse !important;
-      }
-      table:has(th) th,
-      table:has(th) td {
-        border: 0.75pt solid #000000 !important;
-        padding: 2pt 3pt !important;
-        vertical-align: middle !important;
-      }
-    </style>
-  `;
-
-  function injectMasterStyle(htmlStr) {
-    let s = String(htmlStr || "");
-    if (!s.includes("<table") || s.trim().startsWith("{")) return s;
-    // Gỡ bỏ các thẻ style cũ gây xung đột nếu có
-    s = s.replace(/<style id="cdhyMasterBorderOverride">[\s\S]*?<\/style>/gi, "");
-    if (s.includes("</head>")) {
-      return s.replace("</head>", overrideCss + "</head>");
-    }
-    return overrideCss + s;
-  }
-
-  // 1. Áp dụng cho In trực tiếp (window.open)
-  const wOpen = window.open;
-  window.open = function(...args) {
-    const w = wOpen.apply(this, args);
-    if (w && w.document) {
-      const wWrite = w.document.write.bind(w.document);
-      w.document.write = function(str) { return wWrite(injectMasterStyle(str)); };
-    }
-    return w;
-  };
-
-  // 2. Áp dụng cho Xuất Word & Xuất Excel (Blob)
-  const B = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new B([injectMasterStyle(joined)], opts);
-      }
-    }
-    return new B(parts, opts);
-  };
-  window.Blob.prototype = B.prototype;
-})();
-</script>
-<script>
-(function purgeInlineBordersOnNonStudentTables() {
-  function cleanHtmlFinal(rawHtml) {
-    let html = String(rawHtml || "");
-    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
-
-    try {
-      const isExcel = html.includes("office:excel");
-      const doc = new DOMParser().parseFromString(html, "text/html");
-
-      doc.querySelectorAll("table").forEach(tbl => {
-        const rows = Array.from(tbl.querySelectorAll("tr"));
-        // Nhận diện duy nhất Bảng Danh sách thí sinh (có cột "SBD" hoặc "Họ và tên HSSV" hoặc "Nhà giáo")
-        const isStudentTable = rows.some(tr => {
-          const t = (tr.textContent || "").toLowerCase();
-          return (t.includes("sbd") && t.includes("họ và tên")) ||
-                 (t.includes("mã sv") && t.includes("họ và tên")) ||
-                 (t.includes("nhà giáo") && t.includes("học phần"));
-        });
-
-        if (!isStudentTable) {
-          // Xóa sạch mọi thuộc tính border và style inline trên bảng đầu trang & bảng cuối trang
-          tbl.removeAttribute("border");
-          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important;";
-          tbl.querySelectorAll("tr, th, td").forEach(el => {
-            el.removeAttribute("border");
-            el.style.removeProperty("border");
-            el.style.removeProperty("border-top");
-            el.style.removeProperty("border-bottom");
-            el.style.removeProperty("border-left");
-            el.style.removeProperty("border-right");
-            el.style.setProperty("border", "none", "important");
-            el.style.setProperty("mso-border-alt", "none", "important");
-          });
-        } else {
-          // Bảng danh sách thí sinh: Đảm bảo kẻ viền đen sắc nét 100%
-          tbl.querySelectorAll("th, td").forEach(cell => {
-            cell.style.setProperty("border", "0.75pt solid #000000", "important");
-            cell.style.setProperty("padding", "2pt 3pt", "important");
-          });
-        }
-      });
-
-      return isExcel
-        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
-        : "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
-    } catch (e) {
-      return html;
-    }
-  }
-
-  // Can thiệp ở lớp ngoài cùng nhất cho In trực tiếp (window.open)
-  const lastWinOpen = window.open;
-  window.open = function(...args) {
-    const w = lastWinOpen.apply(this, args);
-    if (w && w.document) {
-      const lastDocWrite = w.document.write.bind(w.document);
-      w.document.write = function(s) {
-        return lastDocWrite(cleanHtmlFinal(s));
-      };
-    }
-    return w;
-  };
-
-  // Can thiệp ở lớp ngoài cùng nhất cho Xuất Word & Xuất Excel (Blob)
-  const LastBlob = window.Blob;
-  window.Blob = function(parts, opts) {
-    if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === "string") {
-      const joined = parts.join("");
-      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
-        return new LastBlob([cleanHtmlFinal(joined)], opts);
-      }
-    }
-    return new LastBlob(parts, opts);
-  };
-  window.Blob.prototype = LastBlob.prototype;
-})();
-</script>
 <script>
 (function hookIframeSrcdocForCleanPrint() {
   function stripNonStudentBorders(rawHtml) {
@@ -20260,10 +19810,6 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   setTimeout(mountManualEqualSplitBtn, 300);
 })();
 </script>
-
-
-
-
 
 
 </body>
