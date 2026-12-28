@@ -7520,7 +7520,6 @@ function triggerBlobDownload(content, mimeType, filename) {
       let maxCols = 0;
 
       doc.querySelectorAll("table").forEach(tbl => {
-        // Gỡ bỏ mọi chiều rộng cứng (min-width: 1100px...) gây tràn lề phải
         tbl.removeAttribute("width");
         tbl.style.removeProperty("min-width");
         tbl.style.removeProperty("width");
@@ -7540,7 +7539,7 @@ function triggerBlobDownload(content, mimeType, filename) {
         // Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Bỏ viền 100%
         if (headerIdx === -1) {
           tbl.setAttribute("border", "0");
-          tbl.style.cssText = "width:100% !important; max-width:100% !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+          tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
           tbl.querySelectorAll("tr, th, td").forEach(c => {
             c.setAttribute("border", "0");
             c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important;";
@@ -7548,12 +7547,12 @@ function triggerBlobDownload(content, mimeType, filename) {
           return;
         }
 
-        // Bảng dữ liệu chính: Ép vừa khít 100% chiều ngang trang giấy (không tràn 2 bên)
+        // Bảng dữ liệu chính: Cỡ chữ & đệm ô tự động co gọn tuyệt đối theo số cột
         tbl.setAttribute("border", "0");
-        tbl.style.cssText = "width:100% !important; max-width:100% !important; border-collapse:collapse; border:none; border-style:none;";
+        tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none;";
 
-        const fSize = maxCols >= 15 ? "7.5pt" : maxCols >= 9 ? "8.5pt" : "10.5pt";
-        const pad = maxCols >= 15 ? "1.5pt 1pt" : maxCols >= 9 ? "2pt 1.5pt" : "2.5pt 3pt";
+        const fSize = maxCols >= 14 ? "7pt" : maxCols >= 9 ? "8.5pt" : "10.5pt";
+        const pad = maxCols >= 14 ? "1pt 1pt" : maxCols >= 9 ? "1.5pt 1.5pt" : "2.5pt 3pt";
 
         rows.forEach((tr, rIdx) => {
           const rTxt = (tr.textContent || "").toLowerCase();
@@ -7577,21 +7576,24 @@ function triggerBlobDownload(content, mimeType, filename) {
               cell.style.setProperty("padding", "2pt 3pt", "important");
               if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
             } else {
-              // Gộp Mã SV 2 dòng thành 1 dòng ngang duy nhất trực tiếp trên DOM
+              // Gộp Mã SV thành 1 dòng ngang duy nhất
               if (rIdx > headerIdx && cIdx === 1) {
-                const cleanCode = (cell.textContent || "").replace(/\s+/g, " ").trim();
-                cell.textContent = cleanCode;
+                cell.textContent = (cell.textContent || "").replace(/\s+/g, " ").trim();
               }
 
               cell.style.setProperty("border", "0.5pt solid #000000", "important");
               cell.style.setProperty("padding", pad, "important");
               cell.style.setProperty("font-size", fSize, "important");
-              cell.style.setProperty("line-height", "1.12", "important");
+              cell.style.setProperty("line-height", "1.1", "important");
               cell.style.setProperty("vertical-align", "middle", "important");
 
-              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2 || cIdx === 3)) {
+              // Chỉ giữ không xuống dòng cho Mã SV (cột 1) và Họ tên (cột 2); các cột còn lại (Ngày sinh, Ghi chú, Tiêu đề) tự xuống dòng gọn trong khung
+              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
                 cell.style.setProperty("white-space", "nowrap", "important");
                 cell.style.setProperty("mso-number-format", "'\\@'", "important");
+              } else {
+                cell.style.setProperty("white-space", "normal", "important");
+                cell.style.setProperty("word-wrap", "break-word", "important");
               }
             }
           });
@@ -7599,19 +7601,21 @@ function triggerBlobDownload(content, mimeType, filename) {
       });
 
       const isLandscape = maxCols >= 9;
+      // Khóa chặt kích thước bảng bằng cm (28.1cm cho khổ A4 Ngang 29.7cm) để Word không bao giờ kéo tràn lề 2 bên
+      const exactTableWidth = isLandscape ? "28.1cm" : "18.6cm";
       const pageCss = isLandscape
-        ? `@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 15pt 15pt 15pt 15pt; }
-           @page { size: A4 landscape; margin: 6mm; }
-           div.WordSection1 { page: WordSection1; width: 100%; max-width: 810pt; }`
-        : `@page WordSection1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 25pt 28pt 25pt 28pt; }
-           @page { size: A4 portrait; margin: 9mm 10mm; }
-           div.WordSection1 { page: WordSection1; width: 100%; max-width: 538pt; }`;
+        ? `@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 0.7cm 0.7cm 0.7cm 0.7cm; }
+           @page { size: A4 landscape; margin: 7mm; }
+           div.WordSection1 { page: WordSection1; width: ${exactTableWidth}; max-width: ${exactTableWidth}; margin: 0 auto; }`
+        : `@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 0.9cm 1.1cm 0.9cm 1.1cm; }
+           @page { size: A4 portrait; margin: 9mm 11mm; }
+           div.WordSection1 { page: WordSection1; width: ${exactTableWidth}; max-width: ${exactTableWidth}; margin: 0 auto; }`;
 
       const styleTag = doc.createElement("style");
       styleTag.textContent = `
         ${pageCss}
         body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: 0 !important; }
-        table { width: 100% !important; max-width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+        table { width: ${exactTableWidth} !important; max-width: ${exactTableWidth} !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
       `;
       if (doc.head) doc.head.appendChild(styleTag);
 
@@ -7626,7 +7630,7 @@ function triggerBlobDownload(content, mimeType, filename) {
         const excelXml = `<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation="${isLandscape ? "Landscape" : "Portrait"}"/><x:PageMargins x:Left="0.25" x:Right="0.25" x:Top="0.35" x:Bottom="0.35"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
         finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${excelXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
       } else {
-        const wordXml = `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>90</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`;
+        const wordXml = `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>95</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`;
         finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${wordXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
       }
     } catch (e) {}
@@ -7645,6 +7649,7 @@ function triggerBlobDownload(content, mimeType, filename) {
     URL.revokeObjectURL(url);
   }, 10000);
 }
+
 
 
 
