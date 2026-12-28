@@ -20409,6 +20409,221 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 })();
 </script>
 
+<script>
+(function masterAdministrativeFormatAllExports() {
+  function transformToOfficialAdminDoc(rawHtml, targetFormat) {
+    let html = String(rawHtml || "");
+    if (!html.includes("<table") || html.trim().startsWith("{")) return html;
+
+    // 1. Xóa sạch dòng Số hiệu dưới Quốc hiệu (Số: ....../BĐ-CĐHY, ĐKT-CĐHY, BĐGG-CĐHY)
+    html = html.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG)-CĐHY\s*<\/[^>]+>/gi, "");
+    html = html.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG)-CĐHY/gi, "");
+
+    // 2. Gộp mọi dạng Mã SV 2 dòng (K66B + CĐCN001) thành 1 dòng ngang duy nhất
+    html = html.replace(/(K\d+[A-Z]*)(?:\s|<\/?div[^>]*>|<\/?span[^>]*>|<br\s*\/?>)+([A-Z]{2,}\d+)/gi, "$1 $2");
+
+    // 3. Xóa sạch toàn bộ quy tắc border trong các thẻ <style> gốc của biểu mẫu
+    html = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
+      const cleaned = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
+      return `<style>${cleaned}</style>`;
+    });
+
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      let maxColsInDoc = 0;
+
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        rows.forEach(r => {
+          const cols = Array.from(r.children).reduce((sum, c) => sum + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
+          if (cols > maxColsInDoc) maxColsInDoc = cols;
+        });
+
+        // Tìm dòng tiêu đề cột dữ liệu thực sự (STT / TT + Mã SV / SBD / Họ và tên / Nhà giáo)
+        const headerIdx = rows.findIndex(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("stt") || t.includes("tt")) &&
+                 (t.includes("mã sv") || t.includes("sbd") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("nhà giáo"));
+        });
+
+        // Bảng Quốc hiệu / Tiêu đề / Chữ ký riêng -> Xóa tuyệt đối mọi đường viền
+        if (headerIdx === -1) {
+          tbl.setAttribute("border", "0");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important; border-style:none !important; mso-border-alt:none !important;";
+          tbl.querySelectorAll("tr, th, td").forEach(cell => {
+            cell.setAttribute("border", "0");
+            cell.style.setProperty("border", "none", "important");
+            cell.style.setProperty("border-style", "none", "important");
+            cell.style.setProperty("mso-border-alt", "none", "important");
+            cell.style.setProperty("vertical-align", "top", "important");
+          });
+          return;
+        }
+
+        // Bảng dữ liệu chính:
+        tbl.setAttribute("border", "0");
+        tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important; border-style:none !important;";
+
+        rows.forEach((tr, rIdx) => {
+          const rTxt = (tr.textContent || "").toLowerCase();
+          const isFooterOrSignature = rIdx > headerIdx && (
+            rTxt.includes("hưng yên, ngày") || rTxt.includes("giáo viên") || rTxt.includes("giảng viên") ||
+            rTxt.includes("người lập") || rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") ||
+            rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") || rTxt.includes("hiệu trưởng") ||
+            rTxt.includes("giám thị") || rTxt.includes("tổng số") || rTxt.includes("danh sách có")
+          );
+
+          const cells = Array.from(tr.querySelectorAll("th, td"));
+          cells.forEach((cell, cIdx) => {
+            // 1. Toàn bộ phần Quốc hiệu, Tiêu đề, Thông tin lớp/môn (trên dòng headerIdx) & phần Chữ ký cuối -> KHÔNG VIỀN
+            if (rIdx < headerIdx || isFooterOrSignature) {
+              cell.setAttribute("border", "0");
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("border-style", "none", "important");
+              cell.style.setProperty("mso-border-alt", "none", "important");
+              cell.style.setProperty("padding", "2pt 3pt", "important");
+              if (isFooterOrSignature) {
+                cell.style.setProperty("vertical-align", "top", "important");
+              }
+              return;
+            }
+
+            // 2. Dòng tiêu đề cột & Dòng dữ liệu HSSV -> Kẻ viền đen 0.5pt gọn gàng, vừa khít chiều ngang trang
+            cell.style.setProperty("border", "0.5pt solid #000000", "important");
+            cell.style.setProperty("padding", maxColsInDoc >= 11 ? "1.5pt 2pt" : "2.5pt 4pt", "important");
+            cell.style.setProperty("font-size", maxColsInDoc >= 11 ? "9pt" : "11pt", "important");
+            cell.style.setProperty("line-height", "1.15", "important");
+            cell.style.setProperty("vertical-align", "middle", "important");
+
+            if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
+              cell.style.setProperty("white-space", "nowrap", "important");
+              cell.style.setProperty("mso-number-format", "'\\@'", "important");
+            }
+          });
+        });
+      });
+
+      // Tự động chọn hướng giấy: Bảng >= 10 cột xuất Khổ Ngang A4 (Landscape), bảng <= 9 cột xuất Khổ Dọc A4 (Portrait)
+      const isLandscape = maxColsInDoc >= 10;
+      const pageSizeCss = isLandscape
+        ? "size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 0.9cm 0.9cm 0.9cm 0.9cm;"
+        : "size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.0cm 1.2cm 1.0cm 1.2cm;";
+      const maxWidthRule = isLandscape ? "max-width: 27.9cm !important;" : "max-width: 18.6cm !important;";
+
+      const masterCss = doc.createElement("style");
+      masterCss.textContent = `
+        @page WordSection1 { ${pageSizeCss} }
+        @page { ${pageSizeCss} }
+        div.WordSection1 { page: WordSection1; width: 100%; ${maxWidthRule} }
+        html, body {
+          font-family: "Times New Roman", Times, serif !important;
+          color: #000 !important;
+          margin: 0 !important;
+          padding: ${targetFormat === "PRINT" ? "8mm 10mm" : "0"} !important;
+          width: 100% !important;
+        }
+        table {
+          width: 100% !important;
+          ${maxWidthRule}
+          border-collapse: collapse !important;
+          font-family: "Times New Roman", Times, serif !important;
+        }
+      `;
+      if (doc.head) doc.head.appendChild(masterCss);
+
+      if (doc.body && !doc.body.querySelector(".WordSection1")) {
+        const wrapper = doc.createElement("div");
+        wrapper.className = "WordSection1";
+        while (doc.body.firstChild) {
+          wrapper.appendChild(doc.body.firstChild);
+        }
+        doc.body.appendChild(wrapper);
+      }
+
+      if (targetFormat === "EXCEL") {
+        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`;
+      }
+      if (targetFormat === "WORD") {
+        return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`;
+      }
+      return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // 1. Chặn tất cả các kênh tải file qua thẻ <a> (cả a.href lẫn a.setAttribute('href', ...))
+  function processDataUrlIfNeeded(urlStr) {
+    const str = String(urlStr || "");
+    if (!str.startsWith("data:")) return str;
+    if (!str.includes("ms-word") && !str.includes("ms-excel") && !str.includes("spreadsheetml") && !str.includes("text/html")) return str;
+
+    try {
+      const commaIdx = str.indexOf(",");
+      if (commaIdx === -1) return str;
+      const meta = str.slice(0, commaIdx);
+      const payload = str.slice(commaIdx + 1);
+      const rawHtml = meta.includes("base64")
+        ? decodeURIComponent(escape(atob(payload)))
+        : decodeURIComponent(payload);
+      if (!rawHtml.includes("<table")) return str;
+
+      const isExcel = meta.includes("excel") || meta.includes("spreadsheetml");
+      const formatted = transformToOfficialAdminDoc(rawHtml, isExcel ? "EXCEL" : "WORD");
+      return "data:" + (isExcel ? "application/vnd.ms-excel" : "application/msword") + ";charset=utf-8," + encodeURIComponent("\ufeff" + formatted);
+    } catch (e) {
+      return str;
+    }
+  }
+
+  const origSetAttr = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function(name, value) {
+    if (this.tagName === "A" && String(name).toLowerCase() === "href") {
+      return origSetAttr.call(this, name, processDataUrlIfNeeded(value));
+    }
+    return origSetAttr.call(this, name, value);
+  };
+
+  const aHrefDesc = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, "href");
+  if (aHrefDesc && aHrefDesc.set) {
+    Object.defineProperty(HTMLAnchorElement.prototype, "href", {
+      get: aHrefDesc.get,
+      set: function(val) {
+        return aHrefDesc.set.call(this, processDataUrlIfNeeded(val));
+      },
+      configurable: true
+    });
+  }
+
+  // 2. Chặn tất cả các kênh tải file qua Blob (Word & Excel)
+  const MasterBlob = window.Blob;
+  window.Blob = function(parts, opts) {
+    const type = (opts && opts.type ? opts.type : "").toLowerCase();
+    if (Array.isArray(parts) && parts.length > 0) {
+      const joined = parts.join("");
+      if (joined.includes("<table") && !joined.trim().startsWith("{")) {
+        const isExcel = type.includes("excel") || type.includes("spreadsheetml") || joined.includes("office:excel");
+        return new MasterBlob([transformToOfficialAdminDoc(joined, isExcel ? "EXCEL" : "WORD")], opts);
+      }
+    }
+    return new MasterBlob(parts, opts);
+  };
+  window.Blob.prototype = MasterBlob.prototype;
+
+  // 3. Chặn tất cả các kênh In trực tiếp (window.open)
+  const masterOpen = window.open;
+  window.open = function(...args) {
+    const w = masterOpen.apply(this, args);
+    if (w && w.document) {
+      const masterWrite = w.document.write.bind(w.document);
+      w.document.write = function(s) {
+        return masterWrite(transformToOfficialAdminDoc(s, "PRINT"));
+      };
+    }
+    return w;
+  };
+})();
+</script>
 
 
 </body>
