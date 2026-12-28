@@ -7513,26 +7513,34 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     let maxCols = 0;
 
     doc.querySelectorAll("table").forEach(tbl => {
+      Array.from(tbl.querySelectorAll("tr")).forEach(r => {
+        const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
+        if (cols > maxCols) maxCols = cols;
+      });
+    });
+
+    const isLandscape = maxCols >= 9;
+    // Chuẩn lề Nghị định 30/2020/NĐ-CP: Trên 2cm, Dưới 2cm, Trái 3cm, Phải 2cm
+    // Chiều rộng khả dụng bên trong lề: A4 Ngang = 24.7cm | A4 Dọc = 16.0cm
+    const innerWidthCm = isLandscape ? "24.7cm" : "16.0cm";
+
+    doc.querySelectorAll("table").forEach(tbl => {
       tbl.removeAttribute("width");
       tbl.style.removeProperty("min-width");
       tbl.style.removeProperty("width");
       tbl.style.removeProperty("max-width");
 
       const rows = Array.from(tbl.querySelectorAll("tr"));
-      rows.forEach(r => {
-        const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
-        if (cols > maxCols) maxCols = cols;
-      });
-
       const headerIdx = rows.findIndex(tr => {
         const t = (tr.textContent || "").toLowerCase();
         return (t.includes("stt") || t.includes("tt")) &&
                (t.includes("mã") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
       });
 
+      // 1. Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Bỏ viền 100%, trải đều đúng bằng innerWidthCm
       if (headerIdx === -1) {
         tbl.setAttribute("border", "0");
-        tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+        tbl.style.cssText = "width:" + innerWidthCm + " !important; max-width:" + innerWidthCm + " !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
         tbl.querySelectorAll("tr, th, td").forEach(c => {
           c.removeAttribute("width");
           c.setAttribute("border", "0");
@@ -7541,11 +7549,45 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
         return;
       }
 
+      // 2. Bảng dữ liệu chính: Tính trọng số từng cột để chia tỷ lệ 100% không bao giờ tràn lề
       tbl.setAttribute("border", "0");
-      tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none;";
+      tbl.style.cssText = "width:" + innerWidthCm + " !important; max-width:" + innerWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none;";
 
-      const fSize = maxCols >= 14 ? "7pt" : maxCols >= 9 ? "8.5pt" : "10.5pt";
-      const pad = maxCols >= 14 ? "1pt 1pt" : maxCols >= 9 ? "1.5pt 1.5pt" : "2.5pt 3pt";
+      const sampleDataRow = rows.slice(headerIdx + 1).find(r => {
+        const t = (r.textContent || "").toLowerCase();
+        return r.children.length >= 4 && !t.includes("tổng hợp") && !t.includes("danh sách gồm");
+      }) || rows[headerIdx];
+
+      const colCount = sampleDataRow ? sampleDataRow.children.length : maxCols;
+      const headLabels = Array.from(rows[headerIdx].children).map(c => (c.textContent || "").toLowerCase().trim());
+
+      const weights = [];
+      for (let c = 0; c < colCount; c++) {
+        const lbl = headLabels[c] || "";
+        if (c === 0 || lbl === "stt" || lbl === "tt") weights.push(2.2);
+        else if (c === 1 && (lbl.includes("mã") || lbl.includes("sbd"))) weights.push(6.8);
+        else if (c === 2 && (lbl.includes("họ") || lbl.includes("tên") || lbl.includes("nhà giáo"))) weights.push(11.5);
+        else if (lbl.includes("học phần") || lbl.includes("mô-đun") || lbl.includes("hoạt động")) weights.push(13.0);
+        else if (lbl.includes("ngày sinh") || lbl.includes("lớp")) weights.push(5.5);
+        else if (c === colCount - 1 && (lbl.includes("ghi chú") || lbl.includes("căn cứ") || lbl.includes("điều kiện"))) weights.push(7.5);
+        else weights.push(3.2);
+      }
+      const sumWeight = weights.reduce((a, b) => a + b, 0) || 1;
+      const colPercents = weights.map(w => ((w / sumWeight) * 100).toFixed(2) + "%");
+
+      const oldCg = tbl.querySelector("colgroup");
+      if (oldCg) oldCg.remove();
+      const cg = doc.createElement("colgroup");
+      colPercents.forEach(pct => {
+        const colEl = doc.createElement("col");
+        colEl.style.width = pct;
+        colEl.setAttribute("width", pct);
+        cg.appendChild(colEl);
+      });
+      tbl.insertBefore(cg, tbl.firstChild);
+
+      const fSize = colCount >= 15 ? "6.5pt" : colCount >= 11 ? "7.5pt" : colCount >= 9 ? "8.5pt" : "10.5pt";
+      const pad = colCount >= 15 ? "1pt 1pt" : colCount >= 9 ? "1.5pt 1.5pt" : "2.5pt 3pt";
 
       rows.forEach((tr, rIdx) => {
         const rTxt = (tr.textContent || "").toLowerCase();
@@ -7553,10 +7595,11 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
           rTxt.includes("hưng yên, ngày") || rTxt.includes("giáo viên") || rTxt.includes("giảng viên") ||
           rTxt.includes("người lập") || rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") ||
           rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") || rTxt.includes("hiệu trưởng") ||
-          rTxt.includes("giám thị") || rTxt.includes("tổng số") || rTxt.includes("danh sách có")
+          rTxt.includes("giám thị") || rTxt.includes("tổng số") || rTxt.includes("danh sách gồm") || rTxt.includes("tổng hợp kết quả")
         );
 
-        tr.querySelectorAll("th, td").forEach((cell, cIdx) => {
+        const cells = Array.from(tr.querySelectorAll("th, td"));
+        cells.forEach((cell, cIdx) => {
           cell.removeAttribute("width");
           cell.style.removeProperty("min-width");
           cell.style.removeProperty("width");
@@ -7573,34 +7616,35 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
             if (rIdx > headerIdx && cIdx === 1) {
               cell.textContent = (cell.textContent || "").replace(/\s+/g, " ").trim();
             }
+            if (cells.length === colCount && colPercents[cIdx]) {
+              cell.style.setProperty("width", colPercents[cIdx], "important");
+            }
+
             cell.style.setProperty("border", "0.5pt solid #000000", "important");
             cell.style.setProperty("padding", pad, "important");
             cell.style.setProperty("font-size", fSize, "important");
             cell.style.setProperty("line-height", "1.12", "important");
             cell.style.setProperty("vertical-align", "middle", "important");
+            cell.style.setProperty("white-space", "normal", "important");
+            cell.style.setProperty("word-wrap", "break-word", "important");
 
-            if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
-              cell.style.setProperty("white-space", "nowrap", "important");
+            if (rIdx > headerIdx && cIdx === 1) {
               cell.style.setProperty("mso-number-format", "'\\@'", "important");
-            } else {
-              cell.style.setProperty("white-space", "normal", "important");
-              cell.style.setProperty("word-wrap", "break-word", "important");
             }
           }
         });
       });
     });
 
-    const isLandscape = maxCols >= 9;
     const pageCss = isLandscape
-      ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 0.7cm 0.7cm 0.7cm 0.7cm; } @page { size: A4 landscape; margin: 7mm; } div.WordSection1 { page: WordSection1; width: 100%; }"
-      : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.0cm 1.2cm 1.0cm 1.2cm; } @page { size: A4 portrait; margin: 10mm 12mm; } div.WordSection1 { page: WordSection1; width: 100%; }";
+      ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 2.0cm 2.0cm 2.0cm 3.0cm; } @page { size: A4 landscape; margin: 20mm 20mm 20mm 30mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; max-width: " + innerWidthCm + "; }"
+      : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 3.0cm; } @page { size: A4 portrait; margin: 20mm 20mm 20mm 30mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; max-width: " + innerWidthCm + "; }";
 
     const styleTag = doc.createElement("style");
     styleTag.textContent = pageCss +
-      ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "8mm 10mm" : "0") + ' !important; width: 100% !important; }' +
-      ' table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }' +
-      ' th, td { word-wrap: break-word !important; overflow-wrap: break-word !important; }';
+      ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "20mm 20mm 20mm 30mm" : "0") + ' !important; }' +
+      ' div, p { margin-left: 0 !important; margin-right: 0 !important; }' +
+      ' table { width: ' + innerWidthCm + ' !important; max-width: ' + innerWidthCm + ' !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }';
     if (doc.head) doc.head.appendChild(styleTag);
 
     if (mode !== "PRINT" && doc.body && !doc.body.querySelector(".WordSection1")) {
@@ -7611,7 +7655,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     }
 
     if (mode === "EXCEL") {
-      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"0.25\" x:Right=\"0.25\" x:Top=\"0.35\" x:Bottom=\"0.35\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
+      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"1.18\" x:Right=\"0.78\" x:Top=\"0.78\" x:Bottom=\"0.78\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
       return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>' + excelXml + doc.head.innerHTML + '</head>' + doc.body.outerHTML + '</html>';
     }
     if (mode === "WORD") {
@@ -7623,6 +7667,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     return html;
   }
 };
+
 
 function triggerBlobDownload(content, mimeType, filename) {
   const safeName = sanitizeDownloadFilename(filename);
