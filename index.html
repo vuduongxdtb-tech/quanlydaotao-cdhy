@@ -7605,12 +7605,27 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
          div.WordSection1 { page: WordSection1; width: 100%; }`;
 
     const styleTag = doc.createElement("style");
-    styleTag.textContent = `
-      ${pageCss}
-      html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ${mode === "PRINT" ? "8mm 10mm" : "0"} !important; width: 100% !important; }
-      table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
-    `;
-    if (doc.head) doc.head.appendChild(styleTag);
+    const styleTag = doc.createElement("style");
+styleTag.textContent = `
+  ${pageCss}
+  html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ${mode === "PRINT" ? "8mm 10mm" : "0"} !important; width: 100% !important; }
+  table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    float: none !important;
+    mso-table-lspace: 0pt !important;
+    mso-table-rspace: 0pt !important;
+    mso-table-anchor-horizontal: margin !important;
+    font-family: "Times New Roman", Times, serif !important;
+  }
+  th, td {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+  }
+`;
+if (doc.head) doc.head.appendChild(styleTag);
 
     if (mode !== "PRINT" && doc.body && !doc.body.querySelector(".WordSection1")) {
       const sec = doc.createElement("div");
