@@ -7500,14 +7500,12 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
   let html = String(rawHtml || "");
   if (!html.includes("<table") || html.trim().startsWith("{")) return html;
 
-  // 1. Xóa dòng Số hiệu dưới Quốc hiệu
   html = html.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY\s*<\/[^>]+>/gi, "");
   html = html.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY/gi, "");
 
-  // 2. Xóa quy tắc border mặc định trong thẻ <style> gốc
   html = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
     const noBorder = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
-    return `<style>${noBorder}</style>`;
+    return "<style>" + noBorder + "</style>";
   });
 
   try {
@@ -7532,7 +7530,6 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
                (t.includes("mã") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
       });
 
-      // Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Bỏ viền 100%, trải đều 100% chiều ngang
       if (headerIdx === -1) {
         tbl.setAttribute("border", "0");
         tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
@@ -7544,12 +7541,11 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
         return;
       }
 
-      // Bảng dữ liệu chính -> Kẻ viền đen 0.5pt, trải đều 100% chiều ngang (không bao giờ tràn hoặc bị bóp nhỏ)
       tbl.setAttribute("border", "0");
       tbl.style.cssText = "width:100% !important; border-collapse:collapse; border:none; border-style:none;";
 
-      const fSize = maxCols >= 14 ? "7.5pt" : maxCols >= 9 ? "8.5pt" : "10.5pt";
-      const pad = maxCols >= 14 ? "1.5pt 1.5pt" : maxCols >= 9 ? "2pt 2pt" : "2.5pt 4pt";
+      const fSize = maxCols >= 14 ? "7pt" : maxCols >= 9 ? "8.5pt" : "10.5pt";
+      const pad = maxCols >= 14 ? "1pt 1pt" : maxCols >= 9 ? "1.5pt 1.5pt" : "2.5pt 3pt";
 
       rows.forEach((tr, rIdx) => {
         const rTxt = (tr.textContent || "").toLowerCase();
@@ -7580,7 +7576,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
             cell.style.setProperty("border", "0.5pt solid #000000", "important");
             cell.style.setProperty("padding", pad, "important");
             cell.style.setProperty("font-size", fSize, "important");
-            cell.style.setProperty("line-height", "1.15", "important");
+            cell.style.setProperty("line-height", "1.12", "important");
             cell.style.setProperty("vertical-align", "middle", "important");
 
             if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
@@ -7597,35 +7593,15 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
 
     const isLandscape = maxCols >= 9;
     const pageCss = isLandscape
-      ? `@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 1.0cm 1.0cm 1.0cm 1.0cm; }
-         @page { size: A4 landscape; margin: 10mm; }
-         div.WordSection1 { page: WordSection1; width: 100%; }`
-      : `@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.2cm 1.4cm 1.2cm 1.4cm; }
-         @page { size: A4 portrait; margin: 12mm 14mm; }
-         div.WordSection1 { page: WordSection1; width: 100%; }`;
+      ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 0.7cm 0.7cm 0.7cm 0.7cm; } @page { size: A4 landscape; margin: 7mm; } div.WordSection1 { page: WordSection1; width: 100%; }"
+      : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.0cm 1.2cm 1.0cm 1.2cm; } @page { size: A4 portrait; margin: 10mm 12mm; } div.WordSection1 { page: WordSection1; width: 100%; }";
 
     const styleTag = doc.createElement("style");
-    const styleTag = doc.createElement("style");
-styleTag.textContent = `
-  ${pageCss}
-  html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ${mode === "PRINT" ? "8mm 10mm" : "0"} !important; width: 100% !important; }
-  table {
-    width: 100% !important;
-    max-width: 100% !important;
-    table-layout: fixed !important;
-    border-collapse: collapse !important;
-    float: none !important;
-    mso-table-lspace: 0pt !important;
-    mso-table-rspace: 0pt !important;
-    mso-table-anchor-horizontal: margin !important;
-    font-family: "Times New Roman", Times, serif !important;
-  }
-  th, td {
-    word-wrap: break-word !important;
-    overflow-wrap: break-word !important;
-  }
-`;
-if (doc.head) doc.head.appendChild(styleTag);
+    styleTag.textContent = pageCss +
+      ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "8mm 10mm" : "0") + ' !important; width: 100% !important; }' +
+      ' table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }' +
+      ' th, td { word-wrap: break-word !important; overflow-wrap: break-word !important; }';
+    if (doc.head) doc.head.appendChild(styleTag);
 
     if (mode !== "PRINT" && doc.body && !doc.body.querySelector(".WordSection1")) {
       const sec = doc.createElement("div");
@@ -7634,20 +7610,19 @@ if (doc.head) doc.head.appendChild(styleTag);
       doc.body.appendChild(sec);
     }
 
-        if (mode === "EXCEL") {
-      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"0.3\" x:Right=\"0.3\" x:Top=\"0.4\" x:Bottom=\"0.4\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
-      return "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://w3.org\"><head><meta charset=\"UTF-8\"/>" + excelXml + doc.head.innerHTML + "</head>" + doc.body.outerHTML + "</html>";
+    if (mode === "EXCEL") {
+      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"0.25\" x:Right=\"0.25\" x:Top=\"0.35\" x:Bottom=\"0.35\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
+      return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>' + excelXml + doc.head.innerHTML + '</head>' + doc.body.outerHTML + '</html>';
     }
     if (mode === "WORD") {
       const wordXml = "<" + "!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]--" + ">";
-      return "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" xmlns=\"http://w3.org\"><head><meta charset=\"UTF-8\"/>" + wordXml + doc.head.innerHTML + "</head>" + doc.body.outerHTML + "</html>";
+      return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org"><head><meta charset="UTF-8"/>' + wordXml + doc.head.innerHTML + '</head>' + doc.body.outerHTML + '</html>';
     }
     return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
   } catch (e) {
     return html;
   }
 };
-
 
 function triggerBlobDownload(content, mimeType, filename) {
   const safeName = sanitizeDownloadFilename(filename);
