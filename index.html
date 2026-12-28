@@ -10,8 +10,8 @@
 <meta property="og:url" content="https://github.io" />
 
 <!-- Thư viện xuất chuẩn .docx (docx.js) & .xlsx có định dạng viền/phông (SheetJS xlsx-js-style) -->
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.cjs"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.cjs" onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/docx@8.5.0/build/index.umd.cjs';document.head.appendChild(s);})();"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';document.head.appendChild(s);})();"></script>
 
 <style>
   :root {
@@ -165,9 +165,9 @@
     font-weight: 600; font-size: 12.5px;
   }
   .score-input:focus { background: #fef9c3; border-color: #ca8a04; }
-  .grade-A { color: #15803d; font-weight: 700; }
-  .grade-B { color: #0369a1; font-weight: 700; }
-  .grade-C { color: #b45309; font-weight: 700; }
+ .grade-A, .grade-A\+ { color: #15803d; font-weight: 700; }
+  .grade-B, .grade-B\+ { color: #0369a1; font-weight: 700; }
+  .grade-C, .grade-C\+ { color: #b45309; font-weight: 700; }
   .grade-D { color: #c2410c; font-weight: 700; }
   .grade-F { color: #dc2626; font-weight: 700; background: #fee2e2; }
   .underline-retake { text-decoration: underline; text-decoration-style: double; }
@@ -1838,12 +1838,13 @@ Xuất sắc: <strong>90-100</strong> | Tốt: <strong>80-89</strong> | Khá: <s
 <div class="modal-backdrop" id="transcriptModal">
   <div class="modal" style="max-width:850px;">
     <div class="modal-header">
-      <h3>Bảng Điểm Tốt Nghiệp & Kết Quả Học Tập Toàn Khóa Cá Nhân (TT 79)</h3>
+      <h3>Bảng Điểm Tốt Nghiệp & Kết Quả Học Tập Toàn Khóa Cá Nhân (TT 04/2022 &amp; TT 79/2026)</h3>
       <button class="btn btn-sm btn-light" onclick="closeModal('transcriptModal')">✕</button>
     </div>
     <div class="modal-body" id="transcriptBody"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('transcriptModal')">Đóng</button>
+      <button class="btn btn-outline" style="border-color:#15803d;color:#15803d;font-weight:700;" onclick="exportTranscriptExcel()">📥 Xuất Bảng điểm TN Excel (.xlsx)</button>
       <button class="btn btn-success" onclick="exportTranscriptWord()">📝 Xuất Bảng điểm TN Word (.docx)</button>
       <button class="btn btn-primary" onclick="printTranscript()">🖨️ In Bảng điểm TN Cá nhân</button>
     </div>
@@ -2739,11 +2740,34 @@ window.CDHY_DOC_EXPORTER = (function() {
     return 8;
   }
 
+  async function ensureDocxReady() {
+    if (window.docx && window.docx.Document && window.docx.Packer) return true;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.cjs",
+      "https://unpkg.com/docx@8.5.0/build/index.umd.cjs"
+    ];
+    for (const url of urls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = url;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error("Load failed: " + url));
+          document.head.appendChild(s);
+        });
+        if (window.docx && window.docx.Document && window.docx.Packer) return true;
+      } catch (e) {}
+    }
+    return Boolean(window.docx && window.docx.Document && window.docx.Packer);
+  }
+
   function buildDocxNationalHeader(usableDxa, dateLine) {
     const {
       Table, TableRow, TableCell, Paragraph, TextRun,
-      WidthType, AlignmentType, BorderStyle, VerticalAlign, TableLayoutType, LineRule
+      WidthType, AlignmentType, BorderStyle, VerticalAlign, TableLayoutType, LineRuleType, LineRule
     } = window.docx;
+    const exactLineRule = (LineRuleType && LineRuleType.EXACT) || (LineRule && LineRule.EXACT) || "exact";
 
     const leftDxa = Math.round(usableDxa * 0.45);
     const rightDxa = usableDxa - leftDxa;
@@ -2769,7 +2793,7 @@ window.CDHY_DOC_EXPORTER = (function() {
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 0, after: 40, line: 40, lineRule: LineRule.EXACT },
+        spacing: { before: 0, after: 40, line: 40, lineRule: exactLineRule },
         indent: { left: rightLineIndent, right: rightLineIndent },
         border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 1 } },
         children: [new TextRun({ text: "", size: 2 })]
@@ -2809,9 +2833,9 @@ window.CDHY_DOC_EXPORTER = (function() {
                   spacing: { before: 0, after: 20 },
                   children: [new TextRun({ text: "TRƯỜNG CAO ĐẲNG HƯNG YÊN", font: "Times New Roman", size: 24, bold: true, color: "000000" })]
                 }),
-                new Paragraph({
+               new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  spacing: { before: 0, after: 40, line: 40, lineRule: LineRule.EXACT },
+                  spacing: { before: 0, after: 40, line: 40, lineRule: exactLineRule },
                   indent: { left: leftLineIndent, right: leftLineIndent },
                   border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 1 } },
                   children: [new TextRun({ text: "", size: 2 })]
@@ -2982,11 +3006,13 @@ window.CDHY_DOC_EXPORTER = (function() {
   }
 
   async function exportDocx(spec) {
-    if (!window.docx || !window.docx.Document) {
-      return alert("⚠️ Thư viện docx.js chưa sẵn sàng (kiểm tra kết nối Internet hoặc tải lại trang)!");
-    }
+    try {
+      const ready = await ensureDocxReady();
+      if (!ready) {
+        return alert("⚠️ Thư viện docx.js chưa sẵn sàng (kiểm tra kết nối Internet hoặc tải lại trang)!");
+      }
 
-    const { Document, Packer, Paragraph, TextRun, AlignmentType, PageOrientation } = window.docx;
+      const { Document, Packer, Paragraph, TextRun, AlignmentType, PageOrientation } = window.docx;
     const grid = parseTableToGrid(spec.tableElOrHtml);
     const totalCols = Math.max(1, grid.totalCols || spec.fallbackCols || 7);
 
@@ -3076,8 +3102,12 @@ window.CDHY_DOC_EXPORTER = (function() {
       }]
     });
 
-    const blob = await Packer.toBlob(doc);
-    downloadBlob(blob, sanitizeFilename(spec.filename, ".docx"));
+   const blob = await Packer.toBlob(doc);
+      downloadBlob(blob, sanitizeFilename(spec.filename, ".docx"));
+    } catch (err) {
+      console.error("exportDocx error:", err);
+      alert("❌ Lỗi khi xuất file Word (.docx): " + (err && err.message ? err.message : err));
+    }
   }
 
   function exportXlsx(spec) {
@@ -3364,14 +3394,16 @@ window.CDHY_DOC_EXPORTER = (function() {
     downloadBlob(blob, sanitizeFilename(spec.filename, ".xlsx"));
   }
 
-  async function exportTranscriptDocx(ctx) {
-    if (!window.docx || !window.docx.Document) {
-      return alert("⚠️ Thư viện docx.js chưa sẵn sàng!");
-    }
-    const {
-      Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-      WidthType, AlignmentType, BorderStyle, VerticalAlign, TableLayoutType, PageOrientation
-    } = window.docx;
+async function exportTranscriptDocx(ctx) {
+    try {
+      const ready = await ensureDocxReady();
+      if (!ready) {
+        return alert("⚠️ Thư viện docx.js chưa sẵn sàng (kiểm tra kết nối Internet hoặc tải lại trang)!");
+      }
+      const {
+        Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+        WidthType, AlignmentType, BorderStyle, VerticalAlign, TableLayoutType, PageOrientation
+      } = window.docx;
 
     const usableDxa = USABLE_PORTRAIT_DXA; // 9638 DXA (A4 Dọc lề 20mm)
     const noBorder = { style: BorderStyle.NONE, size: 0, color: "auto" };
@@ -3446,9 +3478,13 @@ window.CDHY_DOC_EXPORTER = (function() {
         spacing: { before: 140, after: 100 },
         children: [new TextRun({ text: "BẢNG KẾT QUẢ HỌC TẬP", font: "Times New Roman", size: 28, bold: true, color: "000000" })]
       }),
-      infoTable,
+     infoTable,
+      ...(ctx.regLine ? [new Paragraph({
+        spacing: { before: 60, after: 40 },
+        children: buildDocxRunsFromSegments(parseHtmlToTextSegments(ctx.regLine), 10.5, false, true, "000000")
+      })] : []),
       new Paragraph({
-        spacing: { before: 100, after: 60 },
+        spacing: { before: 80, after: 60 },
         children: [new TextRun({ text: ctx.sectionITitle, font: "Times New Roman", size: 22, bold: true, color: "000000" })]
       }),
       buildDocxDataTable(grid, colDxa, usableDxa, fontPt),
@@ -3477,19 +3513,26 @@ window.CDHY_DOC_EXPORTER = (function() {
       }]
     });
 
-    const blob = await Packer.toBlob(doc);
-    downloadBlob(blob, sanitizeFilename(ctx.filename, ".docx"));
+   const blob = await Packer.toBlob(doc);
+      downloadBlob(blob, sanitizeFilename(ctx.filename, ".docx"));
+    } catch (err) {
+      console.error("exportTranscriptDocx error:", err);
+      alert("❌ Lỗi khi xuất Bảng điểm cá nhân Word (.docx): " + (err && err.message ? err.message : err));
+    }
   }
 
   async function exportAppealDocx(d) {
-    if (!window.docx || !window.docx.Document) {
-      return alert("⚠️ Thư viện docx.js chưa sẵn sàng!");
-    }
-    const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, LineRule, PageOrientation } = window.docx;
-    const usableDxa = USABLE_PORTRAIT_DXA;
-    const lineIndent = Math.round((usableDxa - 3100) / 2);
+    try {
+      const ready = await ensureDocxReady();
+      if (!ready) {
+        return alert("⚠️ Thư viện docx.js chưa sẵn sàng (kiểm tra kết nối Internet hoặc tải lại trang)!");
+      }
+      const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, LineRuleType, LineRule, PageOrientation } = window.docx;
+      const exactLineRule = (LineRuleType && LineRuleType.EXACT) || (LineRule && LineRule.EXACT) || "exact";
+      const usableDxa = USABLE_PORTRAIT_DXA;
+      const lineIndent = Math.round((usableDxa - 3100) / 2);
 
-    const children = [
+      const children = [
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: 20 },
@@ -3502,7 +3545,7 @@ window.CDHY_DOC_EXPORTER = (function() {
       }),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 0, after: 160, line: 40, lineRule: LineRule.EXACT },
+        spacing: { before: 0, after: 160, line: 40, lineRule: exactLineRule },
         indent: { left: lineIndent, right: lineIndent },
         border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 1 } },
         children: [new TextRun({ text: "", size: 2 })]
@@ -3571,7 +3614,11 @@ window.CDHY_DOC_EXPORTER = (function() {
     });
 
     const blob = await Packer.toBlob(doc);
-    downloadBlob(blob, sanitizeFilename(d.filename, ".docx"));
+      downloadBlob(blob, sanitizeFilename(d.filename, ".docx"));
+    } catch (err) {
+      console.error("exportAppealDocx error:", err);
+      alert("❌ Lỗi khi xuất Đơn phúc khảo Word (.docx): " + (err && err.message ? err.message : err));
+    }
   }
 
   function exportAppealXlsx(d) {
@@ -4943,13 +4990,41 @@ function classifyRankByGpa4_TT79(gpa4, gpa10 = null) {
 }
 
 function stepDownRankTT79(rank, steps = 1) {
-  const order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình", "Yếu"];
+  const order = ["Xuất sắc", "Giỏi", "Khá", "Trung bình", "Yếu", "Kém"];
   const idx = order.indexOf(rank);
   if (idx === -1 || steps <= 0) return rank;
   return order[Math.min(order.length - 1, idx + steps)];
 }
 
-function calcSubjectResult(gradeObj) {
+function classifyAcademicRank(gpa4, gpa10 = null, clsObj = null) {
+  const reg = typeof window.getActiveClassRegulation === "function"
+    ? window.getActiveClassRegulation(clsObj)
+    : "TT79_2026";
+  if (reg === "TT04_2022") {
+    if (gpa4 !== null && gpa4 !== undefined && !isNaN(gpa4)) {
+      const g4 = Math.round(Number(gpa4) * 100) / 100;
+      if (g4 >= 3.60) return "Xuất sắc";
+      if (g4 >= 3.20) return "Giỏi";
+      if (g4 >= 2.50) return "Khá";
+      if (g4 >= 2.00) return "Trung bình";
+      if (g4 >= 1.00) return "Yếu";
+      return "Kém";
+    }
+    if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) {
+      const g10 = Math.round(Number(gpa10) * 100) / 100;
+      if (g10 >= 9.00) return "Xuất sắc";
+      if (g10 >= 8.00) return "Giỏi";
+      if (g10 >= 7.00) return "Khá";
+      if (g10 >= 5.00) return "Trung bình";
+      if (g10 >= 4.00) return "Yếu";
+      return "Kém";
+    }
+    return "Chưa xếp loại";
+  }
+  return classifyRankByGpa4_TT79(gpa4, gpa10);
+}
+
+function calcSubjectResult(gradeObj, clsObj = null) {
   if (!gradeObj) return null;
   let sumWeighted = 0, sumWeight = 0;
   (gradeObj.tx || []).forEach(v => {
@@ -5011,7 +5086,7 @@ function calcSubjectResult(gradeObj) {
     dhp1 = round1Decimal(r1);
   }
 
-  const conv1 = dhp1 !== null ? convertScoreToLetterAndGpa4(dhp1) : { letter: "", gpa4: null, passed: false };
+ const conv1 = dhp1 !== null ? convertScoreToLetterAndGpa4(dhp1, clsObj) : { letter: "", gpa4: null, passed: false };
 
   let thiLaiText = "";
   let hocLaiText = "";
@@ -5023,7 +5098,7 @@ function calcSubjectResult(gradeObj) {
   let firstAttemptGpa4 = conv1.gpa4;
   let firstAttemptPassed = conv1.passed;
 
-  const regMinPass = (typeof window.getActiveClassRegulation === "function" && window.getActiveClassRegulation() === "TT04_2022") ? 5.0 : 4.0;
+  const regMinPass = (typeof window.getActiveClassRegulation === "function" && window.getActiveClassRegulation(clsObj) === "TT04_2022") ? 5.0 : 4.0;
 
   if (isExcusedAbsent1) {
     if (ex2.type === "empty") {
@@ -5043,7 +5118,7 @@ function calcSubjectResult(gradeObj) {
       dhp2 = round1Decimal(r2);
       final10 = dhp2;
       firstAttempt10 = dhp2;
-      const c2 = convertScoreToLetterAndGpa4(dhp2);
+      const c2 = convertScoreToLetterAndGpa4(dhp2, clsObj);
       firstAttemptGpa4 = c2.gpa4;
       firstAttemptPassed = c2.passed;
       if (!c2.passed) {
@@ -5100,7 +5175,7 @@ function calcSubjectResult(gradeObj) {
     };
   }
 
-  const conv = convertScoreToLetterAndGpa4(final10);
+  const conv = convertScoreToLetterAndGpa4(final10, clsObj);
 
   return {
     dtbkt, dhp1, dhp2,
@@ -5423,7 +5498,7 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
     const stStatus = getStudentStudyStatus(st);
     const isInactiveSt = (stStatus === "BAO_LUU" || stStatus === "NGHI_HOC");
     const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", attendRate: "", banned: false };
-    const res = calcSubjectResult(g);
+    const res = calcSubjectResult(g, cls);
     const isNotEligible = isStudentNotEligibleExam(g);
     const eligInfo = getExamEligibilityDetail(g);
 
@@ -5491,7 +5566,7 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
       <td><input type="text" class="score-input" ${thi2Coord} ${examDisabledAttr} value="${isNotEligible ? "" : escapeAttr(g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${escapeJs(st.id)}','thi2',0,this.value)" /></td>
       <td style="background:#f0f9ff;"><input type="text" class="score-input" ${thiCtCoord} ${examDisabledAttr} style="${examDisabled ? '' : 'border-color:#0284c7;background:#ffffff;'}" value="${isNotEligible ? "" : escapeAttr(g.thiCT ?? "")}" placeholder="CT" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${escapeJs(st.id)}','thiCT',0,this.value)" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}" title="${res && res.isRetake ? 'Điểm có thi lại (gạch chân 2 nét)' : (res && res.isImprove ? 'Điểm đã áp dụng Thi cải thiện' : 'Điểm học phần')}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
-      <td class="${res && res.letter ? 'grade-' + res.letter : ''}">${res && res.letter ? res.letter : "-"}</td>
+      <td class="${res && res.letter ? 'grade-' + res.letter.charAt(0) : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
       <td style="${(() => {
         if (!res || !res.thiLaiText) return '';
@@ -5946,10 +6021,10 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
   let hasRetakeOrRelearn = false;
   let tcRetakeOrRelearn = 0;
 
-  cls.subjects.forEach(sub => {
+ cls.subjects.forEach(sub => {
     if (!isSubjectInScope(sub.semester, scopeSem)) return;
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
-    const res = calcSubjectResult(g);
+    const res = calcSubjectResult(g, cls);
 
     if (sub.isCondition) {
       condTotal++;
@@ -6011,8 +6086,8 @@ function computeStudentGpa(cls, stId, scopeSem = "ALL") {
   let rank = "Chưa xếp loại";
   let downgradeReasons = [];
 
-  if (tcForGpa > 0) {
-    rawRank = classifyRankByGpa4_TT79(gpa4);
+ if (tcForGpa > 0) {
+    rawRank = classifyAcademicRank(gpa4, gpa10, cls);
     rank = rawRank;
     if (isDisciplined || hasRetakeOrRelearn || relearnOver10Pct) {
       rank = stepDownRankTT79(rawRank, 1);
@@ -6841,7 +6916,7 @@ function getStudentSemesterAcademicSummary(cls, stId, semNum) {
 
     if (g.thi2 !== undefined && g.thi2 !== null && g.thi2 !== "") hasFailedOrRetake = true;
 
-    const r = calcSubjectResult(g);
+ const r = calcSubjectResult(g, cls);
     if (r && r.isGradable && r.final10 !== null && !isNaN(r.final10)) {
       const d10 = Number(r.firstAttempt10 !== null ? r.firstAttempt10 : r.final10);
       const d4 = Number(r.firstAttemptGpa4 !== null ? r.firstAttemptGpa4 : (r.gpa4 ?? 0));
@@ -6855,7 +6930,7 @@ function getStudentSemesterAcademicSummary(cls, stId, semNum) {
   if (sumTc === 0) return { credits: 0, gpa10: null, gpa4: null, rank: "-", hasFailedOrRetake };
   const gpa10 = Math.round((sum10 / sumTc) * 100) / 100;
   const gpa4 = Math.round((sum4 / sumTc) * 100) / 100;
-  return { credits: sumTc, gpa10, gpa4, rank: classifyAcademicRank4(gpa4), hasFailedOrRetake };
+  return { credits: sumTc, gpa10, gpa4, rank: classifyAcademicRank(gpa4, gpa10, cls), hasFailedOrRetake };
 }
 
 function updateConductFromSemesterTable(stId, semNum, val) {
@@ -8047,12 +8122,33 @@ function printCurrentView() {
   window.print();
 }
 
+function getRegulationCitationInfo(clsObj) {
+  const reg = typeof window.getActiveClassRegulation === "function"
+    ? window.getActiveClassRegulation(clsObj)
+    : "TT79_2026";
+  if (reg === "TT04_2022") {
+    return {
+      code: "TT04_2022",
+      shortTitle: "Thông tư số 04/2022/TT-BLĐTBXH",
+      fullLabel: "Thông tư số 04/2022/TT-BLĐTBXH (Khóa nhập học từ tháng 11/2026 trở về trước)",
+      scaleDesc: "Thang 5 mức chữ: A (8,5–10 = 4,0); B (7,0–8,4 = 3,0); C (5,5–6,9 = 2,0); D (5,0–5,4 = 1,0); F (< 5,0 = 0) — Điểm đạt học phần ≥ 5,0."
+    };
+  }
+  return {
+    code: "TT79_2026",
+    shortTitle: "Thông tư số 79/2026/TT-BGDĐT",
+    fullLabel: "Thông tư số 79/2026/TT-BGDĐT (Khóa nhập học từ tháng 12/2026 trở đi)",
+    scaleDesc: "Thang 8 mức chữ: A+ (9,0–10 = 4,0); A (8,5–8,9 = 3,7); B+ (8,0–8,4 = 3,5); B (7,0–7,9 = 3,0); C+ (6,5–6,9 = 2,5); C (5,5–6,4 = 2,0); D (4,0–5,4 = 1,0); F (< 4,0 = 0) — Điểm đạt học phần ≥ 4,0."
+  };
+}
+
 function openTranscript(stId) {
   const cls = getActiveClass();
   const st = cls.students.find(s => s.id === stId);
   if (!st) return;
   const stat = computeStudentGpa(cls, stId, "ALL");
   const cData = computeStudentConduct(cls, stId);
+  const regInfo = getRegulationCitationInfo(cls);
   const defSems = cls.system === "Cao đẳng" ? 6 : 4;
   const actualSems = cls.numSemesters || defSems;
   const durationYears = cls.system === "Cao đẳng" ? 3 : 2;
@@ -8067,7 +8163,7 @@ function openTranscript(stId) {
   let passedSubCount = 0, failedSubCount = 0, missingSubCount = 0;
   cls.subjects.forEach(sub => {
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
-    const res = calcSubjectResult(g);
+    const res = calcSubjectResult(g, cls);
     if (!res || !res.isGradable || res.final10 === null) missingSubCount++;
     else if (res.passed) passedSubCount++;
     else failedSubCount++;
@@ -8084,7 +8180,7 @@ function openTranscript(stId) {
   let rowsTableBody = "";
   cls.subjects.forEach((sub, idx) => {
     const g = cls.grades[sub.code] && cls.grades[sub.code][stId];
-    const res = calcSubjectResult(g);
+    const res = calcSubjectResult(g, cls);
     const thiParts = [];
     if (g && g.thi1 !== "" && g.thi1 !== null && g.thi1 !== undefined) thiParts.push(g.thi1);
     if (g && g.thi2 !== "" && g.thi2 !== null && g.thi2 !== undefined) thiParts.push(g.thi2);
@@ -8093,12 +8189,15 @@ function openTranscript(stId) {
 
     let ketQuaStr = "-";
     if (!res || !res.isGradable || res.final10 === null) {
-      ketQuaStr = (g && isStudentNotEligibleExam(g)) ? "Không đủ ĐK thi (F)" : "Chưa đủ điểm";
+      ketQuaStr = (g && isStudentNotEligibleExam(g)) ? "Không đủ ĐK thi (F)" : (res && res.thiLaiText ? res.thiLaiText : "Chưa đủ điểm");
     } else if (res.passed) {
-      ketQuaStr = res.isRetake ? "Đạt (Thi lại)" : "Đạt";
+      ketQuaStr = res.isImprove ? "Đạt (Cải thiện)" : (res.isRetake ? "Đạt (Thi lại)" : "Đạt");
     } else {
       ketQuaStr = res.hocLaiText ? "Không đạt (Học lại)" : (res.thiLaiText ? "Không đạt (Thi lại)" : "Không đạt (F)");
     }
+
+    const letterClass = (res && res.letter) ? ("grade-" + res.letter.charAt(0)) : "";
+    const retakeClass = (res && res.isRetake) ? "underline-retake" : "";
 
     rowsTableBody += `<tr>
       <td>${idx + 1}</td>
@@ -8108,9 +8207,9 @@ function openTranscript(stId) {
       <td>${sub.tc}</td>
       <td>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : '-'}</td>
       <td>${escapeHtml(thiStr)}</td>
-      <td><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : '-'}</strong></td>
-      <td><strong>${res && res.letter ? res.letter : '-'}</strong></td>
-      <td>${res && res.gpa4 !== null ? res.gpa4 : '-'}</td>
+      <td class="${retakeClass}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : '-'}</strong></td>
+      <td class="${letterClass}"><strong>${res && res.letter ? res.letter : '-'}</strong></td>
+      <td>${res && res.gpa4 !== null ? Number(res.gpa4).toFixed(1) : '-'}</td>
       <td>${ketQuaStr}</td>
     </tr>`;
   });
@@ -8134,17 +8233,23 @@ function openTranscript(stId) {
     <tbody>${rowsTableBody}</tbody>
   </table>`;
 
+  const regLine = `<strong>Căn cứ quy chế áp dụng:</strong> ${regInfo.fullLabel} — <em>${regInfo.scaleDesc}</em>`;
   const sectionITitle = `I. KẾT QUẢ HỌC TẬP CÁC MÔN HỌC / MÔ-ĐUN (${totalProgramTc} TC - ${totalProgramHours.toLocaleString()} giờ | ${actualSems} học kỳ):`;
+  const rankNote = stat.downgradeReasons && stat.downgradeReasons.length > 0 ? ` (Hạ 1 bậc do: ${stat.downgradeReasons.join(", ")})` : "";
   const summaryHtmlLines = [
     `<strong>II. TỔNG HỢP KẾT QUẢ HỌC TẬP, RÈN LUYỆN TOÀN KHÓA:</strong>`,
+    `- Căn cứ quy chế đánh giá &amp; xếp loại: <strong>${regInfo.fullLabel}</strong>`,
     `- Số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${totalProgramTc} TC</strong> | Tín chỉ nợ: <strong>${stat.tcFailed} TC</strong> | Môn điều kiện (${condSubjects.map(x => escapeHtml(x.code)).join(", ") || "GDTC, GDQP-AN"}): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong> | Đạt: <strong>${passedSubCount}</strong> môn, Chưa đạt: <strong>${failedSubCount}</strong> môn, Chưa đủ điểm: <strong>${missingSubCount}</strong> môn`,
     `- Điểm trung bình chung toàn khóa: Thang 10: <strong>${stat.tcReg > 0 ? stat.gpa10.toFixed(2) : "0.00"}</strong> | Hệ 4 (GPA): <strong>${stat.tcReg > 0 ? stat.gpa4.toFixed(2) : "0.00"}</strong>`,
-    `- Xếp loại học tập toàn khóa (TT 79/2026/TT-BGDĐT): <strong>${stat.tcReg > 0 ? stat.rank : "Chưa xếp loại"}</strong> | Điểm rèn luyện toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " điểm (" + cData.overallRank + ")" : "Chưa xếp loại"}</strong>`,
+    `- Xếp loại học tập toàn khóa (${regInfo.shortTitle}): <strong>${stat.tcReg > 0 ? stat.rank + rankNote : "Chưa xếp loại"}</strong> | Điểm rèn luyện toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " điểm (" + cData.overallRank + ")" : "Chưa xếp loại"}</strong>`,
     `- Kết luận xét tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP — XẾP LOẠI: ' + gradClassification : 'CHƯA ĐỦ ĐIỀU KIỆN TỐT NGHIỆP'}</strong>`
   ];
 
   window._lastTranscriptExportCtx = {
     filename: `BangKetQuaHocTap_BM0506_${st.id}_${cls.code}.docx`,
+    stId: st.id,
+    stName: st.name,
+    clsCode: cls.code,
     dateLine: getFormattedTodayVN(),
     infoPairs: [
       [`Họ và tên: <strong>${escapeHtml(st.name)}</strong>`, `Lớp: <strong>${escapeHtml(cls.code)}</strong> (Mã SV: <strong>${escapeHtml(st.id)}</strong>)`],
@@ -8152,6 +8257,7 @@ function openTranscript(stId) {
       [`Giới tính: <strong>${escapeHtml(st.gender || "Nam")}</strong>`, `Trình độ: <strong>${escapeHtml(cls.system)}</strong>; hệ: <strong>Chính quy</strong>`],
       [`Nơi sinh: <strong>${escapeHtml(birthplaceStr)}</strong>`, `Khóa học: <strong>${escapeHtml(cls.cohort)} (${cls.startYear}–${endYear})</strong>`]
     ],
+    regLine,
     sectionITitle,
     tableHtml: gradesTableHtml,
     summaryHtmlLines
@@ -8176,7 +8282,7 @@ function openTranscript(stId) {
     <div style="text-align:center; margin:10px 0 8px;">
       <div style="font-size:14pt; font-weight:bold; text-transform:uppercase;">BẢNG KẾT QUẢ HỌC TẬP</div>
     </div>
-    <table class="no-border-tbl" style="width:100%; border:none !important; border-collapse:collapse; margin-bottom:8px; font-size:11.5pt; line-height:1.45;">
+    <table class="no-border-tbl" style="width:100%; border:none !important; border-collapse:collapse; margin-bottom:6px; font-size:11.5pt; line-height:1.45;">
       <tr style="border:none !important;">
         <td style="border:none !important; text-align:left; padding:2px 4px; width:48%; vertical-align:top;">Họ và tên: <strong>${escapeHtml(st.name)}</strong></td>
         <td style="border:none !important; text-align:left; padding:2px 4px; width:52%; vertical-align:top;">Lớp: <strong>${escapeHtml(cls.code)}</strong> (Mã SV: <strong>${escapeHtml(st.id)}</strong>)</td>
@@ -8194,6 +8300,7 @@ function openTranscript(stId) {
         <td style="border:none !important; text-align:left; padding:2px 4px; vertical-align:top;">Khóa học: <strong>${escapeHtml(cls.cohort)} (${cls.startYear}–${endYear})</strong></td>
       </tr>
     </table>
+    <div style="font-size:10.5pt; font-style:italic; margin-bottom:6px; padding:4px 8px; background:#f8fafc; border-left:3px solid #0369a1;">${regLine}</div>
     <div style="font-weight:bold; font-size:10.5pt; margin-bottom:4px;">${sectionITitle}</div>
     ${gradesTableHtml}
     <div style="margin-top:8px; border:1px solid #000; padding:7px 10px; font-size:10.5pt; line-height:1.5;">
@@ -8240,6 +8347,32 @@ function printTranscript() {
 function exportTranscriptWord() {
   if (!window._lastTranscriptExportCtx) return alert("Chưa có dữ liệu phiếu điểm cá nhân!");
   CDHY_DOC_EXPORTER.exportTranscriptDocx(window._lastTranscriptExportCtx);
+}
+
+function exportTranscriptExcel() {
+  const ctx = window._lastTranscriptExportCtx;
+  if (!ctx) return alert("Chưa có dữ liệu phiếu điểm cá nhân!");
+  const infoLines = (ctx.infoPairs || []).map(p => `${p[0]} &nbsp;&nbsp;|&nbsp;&nbsp; ${p[1]}`);
+  if (ctx.regLine) infoLines.push(ctx.regLine);
+  infoLines.push(ctx.sectionITitle);
+
+  CDHY_DOC_EXPORTER.exportXlsx({
+    filename: `BangKetQuaHocTap_BM0506_${ctx.stId}_${ctx.clsCode}.xlsx`,
+    sheetName: `BangDiem_${ctx.stId || "CaNhan"}`,
+    orientation: "portrait",
+    title: "BẢNG KẾT QUẢ HỌC TẬP (MẪU BM05.06)",
+    subtitleLines: infoLines,
+    dateLine: ctx.dateLine,
+    tableElOrHtml: ctx.tableHtml,
+    summaryLines: [
+      ...(ctx.summaryHtmlLines || []),
+      "Chú ý: Bảng điểm cấp thay cho sổ học tập. Không cấp lại!"
+    ],
+    signers: [
+      { role: "", note: " ", name: "" },
+      { dateTop: ctx.dateLine, role: "KT. HIỆU TRƯỞNG\nPHÓ HIỆU TRƯỞNG", note: "(Ký duyệt và đóng dấu)", name: "" }
+    ]
+  });
 }
 
 function cloneCleanTableForExport(tableEl) {
@@ -10455,8 +10588,8 @@ document.addEventListener("keydown", function(ev) {
 })();
 
 // ==================== BẢNG ĐIỂM TỔNG KẾT HỌC TẬP TOÀN KHÓA (MA TRẬN NGANG) ====================
-function getOverallLetterGradeFromGpa(gpa4, gpa10) {
-  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) return convertScoreToLetterAndGpa4(gpa10).letter;
+function getOverallLetterGradeFromGpa(gpa4, gpa10, clsObj = null) {
+  if (gpa10 !== null && gpa10 !== undefined && !isNaN(gpa10)) return convertScoreToLetterAndGpa4(gpa10, clsObj).letter;
   if (gpa4 !== null && gpa4 !== undefined && !isNaN(gpa4)) {
     const g4 = Math.round(Number(gpa4) * 100) / 100;
     if (g4 >= 3.50) return "A";
@@ -10532,7 +10665,7 @@ function buildFullCourseMatrixReportData(cls) {
     let scoreCells = "";
     ordered.forEach((sub, subIdx) => {
       const g = cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id];
-      const res = calcSubjectResult(g);
+      const res = calcSubjectResult(g, cls);
 
       if (res && res.isGradable && res.final10 !== null) {
         const scoreVal = res.final10;
@@ -10573,10 +10706,10 @@ function buildFullCourseMatrixReportData(cls) {
       const isDisciplined = discipline === "CANH_CAO" || discipline === "DINH_CHI";
       const relearnOver10Pct = (tcRetakeOrRelearn / tcMatrixForGpa) > 0.10;
 
-      let finalRank = classifyRankByGpa4_TT79(matrixGpa4);
+     let finalRank = classifyAcademicRank(matrixGpa4, matrixGpa10, cls);
       if (isDisciplined || hasRetakeOrRelearn || relearnOver10Pct) finalRank = stepDownRankTT79(finalRank, 1);
 
-      const overallLetter = getOverallLetterGradeFromGpa(matrixGpa4, matrixGpa10);
+      const overallLetter = getOverallLetterGradeFromGpa(matrixGpa4, matrixGpa10, cls);
       rankText = overallLetter ? `${escapeHtml(finalRank)}<br>(${escapeHtml(overallLetter)})` : escapeHtml(finalRank);
     }
 
@@ -12003,13 +12136,13 @@ function exportAppealFormExcel() {
           <thead>
             <tr style="background:#f1f5f9;">
               <th style="border:1px solid #cbd5e1;padding:6px;width:170px;">Tiêu chí nghiệp vụ</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;background:#ffedd5;color:#9a3412;">Thông tư 04/2022/TT-BLĐTBXH<br>(Áp dụng Khóa 66 trở về trước)</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;background:#dcfce7;color:#166534;">Thông tư 79/2026/TT-BGDĐT<br>(Áp dụng các khóa từ 10/11/2026)</th>
+             <th style="border:1px solid #cbd5e1;padding:6px;background:#ffedd5;color:#9a3412;">Thông tư 04/2022/TT-BLĐTBXH<br>(Nhập học trước 01/12/2026, VD: K66, K66B)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;background:#dcfce7;color:#166534;">Thông tư 79/2026/TT-BGDĐT<br>(Nhập học từ 01/12/2026 trở đi)</th>
             </tr>
           </thead>
           <tbody>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm đạt học phần (Thang 10)</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#9a3412;">Từ 5,0 điểm trở lên</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;font-weight:700;color:#166534;">Từ 4,0 điểm trở lên</td></tr>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Quy đổi điểm chữ mức D (1.0)</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">5,0 – 5,4 điểm</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">4,0 – 5,4 điểm</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Thang điểm chữ &amp; Hệ 4</td><td style="border:1px solid #cbd5e1;padding:5px;">5 mức: <strong>A</strong> (4,0), <strong>B</strong> (3,0), <strong>C</strong> (2,0), <strong>D</strong> (1,0: 5,0–5,4), <strong>F</strong> (0)</td><td style="border:1px solid #cbd5e1;padding:5px;">8 mức: <strong>A+</strong> (4,0), <strong>A</strong> (3,7), <strong>B+</strong> (3,5), <strong>B</strong> (3,0), <strong>C+</strong> (2,5), <strong>C</strong> (2,0), <strong>D</strong> (1,0: 4,0–5,4), <strong>F</strong> (0)</td></tr>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điểm không đạt (F – 0.0)</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 5,0 điểm (Phải thi lại L2 / học lại)</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Dưới 4,0 điểm (Phải thi lại L2 / học lại)</td></tr>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">Điều kiện dự thi kết thúc HP</td><td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; ĐTB kiểm tra &ge; 5,0</td><td style="border:1px solid #cbd5e1;padding:5px;">Dự lớp &ge; 80% thời gian &amp; đủ điểm thành phần</td></tr>
           </tbody>
@@ -12051,9 +12184,34 @@ window.getActiveClassRegulation = function(clsObj) {
     const cls = clsObj || (typeof getActiveClass === "function" ? getActiveClass() : null);
     if (!cls) return "TT79_2026";
     if (cls.regulation === "TT04_2022" || cls.regulation === "TT79_2026") return cls.regulation;
+
+    // 1. Kiểm tra ngày/tháng nhập học nếu có (trước 01/12/2026 => TT 04/2022; từ 01/12/2026 => TT 79/2026)
+    const rawDate = String(cls.enrollDate || cls.startDate || "").trim();
+    if (rawDate) {
+      let y = 0, m = 0, d = 1;
+      const iso = rawDate.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/);
+      const vn = rawDate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      const ym = rawDate.match(/^(\d{1,2})\/(\d{4})$/);
+      if (iso) { y = parseInt(iso[1], 10); m = parseInt(iso[2], 10); d = parseInt(iso[3] || "1", 10); }
+      else if (vn) { d = parseInt(vn[1], 10); m = parseInt(vn[2], 10); y = parseInt(vn[3], 10); }
+      else if (ym) { m = parseInt(ym[1], 10); y = parseInt(ym[2], 10); }
+      if (y > 0 && m > 0) {
+        return (y * 10000 + m * 100 + d) < 20261201 ? "TT04_2022" : "TT79_2026";
+      }
+    }
+
+    // 2. Kiểm tra startYear + startMonth (mặc định khóa thường tuyển sinh tháng 8)
+    const sy = Number(cls.startYear || 0);
+    const sm = Number(cls.startMonth || 8);
+    if (sy > 0) {
+      if (sy < 2026) return "TT04_2022";
+      if (sy === 2026) return sm >= 12 ? "TT79_2026" : "TT04_2022";
+      return "TT79_2026";
+    }
+
+    // 3. Fallback theo số Khóa (K66 trở về trước)
     const cohortNum = parseInt(String(cls.cohort || "").replace(/\D/g, ""), 10);
     if (!isNaN(cohortNum) && cohortNum <= 66) return "TT04_2022";
-    if (Number(cls.startYear || 0) > 0 && Number(cls.startYear) < 2027 && isNaN(cohortNum)) return "TT04_2022";
     return "TT79_2026";
   } catch (e) { return "TT79_2026"; }
 };
@@ -12066,6 +12224,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   const val = typeof round1Decimal === "function" ? round1Decimal(num) : Math.round((num + Number.EPSILON) * 10) / 10;
   const reg = window.getActiveClassRegulation(clsObj);
 
+  // Thông tư 04/2022/TT-BLĐTBXH (5 mức chữ: A=4.0, B=3.0, C=2.0, D=1.0, F=0 — Đạt >= 5.0)
   if (reg === "TT04_2022") {
     if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
     if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
@@ -12073,8 +12232,13 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     if (val >= 5.0) return { letter: "D", gpa4: 1.0, passed: true };
     return { letter: "F", gpa4: 0.0, passed: false };
   }
-  if (val >= 8.5) return { letter: "A", gpa4: 4.0, passed: true };
+
+  // Thông tư 79/2026/TT-BGDĐT (8 mức chữ: A+=4.0, A=3.7, B+=3.5, B=3.0, C+=2.5, C=2.0, D=1.0, F=0 — Đạt >= 4.0)
+  if (val >= 9.0) return { letter: "A+", gpa4: 4.0, passed: true };
+  if (val >= 8.5) return { letter: "A", gpa4: 3.7, passed: true };
+  if (val >= 8.0) return { letter: "B+", gpa4: 3.5, passed: true };
   if (val >= 7.0) return { letter: "B", gpa4: 3.0, passed: true };
+  if (val >= 6.5) return { letter: "C+", gpa4: 2.5, passed: true };
   if (val >= 5.5) return { letter: "C", gpa4: 2.0, passed: true };
   if (val >= 4.0) return { letter: "D", gpa4: 1.0, passed: true };
   return { letter: "F", gpa4: 0.0, passed: false };
@@ -12142,7 +12306,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 
     const cases = [
       { name: "Ca 1: Đủ điểm TX, ĐK, Thi L1 cao (Mức Giỏi/Xuất sắc)", input: "TT 79 | TX1=8.5, ĐK1=9.0, Thi L1=9.0", run: () => { const r = evaluateVirtualStudent(subLT, { tx1: 8.5, dk1: 9.0, thi1: 9.0 }, clsTT79); return { actual: `${r.final10}đ | Chữ: ${r.letter} (${r.gpa4}) | ${r.status}`, expected: "8.9đ | Chữ: A (4) | Đạt", pass: r.passed && r.letter === "A" && r.final10 === 8.9 }; } },
-      { name: "Ca 2: Làm tròn biên chuẩn xác (8.44 -> 8.4 B vs 8.45 -> 8.5 A)", input: "TT 79 | Điểm tổng kết 8.44 và 8.45", run: () => { const c1 = convertScoreToLetterAndGpa4(8.44, clsTT79); const c2 = convertScoreToLetterAndGpa4(8.45, clsTT79); return { actual: `8.44 -> ${c1.letter}; 8.45 -> ${c2.letter}`, expected: "8.44 -> B; 8.45 -> A", pass: c1.letter === "B" && c2.letter === "A" }; } },
+      { name: "Ca 2: Làm tròn biên chuẩn xác (8.44 -> 8.4 B+ vs 8.45 -> 8.5 A)", input: "TT 79 | Điểm tổng kết 8.44 và 8.45", run: () => { const c1 = convertScoreToLetterAndGpa4(8.44, clsTT79); const c2 = convertScoreToLetterAndGpa4(8.45, clsTT79); return { actual: `8.44 -> ${c1.letter} (${c1.gpa4}); 8.45 -> ${c2.letter} (${c2.gpa4})`, expected: "8.44 -> B+ (3.5); 8.45 -> A (3.7)", pass: c1.letter === "B+" && c1.gpa4 === 3.5 && c2.letter === "A" && c2.gpa4 === 3.7 }; } },
       { name: "Ca 3: Làm tròn biên ngưỡng đạt TT 79 (3.94 -> F vs 3.95 -> D)", input: "TT 79 | Điểm tổng kết 3.94 và 3.95", run: () => { const c1 = convertScoreToLetterAndGpa4(3.94, clsTT79); const c2 = convertScoreToLetterAndGpa4(3.95, clsTT79); return { actual: `3.94 -> ${c1.letter} (${c1.passed}); 3.95 -> ${c2.letter} (${c2.passed})`, expected: "3.94 -> F (false); 3.95 -> D (true)", pass: !c1.passed && c2.passed && c2.letter === "D" }; } },
       { name: "Ca 4: Tách quy chế K66 (TT 04/2022) - Điểm 4.5 phải xếp F", input: "Lớp K66 (TT 04/2022) | Điểm tổng kết = 4.5", run: () => { const c04 = convertScoreToLetterAndGpa4(4.5, clsTT04); return { actual: `4.5đ -> ${c04.letter} (Đạt=${c04.passed})`, expected: "4.5đ -> F (Đạt=false)", pass: !c04.passed && c04.letter === "F" }; } },
       { name: "Ca 5: Tách quy chế K66 (TT 04/2022) - Điểm 5.0 đạt mức D (1.0)", input: "Lớp K66 (TT 04/2022) | Điểm tổng kết = 5.0", run: () => { const c04 = convertScoreToLetterAndGpa4(5.0, clsTT04); return { actual: `5.0đ -> ${c04.letter} (H4: ${c04.gpa4}, Đạt=${c04.passed})`, expected: "5.0đ -> D (H4: 1, Đạt=true)", pass: c04.passed && c04.letter === "D" }; } },
@@ -12942,28 +13106,36 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
     alert(`✅ Đã lưu nguyên bản "${customTitle}" vào đúng ngăn: Khóa ${cls.cohort} -> Lớp ${cls.code}!`);
   };
 
-  function buildIndividualTranscriptHtmlV2(cls, st, dateStr) {
+ function buildIndividualTranscriptHtmlV2(cls, st, dateStr) {
+    const regInfo = getRegulationCitationInfo(cls);
+    const stat = computeStudentGpa(cls, st.id, "ALL");
     const subjects = [...(cls.subjects || [])].sort((a, b) => (Number(a.semester || 1) - Number(b.semester || 1)) || String(a.code || "").localeCompare(String(b.code || ""), "vi"));
     let sum10 = 0, sum4 = 0, sumTc = 0, earnedTc = 0;
 
     const rowsHtml = subjects.map((sub, idx) => {
       const tc = Number(sub.tc || sub.credits || 0);
       const g = (cls.grades && cls.grades[sub.code] && cls.grades[sub.code][st.id]) || {};
-      const r = calcSubjectResult(g);
+      const r = calcSubjectResult(g, cls);
       let d10 = null, d4 = null, letter = "";
-      if (r && r.final10 !== null && !isNaN(r.final10)) { d10 = Number(r.final10); d4 = Number(r.gpa4 ?? 0); letter = r.letter || ""; }
+      if (r && r.isGradable && r.final10 !== null && !isNaN(r.final10)) {
+        d10 = Number(r.final10);
+        d4 = Number(r.gpa4 ?? 0);
+        letter = r.letter || "";
+      }
 
-      if (d10 !== null && !isNaN(d10) && tc > 0) {
+      if (d10 !== null && !isNaN(d10) && tc > 0 && !sub.isCondition) {
         const conv = window.convertScoreToLetterAndGpa4(d10, cls);
         if (conv && conv.passed) earnedTc += tc;
-        sum10 += d10 * tc; sum4 += (d4 || 0) * tc; sumTc += tc;
+        if (conv && conv.passed) {
+          sum10 += d10 * tc; sum4 += (d4 || 0) * tc; sumTc += tc;
+        }
       }
 
       return `<tr style="height:21pt;">
         <td style="border:0.5pt solid #000; text-align:center;">${idx + 1}</td>
         <td style="border:0.5pt solid #000; text-align:center;">HK${sub.semester || 1}</td>
         <td style="border:0.5pt solid #000; text-align:center;">${escapeHtml(sub.code || "")}</td>
-        <td style="border:0.5pt solid #000; text-align:left; padding-left:5pt;">${escapeHtml(sub.name || "")}</td>
+        <td style="border:0.5pt solid #000; text-align:left; padding-left:5pt;">${escapeHtml(sub.name || "")}${sub.isCondition ? " <em>(Môn ĐK)</em>" : ""}</td>
         <td style="border:0.5pt solid #000; text-align:center;">${tc}</td>
         <td style="border:0.5pt solid #000; text-align:center; font-weight:bold;">${d10 !== null ? d10.toFixed(1) : "-"}</td>
         <td style="border:0.5pt solid #000; text-align:center;">${d4 !== null ? d4.toFixed(1) : "-"}</td>
@@ -12971,9 +13143,10 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
       </tr>`;
     }).join("");
 
-    const gpa10 = sumTc > 0 ? (sum10 / sumTc).toFixed(2) : "-";
-    const gpa4 = sumTc > 0 ? (sum4 / sumTc).toFixed(2) : "-";
-    const rank = sumTc > 0 ? classifyRankByGpa4_TT79(Number(gpa4), Number(gpa10)) : "-";
+    const gpa10 = stat.tcReg > 0 ? stat.gpa10.toFixed(2) : (sumTc > 0 ? (sum10 / sumTc).toFixed(2) : "-");
+    const gpa4 = stat.tcReg > 0 ? stat.gpa4.toFixed(2) : (sumTc > 0 ? (sum4 / sumTc).toFixed(2) : "-");
+    const rank = stat.tcReg > 0 ? stat.rank : (sumTc > 0 ? classifyAcademicRank(Number(gpa4), Number(gpa10), cls) : "-");
+    const totalProgTc = (cls.subjects || []).filter(s => !s.isCondition).reduce((a, s) => a + Number(s.tc || 0), 0);
 
     return `<div style="font-family:'Times New Roman',Times,serif; color:#000; font-size:12pt;">
       <table style="width:100%; border:none; margin-bottom:8pt;">
@@ -12983,11 +13156,12 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
         </tr>
       </table>
       <h3 style="text-align:center; text-transform:uppercase; margin:8pt 0 6pt 0; font-size:14pt;">BẢNG KẾT QUẢ HỌC TẬP TOÀN KHÓA CỦA CÁ NHÂN</h3>
-      <table style="width:100%; border:none; margin-bottom:8pt; font-size:11.5pt;">
+      <table style="width:100%; border:none; margin-bottom:6pt; font-size:11.5pt;">
         <tr><td style="border:none; padding:2pt 0;"><strong>Họ và tên HSSV:</strong> ${escapeHtml(st.name || "")}</td><td style="border:none; padding:2pt 0;"><strong>Mã số HSSV:</strong> ${escapeHtml(st.id || "")}</td></tr>
         <tr><td style="border:none; padding:2pt 0;"><strong>Ngày sinh:</strong> ${escapeHtml(st.dob || "................")}</td><td style="border:none; padding:2pt 0;"><strong>Lớp:</strong> ${escapeHtml(cls.code || "")} &nbsp;|&nbsp; <strong>Khóa:</strong> ${escapeHtml(String(cls.cohort || ""))}</td></tr>
         <tr><td style="border:none; padding:2pt 0;"><strong>Trình độ đào tạo:</strong> ${escapeHtml(cls.system || "")}</td><td style="border:none; padding:2pt 0;"><strong>Ngành/Nghề:</strong> ${escapeHtml(cls.major || "")}</td></tr>
       </table>
+      <div style="font-size:10.5pt; font-style:italic; margin-bottom:6pt;"><strong>Căn cứ quy chế áp dụng:</strong> ${regInfo.fullLabel} — ${regInfo.scaleDesc}</div>
       <div class="archived-body-table"><table style="width:100%; border-collapse:collapse;">
         <thead><tr style="height:25pt; background:#f2f2f2;">
           <th style="border:0.5pt solid #000; width:30pt;">TT</th><th style="border:0.5pt solid #000; width:40pt;">Học kỳ</th><th style="border:0.5pt solid #000; width:65pt;">Mã MH/MĐ</th><th style="border:0.5pt solid #000;">Tên môn học, mô-đun</th><th style="border:0.5pt solid #000; width:45pt;">Số TC</th><th style="border:0.5pt solid #000; width:55pt;">Điểm H10</th><th style="border:0.5pt solid #000; width:55pt;">Điểm H4</th><th style="border:0.5pt solid #000; width:50pt;">Điểm chữ</th>
@@ -12995,7 +13169,8 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
         <tbody>${rowsHtml}</tbody>
       </table></div>
       <div style="margin-top:8pt; font-size:11.5pt; line-height:1.5;">
-        <div><strong>- Tổng số tín chỉ tích lũy:</strong> ${earnedTc} / ${sumTc} tín chỉ</div>
+        <div><strong>- Căn cứ quy chế xếp loại:</strong> ${regInfo.shortTitle}</div>
+        <div><strong>- Tổng số tín chỉ tích lũy:</strong> ${stat.tcPassed || earnedTc} / ${totalProgTc || sumTc} tín chỉ (Nợ: ${stat.tcFailed} TC)</div>
         <div><strong>- Điểm trung bình chung tích lũy toàn khóa:</strong> Hệ 10: <strong>${gpa10}</strong> &nbsp;|&nbsp; Hệ 4: <strong>${gpa4}</strong> &nbsp;|&nbsp; Xếp loại học lực: <strong>${rank}</strong></div>
       </div>
       <table style="width:100%; border:none; margin-top:14pt;"><tr>
