@@ -3029,8 +3029,8 @@ window.CDHY_DOC_EXPORTER = (function() {
     const grid = parseTableToGrid(spec.tableElOrHtml);
     const totalCols = Math.max(1, grid.totalCols || spec.fallbackCols || 7);
 
-    let orient = spec.orientation || "auto";
-    if (orient === "auto") orient = totalCols >= 8 ? "landscape" : "portrait";
+   let orient = totalCols >= 8 ? "landscape" : (spec.orientation || "portrait");
+
     const isLandscape = orient === "landscape";
     const usableDxa = isLandscape ? USABLE_LANDSCAPE_DXA : USABLE_PORTRAIT_DXA;
     const fontPt = spec.forceFontPt || getAutoTableFontPt(totalCols);
