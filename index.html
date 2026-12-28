@@ -7521,7 +7521,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
 
     const isLandscape = maxCols >= 8;
     // Chuẩn lề Nghị định 30/2020/NĐ-CP: Trên 2cm, Dưới 2cm, Trái 3cm, Phải 2cm
-    const innerWidthCm = isLandscape ? "24.7cm" : "16.0cm";
+    const innerWidthCm = isLandscape ? "25.7cm" : "17.0cm";
 
     doc.querySelectorAll("table").forEach(tbl => {
       tbl.removeAttribute("width");
@@ -7640,13 +7640,13 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       });
     });
 
-    const pageCss = isLandscape
-      ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 2.0cm 2.0cm 2.0cm 3.0cm; } @page { size: A4 landscape; margin: 20mm 20mm 20mm 30mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; max-width: " + innerWidthCm + "; }"
-      : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 3.0cm; } @page { size: A4 portrait; margin: 20mm 20mm 20mm 30mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; max-width: " + innerWidthCm + "; }";
+  const pageCss = isLandscape
+  ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 landscape; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; }"
+  : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 portrait; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; }";
 
     const styleTag = doc.createElement("style");
     styleTag.textContent = pageCss +
-      ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "20mm 20mm 20mm 30mm" : "0") + ' !important; }' +
+      ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "20mm 20mm 20mm 20mm" : "0") + ' !important; }' +
       ' div, p { margin-left: 0 !important; margin-right: 0 !important; }' +
       ' table { width: ' + innerWidthCm + ' !important; max-width: ' + innerWidthCm + ' !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }';
     if (doc.head) doc.head.appendChild(styleTag);
@@ -7659,7 +7659,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     }
 
     if (mode === "EXCEL") {
-      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"1.18\" x:Right=\"0.78\" x:Top=\"0.78\" x:Bottom=\"0.78\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
+      const excelXml = "<" + "!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation=\"" + (isLandscape ? "Landscape" : "Portrait") + "\"/><x:PageMargins x:Left=\"0.78\" x:Right=\"0.78\" x:Top=\"0.78\" x:Bottom=\"0.78\"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--" + ">";
       return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>' + excelXml + doc.head.innerHTML + '</head>' + doc.body.outerHTML + '</html>';
     }
     if (mode === "WORD") {
