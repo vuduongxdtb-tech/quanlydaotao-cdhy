@@ -7512,7 +7512,6 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     let maxCols = 0;
 
-    // Tính số cột lớn nhất của bảng trong tài liệu
     doc.querySelectorAll("table").forEach(tbl => {
       Array.from(tbl.querySelectorAll("tr")).forEach(r => {
         const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
@@ -7520,10 +7519,8 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       });
     });
 
-    // Bảng từ 8 cột trở lên (Xét ĐK dự thi 12 cột, Bảng điểm 19 cột, Tính giờ giảng 12 cột...) -> Khổ A4 Ngang
     const isLandscape = maxCols >= 8;
     // Chuẩn lề Nghị định 30/2020/NĐ-CP: Trên 2cm, Dưới 2cm, Trái 3cm, Phải 2cm
-    // Chiều rộng khả dụng thực tế: A4 Ngang = 24.7cm | A4 Dọc = 16.0cm
     const innerWidthCm = isLandscape ? "24.7cm" : "16.0cm";
 
     doc.querySelectorAll("table").forEach(tbl => {
@@ -7551,29 +7548,30 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
         return;
       }
 
-      // 2. Bảng dữ liệu chính: Phân bổ tỷ lệ % chuẩn xác cho từng cột theo số lượng cột thực tế
+      // 2. Bảng dữ liệu chính: Tìm đúng dòng dữ liệu sinh viên thực sự (chỉ đếm thẻ <td>, bỏ qua các dòng tiêu đề phụ <th>)
       tbl.setAttribute("border", "0");
       tbl.style.cssText = "width:" + innerWidthCm + " !important; max-width:" + innerWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none;";
 
       const sampleDataRow = rows.slice(headerIdx + 1).find(r => {
+        const tdList = r.querySelectorAll("td");
         const t = (r.textContent || "").toLowerCase();
-        return r.children.length >= 4 && !t.includes("tổng hợp") && !t.includes("danh sách gồm");
-      }) || rows[headerIdx];
+        return tdList.length >= 5 && !t.includes("tổng hợp") && !t.includes("danh sách gồm");
+      });
 
-      const colCount = sampleDataRow ? sampleDataRow.children.length : maxCols;
-      const headLabels = Array.from(rows[headerIdx].children).map(c => (c.textContent || "").toLowerCase().trim());
+      const sampleCells = sampleDataRow ? Array.from(sampleDataRow.querySelectorAll("td")) : [];
+      const colCount = sampleCells.length > 0 ? sampleCells.length : maxCols;
 
       const weights = [];
       for (let c = 0; c < colCount; c++) {
-        const lbl = headLabels[c] || "";
-        if (c === 0 || lbl === "stt" || lbl === "tt") weights.push(2.0);
-        else if (c === 1 && (lbl.includes("mã") || lbl.includes("sbd"))) weights.push(6.5);
-        else if (c === 2 && (lbl.includes("họ") || lbl.includes("tên") || lbl.includes("nhà giáo"))) weights.push(11.0);
-        else if (lbl.includes("học phần") || lbl.includes("mô-đun") || lbl.includes("hoạt động")) weights.push(12.5);
-        else if (lbl.includes("ngày sinh") || lbl.includes("lớp")) weights.push(5.2);
-        else if (lbl.includes("điều kiện")) weights.push(5.8);
-        else if (c === colCount - 1 && (lbl.includes("ghi chú") || lbl.includes("căn cứ"))) weights.push(7.0);
-        else weights.push(2.8);
+        const val = (sampleCells[c]?.textContent || "").trim();
+        if (c === 0) weights.push(2.2); // Cột STT
+        else if (c === 1) weights.push(7.5); // Cột Mã SV / SBD
+        else if (c === 2) weights.push(12.5); // Cột Họ và tên / Nhà giáo
+        else if (c === 3 && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(val)) weights.push(5.8); // Cột Ngày sinh
+        else if (c === colCount - 1) weights.push(7.8); // Cột cuối (Căn cứ / Ghi chú)
+        else if (/đủ đk|không đủ|thi lại|học lại|đạt/i.test(val)) weights.push(6.4); // Cột Điều kiện dự thi / Kết quả
+        else if (colCount <= 12) weights.push(4.5); // Cột điểm / tỷ lệ ở bảng 8-12 cột (ĐK dự thi)
+        else weights.push(2.8); // Cột điểm ở bảng 15-19 cột (Bảng điểm tổng hợp)
       }
       const sumWeight = weights.reduce((a, b) => a + b, 0) || 1;
       const colPercents = weights.map(w => ((w / sumWeight) * 100).toFixed(2) + "%");
@@ -7590,7 +7588,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       tbl.insertBefore(cg, tbl.firstChild);
 
       const fSize = colCount >= 18 ? "6.5pt" : colCount >= 14 ? "7pt" : colCount >= 8 ? "8.5pt" : "10.5pt";
-      const pad = colCount >= 14 ? "1pt 1pt" : colCount >= 8 ? "1.5pt 1.5pt" : "2pt 3pt";
+      const pad = colCount >= 14 ? "1pt 1pt" : colCount >= 8 ? "1.5pt 2pt" : "2pt 3pt";
 
       rows.forEach((tr, rIdx) => {
         tr.style.removeProperty("height");
@@ -7619,7 +7617,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
             cell.style.setProperty("padding", "1.5pt 2pt", "important");
             if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
           } else {
-            if (rIdx > headerIdx && cIdx === 1) {
+            if (rIdx > headerIdx && cIdx === 1 && cell.tagName === "TD") {
               cell.textContent = (cell.textContent || "").replace(/\s+/g, " ").trim();
             }
             if (cells.length === colCount && colPercents[cIdx]) {
@@ -7629,12 +7627,12 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
             cell.style.setProperty("border", "0.5pt solid #000000", "important");
             cell.style.setProperty("padding", pad, "important");
             cell.style.setProperty("font-size", fSize, "important");
-            cell.style.setProperty("line-height", "1.12", "important");
+            cell.style.setProperty("line-height", "1.15", "important");
             cell.style.setProperty("vertical-align", "middle", "important");
             cell.style.setProperty("white-space", "normal", "important");
             cell.style.setProperty("word-wrap", "break-word", "important");
 
-            if (rIdx > headerIdx && cIdx === 1) {
+            if (rIdx > headerIdx && cIdx === 1 && cell.tagName === "TD") {
               cell.style.setProperty("mso-number-format", "'\\@'", "important");
             }
           }
@@ -7673,6 +7671,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     return html;
   }
 };
+
 
 
 
