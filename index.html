@@ -7520,14 +7520,16 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     });
 
     const isLandscape = maxCols >= 8;
-    // Chuẩn lề Nghị định 30/2020/NĐ-CP: Trên 2cm, Dưới 2cm, Trái 3cm, Phải 2cm
-    const innerWidthCm = isLandscape ? "25.7cm" : "17.0cm";
+    // Lề đều 4 cạnh 2cm -> Chiều rộng bảng trải kín 100% trang: A4 Ngang = 25.7cm | A4 Dọc = 17.0cm
+    const exactWidthCm = isLandscape ? "25.7cm" : "17.0cm";
 
     doc.querySelectorAll("table").forEach(tbl => {
       tbl.removeAttribute("width");
       tbl.style.removeProperty("min-width");
       tbl.style.removeProperty("width");
       tbl.style.removeProperty("max-width");
+      const oldCg = tbl.querySelector("colgroup");
+      if (oldCg) oldCg.remove();
 
       const rows = Array.from(tbl.querySelectorAll("tr"));
       const headerIdx = rows.findIndex(tr => {
@@ -7536,22 +7538,23 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
                (t.includes("mã") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
       });
 
-      // 1. Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Bỏ viền 100%, khóa đúng chiều rộng innerWidthCm
+      // 1. Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Trải kín 100% chiều ngang trang giấy, không kẻ viền
       if (headerIdx === -1) {
         tbl.setAttribute("border", "0");
-        tbl.style.cssText = "width:" + innerWidthCm + " !important; max-width:" + innerWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+        tbl.style.cssText = "width:" + exactWidthCm + " !important; min-width:" + exactWidthCm + " !important; max-width:" + exactWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
         tbl.querySelectorAll("tr, th, td").forEach(c => {
           c.removeAttribute("width");
           c.setAttribute("border", "0");
-          c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important; padding:1.5pt 3pt !important;";
+          c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important; padding:2pt 3pt !important;";
         });
         return;
       }
 
-      // 2. Bảng dữ liệu chính: Tìm đúng dòng dữ liệu sinh viên thực sự (chỉ đếm thẻ <td>, bỏ qua các dòng tiêu đề phụ <th>)
+      // 2. Bảng dữ liệu chính -> Khóa chiều rộng bằng đúng 100% vùng in (25.7cm / 17.0cm) để không bao giờ dồn trái hay trống phải
       tbl.setAttribute("border", "0");
-      tbl.style.cssText = "width:" + innerWidthCm + " !important; max-width:" + innerWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none;";
+      tbl.style.cssText = "width:" + exactWidthCm + " !important; min-width:" + exactWidthCm + " !important; max-width:" + exactWidthCm + " !important; table-layout:fixed !important; border-collapse:collapse; border:none; border-style:none;";
 
+      // Tìm dòng dữ liệu thực tế (chỉ đếm thẻ <td>, bỏ qua các dòng tiêu đề gộp ô <th>)
       const sampleDataRow = rows.slice(headerIdx + 1).find(r => {
         const tdList = r.querySelectorAll("td");
         const t = (r.textContent || "").toLowerCase();
@@ -7561,23 +7564,22 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       const sampleCells = sampleDataRow ? Array.from(sampleDataRow.querySelectorAll("td")) : [];
       const colCount = sampleCells.length > 0 ? sampleCells.length : maxCols;
 
+      // Phân bổ tỷ lệ % chuẩn xác theo từng cột thực tế
       const weights = [];
       for (let c = 0; c < colCount; c++) {
         const val = (sampleCells[c]?.textContent || "").trim();
-        if (c === 0) weights.push(2.2); // Cột STT
-        else if (c === 1) weights.push(7.5); // Cột Mã SV / SBD
-        else if (c === 2) weights.push(12.5); // Cột Họ và tên / Nhà giáo
-        else if (c === 3 && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(val)) weights.push(5.8); // Cột Ngày sinh
-        else if (c === colCount - 1) weights.push(7.8); // Cột cuối (Căn cứ / Ghi chú)
-        else if (/đủ đk|không đủ|thi lại|học lại|đạt/i.test(val)) weights.push(6.4); // Cột Điều kiện dự thi / Kết quả
-        else if (colCount <= 12) weights.push(4.5); // Cột điểm / tỷ lệ ở bảng 8-12 cột (ĐK dự thi)
-        else weights.push(2.8); // Cột điểm ở bảng 15-19 cột (Bảng điểm tổng hợp)
+        if (c === 0) weights.push(2.4); // STT
+        else if (c === 1) weights.push(7.5); // Mã SV / SBD
+        else if (c === 2) weights.push(13.0); // Họ và tên / Nhà giáo
+        else if (c === 3 && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(val)) weights.push(6.0); // Ngày sinh
+        else if (c === colCount - 1) weights.push(8.5); // Căn cứ / Ghi chú (đủ rộng không rớt chữ dọc)
+        else if (/đủ đk|không đủ|thi lại|học lại|đạt/i.test(val)) weights.push(6.8); // Điều kiện dự thi / Kết quả
+        else if (colCount <= 12) weights.push(5.0); // Cột điểm / tỷ lệ ở bảng 8-12 cột
+        else weights.push(3.0); // Cột điểm ở bảng 15-19 cột
       }
       const sumWeight = weights.reduce((a, b) => a + b, 0) || 1;
       const colPercents = weights.map(w => ((w / sumWeight) * 100).toFixed(2) + "%");
 
-      const oldCg = tbl.querySelector("colgroup");
-      if (oldCg) oldCg.remove();
       const cg = doc.createElement("colgroup");
       colPercents.forEach(pct => {
         const colEl = doc.createElement("col");
@@ -7587,8 +7589,8 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       });
       tbl.insertBefore(cg, tbl.firstChild);
 
-      const fSize = colCount >= 18 ? "6.5pt" : colCount >= 14 ? "7pt" : colCount >= 8 ? "8.5pt" : "10.5pt";
-      const pad = colCount >= 14 ? "1pt 1pt" : colCount >= 8 ? "1.5pt 2pt" : "2pt 3pt";
+      const fSize = colCount >= 18 ? "7pt" : colCount >= 14 ? "7.5pt" : colCount >= 8 ? "9pt" : "10.5pt";
+      const pad = colCount >= 14 ? "1.5pt 1.5pt" : colCount >= 8 ? "2pt 2.5pt" : "2.5pt 4pt";
 
       rows.forEach((tr, rIdx) => {
         tr.style.removeProperty("height");
@@ -7614,7 +7616,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
             cell.style.setProperty("border", "none", "important");
             cell.style.setProperty("border-style", "none", "important");
             cell.style.setProperty("mso-border-alt", "none", "important");
-            cell.style.setProperty("padding", "1.5pt 2pt", "important");
+            cell.style.setProperty("padding", "2pt 3pt", "important");
             if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
           } else {
             if (rIdx > headerIdx && cIdx === 1 && cell.tagName === "TD") {
@@ -7640,15 +7642,15 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
       });
     });
 
-  const pageCss = isLandscape
-  ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 landscape; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; }"
-  : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 portrait; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + innerWidthCm + "; }";
+    const pageCss = isLandscape
+      ? "@page WordSection1 { size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 landscape; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + exactWidthCm + "; max-width: " + exactWidthCm + "; }"
+      : "@page WordSection1 { size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 2.0cm 2.0cm 2.0cm 2.0cm; } @page { size: A4 portrait; margin: 20mm 20mm 20mm 20mm; } div.WordSection1 { page: WordSection1; width: " + exactWidthCm + "; max-width: " + exactWidthCm + "; }";
 
     const styleTag = doc.createElement("style");
     styleTag.textContent = pageCss +
       ' html, body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: ' + (mode === "PRINT" ? "20mm 20mm 20mm 20mm" : "0") + ' !important; }' +
       ' div, p { margin-left: 0 !important; margin-right: 0 !important; }' +
-      ' table { width: ' + innerWidthCm + ' !important; max-width: ' + innerWidthCm + ' !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }';
+      ' table { width: ' + exactWidthCm + ' !important; min-width: ' + exactWidthCm + ' !important; max-width: ' + exactWidthCm + ' !important; table-layout: fixed !important; border-collapse: collapse !important; float: none !important; mso-table-lspace: 0pt !important; mso-table-rspace: 0pt !important; font-family: "Times New Roman", Times, serif !important; }';
     if (doc.head) doc.head.appendChild(styleTag);
 
     if (mode !== "PRINT" && doc.body && !doc.body.querySelector(".WordSection1")) {
@@ -7671,6 +7673,7 @@ window.__cdhyFormatOfficeHtml = function(rawHtml, mode) {
     return html;
   }
 };
+
 
 
 
