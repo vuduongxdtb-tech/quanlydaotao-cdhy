@@ -873,7 +873,7 @@
           <div style="font-size:11pt; font-weight:normal; text-transform:uppercase;">ỦY BAN NHÂN DÂN TỈNH HƯNG YÊN</div>
           <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
           <div style="width:38%; border-bottom:1px solid #000; margin:3px auto 4px;"></div>
-          <div style="font-size:10.5pt; font-style:italic;">Số: ....../BĐ-CĐHY</div>
+          
         </div>
         <div style="text-align:center; width:54%;">
           <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
@@ -20625,6 +20625,191 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
 })();
 </script>
 
+<script>
+(function overrideNamedScoreExportFunctions() {
+  // Hàm chuẩn hóa tuyệt đối nội dung HTML trước khi xuất sang Microsoft Word hoặc Excel
+  function buildCleanOfficeHtml(rawHtml, isExcel) {
+    let html = String(rawHtml || "");
+
+    // 1. Xóa sạch dòng Số hiệu dưới Quốc hiệu (Số: ....../BĐ-CĐHY, ĐKT-CĐHY...)
+    html = html.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG)-CĐHY\s*<\/[^>]+>/gi, "");
+    html = html.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG)-CĐHY/gi, "");
+
+    // 2. Gộp Mã SV bị ngắt 2 dòng (K66B + CĐCN001) thành 1 dòng ngang duy nhất
+    html = html.replace(/(K\d+[A-Z]*)(?:\s|<\/?div[^>]*>|<\/?span[^>]*>|<br\s*\/?>)+([A-Z]{2,}\d+)/gi, "$1 $2");
+
+    // 3. Xóa sạch toàn bộ quy tắc kẻ viền trong thẻ <style> gốc của biểu mẫu
+    html = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
+      const cleaned = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
+      return `<style>${cleaned}</style>`;
+    });
+
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      let maxCols = 0;
+
+      doc.querySelectorAll("table").forEach(tbl => {
+        const rows = Array.from(tbl.querySelectorAll("tr"));
+        rows.forEach(r => {
+          const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
+          if (cols > maxCols) maxCols = cols;
+        });
+
+        // Tìm dòng tiêu đề cột bảng điểm (STT / TT + Mã SV / Họ và tên)
+        const headerIdx = rows.findIndex(tr => {
+          const t = (tr.textContent || "").toLowerCase();
+          return (t.includes("stt") || t.includes("tt")) &&
+                 (t.includes("mã sv") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd"));
+        });
+
+        // Bảng Quốc hiệu / Tiêu đề / Chữ ký riêng -> Xóa sạch viền
+        if (headerIdx === -1) {
+          tbl.setAttribute("border", "0");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+          tbl.querySelectorAll("tr, th, td").forEach(cell => {
+            cell.setAttribute("border", "0");
+            cell.style.cssText = (cell.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important;";
+          });
+          return;
+        }
+
+        // Bảng dữ liệu chính:
+        tbl.setAttribute("border", "0");
+        tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none;";
+
+        rows.forEach((tr, rIdx) => {
+          const rTxt = (tr.textContent || "").toLowerCase();
+          const isBottomSig = rIdx > headerIdx && (
+            rTxt.includes("hưng yên, ngày") || rTxt.includes("giáo viên") || rTxt.includes("giảng viên") ||
+            rTxt.includes("người lập") || rTxt.includes("trưởng khoa") || rTxt.includes("phòng đào tạo") ||
+            rTxt.includes("phòng kt") || rTxt.includes("ban giám hiệu") || rTxt.includes("hiệu trưởng") ||
+            rTxt.includes("giám thị") || rTxt.includes("tổng số") || rTxt.includes("danh sách có")
+          );
+
+          const cells = Array.from(tr.querySelectorAll("th, td"));
+          cells.forEach((cell, cIdx) => {
+            if (rIdx < headerIdx || isBottomSig) {
+              cell.setAttribute("border", "0");
+              cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("border-style", "none", "important");
+              cell.style.setProperty("mso-border-alt", "none", "important");
+              cell.style.setProperty("padding", "2pt 3pt", "important");
+              if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
+            } else {
+              // Kẻ viền đen 0.5pt gọn gàng, cỡ chữ 8.5pt-9pt cho bảng nhiều cột để vừa khít 100% trang A4 Ngang
+              cell.style.setProperty("border", "0.5pt solid #000000", "important");
+              cell.style.setProperty("padding", maxCols >= 12 ? "1.5pt 1.5pt" : "2pt 3pt", "important");
+              cell.style.setProperty("font-size", maxCols >= 12 ? "8.5pt" : "10.5pt", "important");
+              cell.style.setProperty("line-height", "1.12", "important");
+              cell.style.setProperty("vertical-align", "middle", "important");
+
+              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
+                cell.style.setProperty("white-space", "nowrap", "important");
+                cell.style.setProperty("mso-number-format", "'\\@'", "important");
+              }
+            }
+          });
+        });
+      });
+
+      const isLandscape = maxCols >= 10;
+      const pageRule = isLandscape
+        ? "size: 29.7cm 21.0cm; mso-page-orientation: landscape; margin: 0.8cm 0.8cm 0.8cm 0.8cm;"
+        : "size: 21.0cm 29.7cm; mso-page-orientation: portrait; margin: 1.0cm 1.2cm 1.0cm 1.2cm;";
+      const widthLimit = isLandscape ? "width: 28.1cm !important; max-width: 28.1cm !important;" : "width: 18.6cm !important; max-width: 18.6cm !important;";
+
+      const styleEl = doc.createElement("style");
+      styleEl.textContent = `
+        @page WordSection1 { ${pageRule} }
+        @page { ${pageRule} }
+        div.WordSection1 { page: WordSection1; ${widthLimit} }
+        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; }
+        table { ${widthLimit} border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+      `;
+      if (doc.head) doc.head.appendChild(styleEl);
+
+      if (doc.body && !doc.body.querySelector(".WordSection1")) {
+        const sec = doc.createElement("div");
+        sec.className = "WordSection1";
+        while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
+        doc.body.appendChild(sec);
+      }
+
+      return isExcel
+        ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
+        : `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`;
+    } catch (e) {
+      return html;
+    }
+  }
+
+  // Bọc trực tiếp tất cả các hàm xuất Word / Excel toàn cục của hệ thống
+  const targetFnNames = [
+    "exportSubjectWord",
+    "exportSubjectExcel",
+    "exportExamEligibilityWord",
+    "exportExamEligibilityExcel",
+    "exportExamResultExcel",
+    "exportGpaWord",
+    "exportGpaExcel",
+    "exportConductWord",
+    "exportConductExcel",
+    "exportCurriculumExcel"
+  ];
+
+  function hookNamedFunctions() {
+    targetFnNames.forEach(fnName => {
+      const origFn = window[fnName];
+      if (typeof origFn !== "function" || origFn._cdhyHooked) return;
+
+      const wrapped = function(...args) {
+        const isExcel = fnName.toLowerCase().includes("excel");
+        // Chặn tạo thẻ <a> tải xuống trong thời gian hàm gốc thực thi để chuẩn hóa nội dung HTML bên trong
+        const origCreateEl = document.createElement.bind(document);
+        document.createElement = function(tagName, opts) {
+          const el = origCreateEl(tagName, opts);
+          if (String(tagName).toLowerCase() === "a") {
+            const origClick = el.click.bind(el);
+            el.click = function() {
+              try {
+                const rawHref = el.getAttribute("href") || el.href || "";
+                if (rawHref.startsWith("data:")) {
+                  const idx = rawHref.indexOf(",");
+                  if (idx !== -1) {
+                    const meta = rawHref.slice(0, idx);
+                    const dataPart = rawHref.slice(idx + 1);
+                    const decoded = meta.includes("base64")
+                      ? decodeURIComponent(escape(atob(dataPart)))
+                      : decodeURIComponent(dataPart);
+                    if (decoded.includes("<table")) {
+                      const cleanHtml = buildCleanOfficeHtml(decoded, isExcel);
+                      const mime = isExcel ? "application/vnd.ms-excel" : "application/msword";
+                      el.setAttribute("href", `data:${mime};charset=utf-8,` + encodeURIComponent("\ufeff" + cleanHtml));
+                    }
+                  }
+                }
+              } catch (err) {}
+              return origClick();
+            };
+          }
+          return el;
+        };
+
+        try {
+          return origFn.apply(this, args);
+        } finally {
+          document.createElement = origCreateEl;
+        }
+      };
+      wrapped._cdhyHooked = true;
+      window[fnName] = wrapped;
+    });
+  }
+
+  hookNamedFunctions();
+  setTimeout(hookNamedFunctions, 500);
+})();
+</script>
 
 </body>
 </html>
