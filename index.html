@@ -7502,18 +7502,14 @@ function triggerBlobDownload(content, mimeType, filename) {
   const mType = String(mimeType || "").toLowerCase();
   const fLow = safeName.toLowerCase();
 
-  // Tự động chuẩn hóa thể thức văn bản cho TẤT CẢ file Word (.doc) và Excel (.xls) trên toàn bộ 8 Tab
   if (finalContent.includes("<table") && !finalContent.trim().startsWith("{") && (mType.includes("word") || mType.includes("excel") || fLow.endsWith(".doc") || fLow.endsWith(".xls"))) {
     const isExcel = mType.includes("excel") || fLow.endsWith(".xls");
 
-    // 1. Bỏ dòng Số hiệu dưới Quốc hiệu (Số: ....../BĐ-CĐHY, ĐKT-CĐHY, BĐGG-CĐHY...)
+    // 1. Bỏ dòng Số hiệu dưới Quốc hiệu
     finalContent = finalContent.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY\s*<\/[^>]+>/gi, "");
     finalContent = finalContent.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG|ĐRL)-CĐHY/gi, "");
 
-    // 2. Gộp Mã SV bị ngắt 2 dòng (K66B + CĐCN001) thành 1 dòng ngang duy nhất
-    finalContent = finalContent.replace(/(K\d+[A-Z]*)(?:\s|<\/?div[^>]*>|<\/?span[^>]*>|<br\s*\/?>)+([A-Z]{2,}\d+)/gi, "$1 $2");
-
-    // 3. Xóa bỏ các quy tắc border mặc định trong thẻ <style> gốc để Word/Excel không tô viền Quốc hiệu
+    // 2. Xóa bỏ các quy tắc border mặc định trong thẻ <style> gốc
     finalContent = finalContent.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
       const noBorderCss = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
       return `<style>${noBorderCss}</style>`;
@@ -7524,23 +7520,27 @@ function triggerBlobDownload(content, mimeType, filename) {
       let maxCols = 0;
 
       doc.querySelectorAll("table").forEach(tbl => {
+        // Gỡ bỏ mọi chiều rộng cứng (min-width: 1100px...) gây tràn lề phải
+        tbl.removeAttribute("width");
+        tbl.style.removeProperty("min-width");
+        tbl.style.removeProperty("width");
+
         const rows = Array.from(tbl.querySelectorAll("tr"));
         rows.forEach(r => {
           const cols = Array.from(r.children).reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0);
           if (cols > maxCols) maxCols = cols;
         });
 
-        // Tìm dòng tiêu đề cột bảng dữ liệu thực sự (STT / TT + Mã SV / Họ và tên / SBD / Nhà giáo)
         const headerIdx = rows.findIndex(tr => {
           const t = (tr.textContent || "").toLowerCase();
           return (t.includes("stt") || t.includes("tt")) &&
                  (t.includes("mã sv") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd") || t.includes("nhà giáo"));
         });
 
-        // Bảng Quốc hiệu (UBND... | CỘNG HÒA...), Tiêu đề, Thông tin lớp, Chữ ký -> Bỏ viền 100%
+        // Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Bỏ viền 100%
         if (headerIdx === -1) {
           tbl.setAttribute("border", "0");
-          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
+          tbl.style.cssText = "width:100% !important; max-width:100% !important; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
           tbl.querySelectorAll("tr, th, td").forEach(c => {
             c.setAttribute("border", "0");
             c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important;";
@@ -7548,12 +7548,12 @@ function triggerBlobDownload(content, mimeType, filename) {
           return;
         }
 
-        // Bảng dữ liệu chính:
+        // Bảng dữ liệu chính: Ép vừa khít 100% chiều ngang trang giấy (không tràn 2 bên)
         tbl.setAttribute("border", "0");
-        tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none;";
+        tbl.style.cssText = "width:100% !important; max-width:100% !important; border-collapse:collapse; border:none; border-style:none;";
 
-        const fSize = maxCols >= 15 ? "8pt" : maxCols >= 10 ? "9pt" : "11pt";
-        const pad = maxCols >= 15 ? "1.5pt 1.5pt" : maxCols >= 10 ? "2pt 2pt" : "2.5pt 4pt";
+        const fSize = maxCols >= 15 ? "7.5pt" : maxCols >= 10 ? "8.5pt" : "10.5pt";
+        const pad = maxCols >= 15 ? "1.5pt 1pt" : maxCols >= 10 ? "2pt 1.5pt" : "2.5pt 3pt";
 
         rows.forEach((tr, rIdx) => {
           const rTxt = (tr.textContent || "").toLowerCase();
@@ -7565,6 +7565,10 @@ function triggerBlobDownload(content, mimeType, filename) {
           );
 
           tr.querySelectorAll("th, td").forEach((cell, cIdx) => {
+            cell.removeAttribute("width");
+            cell.style.removeProperty("min-width");
+            cell.style.removeProperty("width");
+
             if (rIdx < headerIdx || isBottomSig) {
               cell.setAttribute("border", "0");
               cell.style.setProperty("border", "none", "important");
@@ -7573,13 +7577,19 @@ function triggerBlobDownload(content, mimeType, filename) {
               cell.style.setProperty("padding", "2pt 3pt", "important");
               if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
             } else {
+              // Gộp Mã SV 2 dòng thành 1 dòng ngang duy nhất trực tiếp trên DOM
+              if (rIdx > headerIdx && cIdx === 1) {
+                const cleanCode = (cell.textContent || "").replace(/\s+/g, " ").trim();
+                cell.textContent = cleanCode;
+              }
+
               cell.style.setProperty("border", "0.5pt solid #000000", "important");
               cell.style.setProperty("padding", pad, "important");
               cell.style.setProperty("font-size", fSize, "important");
               cell.style.setProperty("line-height", "1.12", "important");
               cell.style.setProperty("vertical-align", "middle", "important");
 
-              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2)) {
+              if (rIdx > headerIdx && (cIdx === 1 || cIdx === 2 || cIdx === 3)) {
                 cell.style.setProperty("white-space", "nowrap", "important");
                 cell.style.setProperty("mso-number-format", "'\\@'", "important");
               }
@@ -7590,18 +7600,18 @@ function triggerBlobDownload(content, mimeType, filename) {
 
       const isLandscape = maxCols >= 10;
       const pageCss = isLandscape
-        ? `@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 20pt 20pt 20pt 20pt; }
-           @page { size: A4 landscape; margin: 8mm; }
-           div.WordSection1 { page: WordSection1; width: 100%; max-width: 798pt; }`
-        : `@page WordSection1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 28pt 32pt 28pt 32pt; }
-           @page { size: A4 portrait; margin: 10mm 12mm; }
-           div.WordSection1 { page: WordSection1; width: 100%; max-width: 530pt; }`;
+        ? `@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 15pt 15pt 15pt 15pt; }
+           @page { size: A4 landscape; margin: 6mm; }
+           div.WordSection1 { page: WordSection1; width: 100%; max-width: 810pt; }`
+        : `@page WordSection1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 25pt 28pt 25pt 28pt; }
+           @page { size: A4 portrait; margin: 9mm 10mm; }
+           div.WordSection1 { page: WordSection1; width: 100%; max-width: 538pt; }`;
 
       const styleTag = doc.createElement("style");
       styleTag.textContent = `
         ${pageCss}
-        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; }
-        table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; margin: 0 !important; padding: 0 !important; }
+        table { width: 100% !important; max-width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
       `;
       if (doc.head) doc.head.appendChild(styleTag);
 
@@ -7613,10 +7623,10 @@ function triggerBlobDownload(content, mimeType, filename) {
       }
 
       if (isExcel) {
-        const excelXml = `<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation="${isLandscape ? "Landscape" : "Portrait"}"/><x:PageMargins x:Left="0.3" x:Right="0.3" x:Top="0.4" x:Bottom="0.4"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
+        const excelXml = `<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>DuLieu</x:Name><x:WorksheetOptions><x:PageSetup><x:Layout x:Orientation="${isLandscape ? "Landscape" : "Portrait"}"/><x:PageMargins x:Left="0.25" x:Right="0.25" x:Top="0.35" x:Bottom="0.35"/></x:PageSetup><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
         finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${excelXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
       } else {
-        const wordXml = `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>95</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`;
+        const wordXml = `<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>90</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->`;
         finalContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org"><head><meta charset="UTF-8"/>${wordXml}${doc.head.innerHTML}</head>${doc.body.outerHTML}</html>`;
       }
     } catch (e) {}
@@ -7635,6 +7645,7 @@ function triggerBlobDownload(content, mimeType, filename) {
     URL.revokeObjectURL(url);
   }, 10000);
 }
+
 
 
 function downloadOfficialExcel(titleText, subtitleHtml, cleanTableHtml, filename, totalCols = 12, isLandscape = true) {
