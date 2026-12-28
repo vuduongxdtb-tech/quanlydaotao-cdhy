@@ -20251,41 +20251,44 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     let html = String(rawHtml || "");
     if (!html.includes("<table") || html.trim().startsWith("{")) return html;
 
-    // 1. Xóa dòng "Số: ....../BĐ-CĐHY" (và các dòng Số hiệu tương tự dưới Quốc hiệu)
+    // 1. Xóa dòng "Số: ....../BĐ-CĐHY"
     html = html.replace(/<[^>]*>\s*Số:\s*[^<]*(?:BĐ|ĐKT|BĐGG)-CĐHY\s*<\/[^>]+>/gi, "");
     html = html.replace(/Số:\s*\.+\s*\/(?:BĐ|ĐKT|BĐGG)-CĐHY/gi, "");
 
-    // 2. Gộp Mã SV bị ngắt 2 dòng (<br>, <div>, <span> hoặc xuống dòng) thành 1 dòng ngang duy nhất
-    html = html.replace(/(K\d+[A-Z]*)\s*(?:<[^>]+>|\s)*\s*([A-Z]{2,}\d+)/gi, "$1 $2");
+    // 2. Gộp mọi dạng Mã SV 2 dòng (K66B + CĐCN001) thành 1 dòng ngang duy nhất
+    html = html.replace(/(K\d+[A-Z]*)(?:\s|<\/?div[^>]*>|<\/?span[^>]*>|<br\s*\/?>)+([A-Z]{2,}\d+)/gi, "$1 $2");
+
+    // 3. Xóa sạch quy tắc kẻ viền mặc định trong thẻ <style> gốc để Microsoft Word không tự tô viền Quốc hiệu
+    html = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, function(m, css) {
+      const noBorderCss = css.replace(/border(?:-(?:top|bottom|left|right|style|width|color))?\s*:\s*[^;\}]+;?/gi, "");
+      return `<style>${noBorderCss}</style>`;
+    });
 
     try {
       const doc = new DOMParser().parseFromString(html, "text/html");
 
       doc.querySelectorAll("table").forEach(tbl => {
         const rows = Array.from(tbl.querySelectorAll("tr"));
-        // Tìm dòng tiêu đề cột bảng điểm (có "STT" hoặc "TT" và "Mã SV" hoặc "Họ và tên")
         const headerIdx = rows.findIndex(tr => {
           const t = (tr.textContent || "").toLowerCase();
           return (t.includes("stt") || t.includes("tt")) &&
                  (t.includes("mã sv") || t.includes("họ và tên") || t.includes("họ tên") || t.includes("sbd"));
         });
 
-        // Bảng Quốc hiệu / Tiêu đề / Chữ ký riêng -> Xóa sạch viền
+        // Bảng Quốc hiệu / Tiêu đề / Chữ ký -> Xóa sạch viền chuẩn Microsoft Word & Excel
         if (headerIdx === -1) {
-          tbl.removeAttribute("border");
-          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none !important;";
+          tbl.setAttribute("border", "0");
+          tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none; mso-border-alt:none;";
           tbl.querySelectorAll("tr, th, td").forEach(c => {
-            c.removeAttribute("border");
-            c.style.setProperty("border", "none", "important");
-            c.style.setProperty("mso-border-alt", "none", "important");
-            c.style.setProperty("vertical-align", "top", "important");
+            c.setAttribute("border", "0");
+            c.style.cssText = (c.getAttribute("style") || "") + "; border:none !important; border-style:none !important; mso-border-alt:none !important; vertical-align:top !important;";
           });
           return;
         }
 
-        // Bảng chứa dữ liệu:
-        tbl.removeAttribute("border");
-        tbl.style.setProperty("border", "none", "important");
+        // Bảng dữ liệu chính:
+        tbl.setAttribute("border", "0");
+        tbl.style.cssText = "width:100%; border-collapse:collapse; border:none; border-style:none;";
 
         rows.forEach((tr, rIdx) => {
           const rTxt = (tr.textContent || "").toLowerCase();
@@ -20297,17 +20300,18 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
           );
 
           tr.querySelectorAll("th, td").forEach((cell, cIdx) => {
-            // Mọi dòng nằm TRÊN dòng tiêu đề cột (Quốc hiệu, Tiêu đề BẢNG ĐIỂM..., Học phần, Lớp) và dòng Chữ ký cuối -> KHÔNG VIỀN
             if (rIdx < headerIdx || isBottomSig) {
-              cell.removeAttribute("border");
+              cell.setAttribute("border", "0");
               cell.style.setProperty("border", "none", "important");
+              cell.style.setProperty("border-style", "none", "important");
               cell.style.setProperty("mso-border-alt", "none", "important");
               cell.style.setProperty("padding", "2pt 3pt", "important");
               if (isBottomSig) cell.style.setProperty("vertical-align", "top", "important");
             } else {
-              // Bảng điểm chính -> Kẻ viền đen 0.75pt chuẩn hành chính, giữ Mã SV & Họ tên 1 dòng
-              cell.style.setProperty("border", "0.75pt solid #000000", "important");
-              cell.style.setProperty("padding", "2pt 3pt", "important");
+              // Kẻ viền đen 0.5pt sắc nét, cỡ chữ gọn 9.5pt để bảng 19 cột nằm vừa khít 100% trang A4 ngang không tràn lề
+              cell.style.setProperty("border", "0.5pt solid #000000", "important");
+              cell.style.setProperty("padding", "2pt 2.5pt", "important");
+              cell.style.setProperty("font-size", "9.5pt", "important");
               cell.style.setProperty("vertical-align", "middle", "important");
               if (cIdx === 1 || cIdx === 2) {
                 cell.style.setProperty("white-space", "nowrap", "important");
@@ -20318,13 +20322,38 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
         });
       });
 
-      const cleanStyle = doc.createElement("style");
-      cleanStyle.textContent = `
-        @page { margin: 10mm 12mm; }
-        body { font-family: "Times New Roman", Times, serif !important; color: #000 !important; }
-        table { width: 100% !important; border-collapse: collapse !important; font-family: "Times New Roman", Times, serif !important; }
+      // Khai báo chuẩn trang A4 Khổ Ngang (Landscape) cho Microsoft Word & Excel để không bao giờ tràn lề phải
+      const officePageCss = doc.createElement("style");
+      officePageCss.textContent = `
+        @page WordSection1 {
+          size: 29.7cm 21.0cm;
+          mso-page-orientation: landscape;
+          margin: 1.0cm 1.0cm 1.0cm 1.0cm;
+        }
+        div.WordSection1 { page: WordSection1; }
+        body {
+          font-family: "Times New Roman", Times, serif !important;
+          color: #000 !important;
+          margin: 0 !important;
+        }
+        table {
+          width: 100% !important;
+          border-collapse: collapse !important;
+          table-layout: auto !important;
+          font-family: "Times New Roman", Times, serif !important;
+        }
       `;
-      if (doc.head) doc.head.appendChild(cleanStyle);
+      if (doc.head) doc.head.appendChild(officePageCss);
+
+      // Bọc nội dung body trong div.WordSection1 để Microsoft Word tự động mở khổ ngang A4 vừa khít
+      if (doc.body && !doc.body.querySelector(".WordSection1")) {
+        const secDiv = doc.createElement("div");
+        secDiv.className = "WordSection1";
+        while (doc.body.firstChild) {
+          secDiv.appendChild(doc.body.firstChild);
+        }
+        doc.body.appendChild(secDiv);
+      }
 
       return isExcel
         ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">${doc.head.outerHTML}${doc.body.outerHTML}</html>`
@@ -20334,7 +20363,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     }
   }
 
-  // 1. Chặn tất cả các link tải file qua data:application/vnd.ms-word hoặc data:application/vnd.ms-excel
+  // 1. Chặn link tải data:
   const hrefDesc = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, "href");
   if (hrefDesc && hrefDesc.set) {
     Object.defineProperty(HTMLAnchorElement.prototype, "href", {
@@ -20363,7 +20392,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
     });
   }
 
-  // 2. Đồng thời bọc cả Blob để đảm bảo không sót bất kỳ nút xuất Word/Excel nào
+  // 2. Chặn Blob
   const CurBlob = window.Blob;
   window.Blob = function(parts, opts) {
     const type = (opts && opts.type ? opts.type : "").toLowerCase();
@@ -20379,6 +20408,7 @@ window.convertScoreToLetterAndGpa4 = function(score10, clsObj) {
   window.Blob.prototype = CurBlob.prototype;
 })();
 </script>
+
 
 
 </body>
