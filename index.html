@@ -681,9 +681,9 @@
   .er-major-group { border: 1px solid #e2e8f0; border-radius: 5px; background: #ffffff; overflow: hidden; }
   .er-major-title { background: #f1f5f9; padding: 4px 8px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #1e293b; }
   .er-class-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 5px; padding: 6px; }
-  .er-cls-item { display: flex !important; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 7px !important; margin: 0 !important; border: 1px solid #cbd5e1 !important; border-radius: 4px !important; background: #ffffff !important; cursor: pointer; font-size: 11px !important; transition: all 0.12s ease; }
+ .er-cls-item { display: flex !important; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px !important; margin: 0 !important; border: 1.5px solid #cbd5e1 !important; border-radius: 6px !important; background: #ffffff !important; cursor: pointer !important; user-select: none; font-size: 11.5px !important; transition: all 0.14s ease; }
   .er-cls-item:hover { border-color: #38bdf8 !important; background: #f0f9ff !important; }
-  .er-cls-item.checked { background: #e0f2fe !important; border-color: #0284c7 !important; }
+  .er-cls-item.checked { background: #dbeafe !important; border-color: #0284c7 !important; color: #0c4a6e !important; box-shadow: 0 1px 4px rgba(2, 132, 199, 0.22); }
   .er-cls-count { font-size: 10px; padding: 1px 5px; border-radius: 8px; background: #dcfce7; color: #166534; font-weight: 700; white-space: nowrap; }
 
   /* MÀU SẮC THANH TAB & THƯ MỤC ĐỊA ĐIỂM */
@@ -1052,15 +1052,14 @@
             </div>
           </div>
 
-          <div style="margin-bottom:10px;">
+         <div style="margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <label style="font-size:12px; font-weight:700; color:#1e293b;">5. Tích chọn các lớp ghép chung ca thi (hệ thống tự lọc SV đủ điều kiện thi):</label>
+              <label style="font-size:12px; font-weight:700; color:#1e293b;">5. Bấm trực tiếp vào tên lớp để chọn các lớp ghép chung ca thi (hệ thống tự lọc SV đủ điều kiện thi):</label>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;" onclick="toggleAllErClasses(true)">Chọn tất cả lớp có môn này</button>
                 <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;" onclick="toggleAllErClasses(false)">Bỏ chọn</button>
               </div>
             </div>
-            <div id="erClassChecklist" style="display:flex; flex-wrap:wrap; gap:8px; max-height:110px; overflow-y:auto; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;"></div>
+            <div id="erClassChecklist" style="display:flex; flex-wrap:wrap; gap:8px; max-height:180px; overflow-y:auto; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:6px;"></div>
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0fdfa; padding:8px 10px; border-radius:6px; border:1px solid #99f6e4;">
@@ -2668,6 +2667,14 @@ window.CDHY_DOC_EXPORTER = (function() {
         w = 21.0;
         minW = 2200;
         wch = Math.max(28, Math.min(40, m.maxTextLen + 4));
+     } else if (h.includes("số tờ")) {
+        w = 8.2;
+        minW = 1050;
+        wch = 13;
+      } else if (h.includes("ký nộp")) {
+        w = 9.0;
+        minW = 1150;
+        wch = 14;
       } else if (h.includes("nguyên nhân") || h.includes("chi tiết") || h.includes("căn cứ") || h.includes("ghi chú") || h.includes("trạng thái") || h.includes("mức học bổng")) {
         w = Math.max(11.0, Math.min(18.0, m.maxTextLen * 0.55));
         minW = 1150;
@@ -4753,19 +4760,22 @@ async function saveState(actionDesc = "Cập nhật danh sách / cấu trúc") {
   }
 }
 
-async function saveCurrentSubjectCloud(auditDetail = "") {
+async function saveCurrentSubjectCloud(auditDetail = "", targetSubCode = "") {
   localStorage.setItem("CDHY_TRAINING_STATE_V1", JSON.stringify(appState));
   if (isCloudMode()) {
     const cls = getActiveClass();
-    const sub = getSelectedSubject();
+    const activeSub = getSelectedSubject();
+    const subCode = targetSubCode || (activeSub ? activeSub.code : "");
+    const sub = (cls && subCode) ? (cls.subjects || []).find(s => String(s.code) === String(subCode)) : null;
     if (!cls || !sub) return;
     setSyncStatus("⏳ Đang đồng bộ điểm môn...", "#fef08a");
     try {
+      const hasSubGrades = cls.grades && Object.prototype.hasOwnProperty.call(cls.grades, sub.code);
       const res = await apiPostCloud({
         action: "saveSubject",
         classId: cls.id,
         subjectCode: sub.code,
-        subjectGrades: cls.grades[sub.code] || {},
+        subjectGrades: (hasSubGrades && cls.grades[sub.code]) ? cls.grades[sub.code] : {},
         txCols: sub.txCols || 1,
         dkCols: sub.dkCols || 1,
         teacherName: currentTeacher,
@@ -5241,13 +5251,14 @@ function populateSemesters() {
 function onSemesterChange() {
   const cls = getActiveClass();
   if (!cls) return;
+  window.__pendingScoreFocus = null;
   const sem = Number(document.getElementById("selSemester").value);
-  const subs = cls.subjects.filter(s => Number(s.semester) === sem);
+  const subs = (cls.subjects || []).filter(s => Number(s.semester) === sem);
   const selSub = document.getElementById("selSubject");
   if (subs.length === 0) {
     selSub.innerHTML = `<option value="">-- Không có học phần ở kỳ này --</option>`;
   } else {
-    selSub.innerHTML = subs.map(s => `<option value="${s.code}">${s.code} - ${s.name} (${s.tc} TC)${s.isCondition ? ' [Điều kiện]' : ''}</option>`).join("");
+    selSub.innerHTML = subs.map(s => `<option value="${escapeAttr(s.code)}">${escapeHtml(s.code)} - ${escapeHtml(s.name)} (${s.tc} TC)${s.isCondition ? ' [Điều kiện]' : ''}</option>`).join("");
   }
   renderScoreTable();
 }
@@ -5255,8 +5266,10 @@ function onSemesterChange() {
 function getSelectedSubject() {
   const cls = getActiveClass();
   if (!cls) return null;
-  const code = document.getElementById("selSubject").value;
-  return cls.subjects.find(s => s.code === code);
+  const sel = document.getElementById("selSubject");
+  const code = sel ? sel.value : "";
+  if (!code) return null;
+  return (cls.subjects || []).find(s => String(s.code) === String(code)) || null;
 }
 
 function addCol(type) {
@@ -5447,6 +5460,8 @@ function renderScoreTable() {
   setScoreEnterDirection(scoreEnterDirection);
   initScoreKeyboardNavigation();
 
+  if (tbody) tbody.innerHTML = "";
+
   if (!cls || !sub) {
     thead.innerHTML = "";
     tbody.innerHTML = `<tr><td colspan="17">Chưa có học phần nào được phân bổ trong học kỳ này.</td></tr>`;
@@ -5454,10 +5469,24 @@ function renderScoreTable() {
     return;
   }
 
-  const perm = getPermissionForClassSubject(cls.id, sub.code);
+  if (!cls.grades || typeof cls.grades !== "object") cls.grades = {};
+  const subCode = String(sub.code);
+
+  // Bảo vệ chống dùng chung tham chiếu object giữa các học phần (giữ nguyên toàn bộ điểm đã lưu)
+  if (Object.prototype.hasOwnProperty.call(cls.grades, subCode) && cls.grades[subCode] && typeof cls.grades[subCode] === "object") {
+    const isSharedRef = Object.keys(cls.grades).some(k => k !== subCode && cls.grades[k] === cls.grades[subCode]);
+    if (isSharedRef) {
+      cls.grades[subCode] = JSON.parse(JSON.stringify(cls.grades[subCode]));
+    }
+  }
+  const subGradesMap = (Object.prototype.hasOwnProperty.call(cls.grades, subCode) && cls.grades[subCode] && typeof cls.grades[subCode] === "object")
+    ? cls.grades[subCode]
+    : null;
+
+  const perm = getPermissionForClassSubject(cls.id, subCode);
   const canEditScore = perm.allowed;
   const lockBanner = !canEditScore ? ` | <span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:bold;">${perm.reason}</span>` : '';
-  metaBar.innerHTML = `<strong>Mã HP:</strong> ${escapeHtml(sub.code)} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em><span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 7px;border-radius:4px;font-weight:600;">Mã vắng thi: <strong>VCP / CP</strong> (có lý do - bảo lưu QT &amp; thi bù tính lần 1) | <strong>VKP / KP / VT / BT</strong> (không lý do - 0 điểm, thi lại)</span> &nbsp;|&nbsp; <span style="background:#e0f2fe;color:#075985;border:1px solid #38bdf8;padding:2px 7px;border-radius:4px;font-weight:600;">Làm tròn 1 số lẻ trước khi quy đổi chữ (VD: 4,96 → 5,0 → D)</span></em>${lockBanner}`;
+  metaBar.innerHTML = `<strong>Mã HP:</strong> ${escapeHtml(subCode)} | <strong>Số tín chỉ:</strong> ${sub.tc} TC | <strong>Phân bổ giờ:</strong> ${sub.hours}h (LT: ${sub.lt}h, TH: ${sub.th}h, KT: ${sub.kt}h) | <strong>Tính chất:</strong> ${sub.isCondition ? '<span style="color:#b91c1c;font-weight:bold;">Môn điều kiện (Đạt/Không đạt)</span>' : 'Tính điểm tích lũy GPA (TT 79/2026/TT-BGDĐT)'} | <em><span style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 7px;border-radius:4px;font-weight:600;">Mã vắng thi: <strong>VCP / CP</strong> (có lý do - bảo lưu QT &amp; thi bù tính lần 1) | <strong>VKP / KP / VT / BT</strong> (không lý do - 0 điểm, thi lại)</span> &nbsp;|&nbsp; <span style="background:#e0f2fe;color:#075985;border:1px solid #38bdf8;padding:2px 7px;border-radius:4px;font-weight:600;">Làm tròn 1 số lẻ trước khi quy đổi chữ (VD: 4,96 → 5,0 → D)</span></em>${lockBanner}`;
 
   const txCount = sub.txCols || 1;
   const dkCount = sub.dkCols || 1;
@@ -5489,8 +5518,7 @@ function renderScoreTable() {
     h1 += `<th>TX${i+1}${delBtn}</th>`;
   }
   for (let i = 0; i < dkCount; i++) {
-    const delBtn = (i > 0 && canEditScore) ? ` <button type="button" class="no-print" onclick="removeCol('
-dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:0 4px;font-size:10px;cursor:pointer;font-weight:bold;">✕</button>` : "";
+    const delBtn = (i > 0 && canEditScore) ? ` <button type="button" class="no-print" onclick="removeCol('dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:0 4px;font-size:10px;cursor:pointer;font-weight:bold;">✕</button>` : "";
     h1 += `<th>ĐK${i+1}${delBtn}</th>`;
   }
   h1 += `</tr>`;
@@ -5506,11 +5534,24 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
   let totalHocLai = 0;
   let totalDuDk = 0;
   let totalKhongDuDk = 0;
+  const safeSubAttr = escapeAttr(subCode);
+  const safeSubJs = escapeJs(subCode);
 
   cls.students.forEach((st, idx) => {
     const stStatus = getStudentStudyStatus(st);
     const isInactiveSt = (stStatus === "BAO_LUU" || stStatus === "NGHI_HOC");
-    const g = (cls.grades[sub.code] && cls.grades[sub.code][st.id]) || { tx: [], dk: [], thi1: "", thi2: "", attendRate: "", banned: false };
+    const rawG = (subGradesMap && Object.prototype.hasOwnProperty.call(subGradesMap, st.id)) ? subGradesMap[st.id] : null;
+    const g = rawG ? {
+      tx: Array.isArray(rawG.tx) ? rawG.tx : [],
+      dk: Array.isArray(rawG.dk) ? rawG.dk : [],
+      thi1: rawG.thi1 ?? "",
+      thi2: rawG.thi2 ?? "",
+      thiCT: rawG.thiCT ?? "",
+      attendRate: rawG.attendRate ?? "",
+      banned: Boolean(rawG.banned),
+      manualUnbanned: Boolean(rawG.manualUnbanned)
+    } : { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
+
     const res = calcSubjectResult(g, cls);
     const isNotEligible = isStudentNotEligibleExam(g);
     const eligInfo = getExamEligibilityDetail(g);
@@ -5536,15 +5577,15 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
       <td style="white-space:nowrap;">${escapeHtml(st.dob || "")}</td>`;
 
     for (let i = 0; i < txCount; i++) {
-      const val = g.tx[i] !== undefined ? g.tx[i] : "";
+      const val = (g.tx[i] !== undefined && g.tx[i] !== null) ? g.tx[i] : "";
       const coordAttr = canEditScore ? `data-row="${idx}" data-col="${i}"` : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${coordAttr} ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onpaste="handleDirectCellPaste(event, ${idx}, ${i})" onchange="updateGrade('${escapeJs(st.id)}','tx',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" autocomplete="off" data-sub="${safeSubAttr}" step="0.1" min="0" max="10" class="score-input" ${coordAttr} ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${escapeAttr(val)}" onpaste="handleDirectCellPaste(event, ${idx}, ${i}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','tx',${i},this.value,'${safeSubJs}')" /></td>`;
     }
     for (let i = 0; i < dkCount; i++) {
-      const val = g.dk[i] !== undefined ? g.dk[i] : "";
+      const val = (g.dk[i] !== undefined && g.dk[i] !== null) ? g.dk[i] : "";
       const colPos = txCount + i;
       const coordAttr = canEditScore ? `data-row="${idx}" data-col="${colPos}"` : "";
-      rows += `<td><input type="number" step="0.1" min="0" max="10" class="score-input" ${coordAttr} ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${val}" onpaste="handleDirectCellPaste(event, ${idx}, ${colPos})" onchange="updateGrade('${escapeJs(st.id)}','dk',${i},this.value)" /></td>`;
+      rows += `<td><input type="number" autocomplete="off" data-sub="${safeSubAttr}" step="0.1" min="0" max="10" class="score-input" ${coordAttr} ${!canEditScore ? "disabled style='background:#f1f5f9;color:#475569;'" : ""} value="${escapeAttr(val)}" onpaste="handleDirectCellPaste(event, ${idx}, ${colPos}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','dk',${i},this.value,'${safeSubJs}')" /></td>`;
     }
 
     const tbcTxDkVal = (res && res.dtbkt !== null) ? res.dtbkt : null;
@@ -5575,9 +5616,9 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
     rows += `
       <td style="${tbcTxDkStyle}" title="Điểm trung bình cộng các cột TX (Hs1) & ĐK (Hs2) — căn cứ xét điều kiện dự thi"><strong>${tbcTxDkDisplay}</strong></td>
       <td><strong>${res && res.dtbkt !== null ? res.dtbkt.toFixed(1) : "-"}</strong></td>
-      <td><input type="text" class="score-input" ${thi1Coord} ${examDisabledAttr} value="${isNotEligible ? "" : escapeAttr(g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1})" onchange="updateGrade('${escapeJs(st.id)}','thi1',0,this.value)" /></td>
-      <td><input type="text" class="score-input" ${thi2Coord} ${examDisabledAttr} value="${isNotEligible ? "" : escapeAttr(g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2})" onchange="updateGrade('${escapeJs(st.id)}','thi2',0,this.value)" /></td>
-      <td style="background:#f0f9ff;"><input type="text" class="score-input" ${thiCtCoord} ${examDisabledAttr} style="${examDisabled ? '' : 'border-color:#0284c7;background:#ffffff;'}" value="${isNotEligible ? "" : escapeAttr(g.thiCT ?? "")}" placeholder="CT" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3})" onchange="updateGrade('${escapeJs(st.id)}','thiCT',0,this.value)" /></td>
+      <td><input type="text" autocomplete="off" data-sub="${safeSubAttr}" class="score-input" ${thi1Coord} ${examDisabledAttr} value="${isNotEligible ? "" : escapeAttr(g.thi1 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 1}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','thi1',0,this.value,'${safeSubJs}')" /></td>
+      <td><input type="text" autocomplete="off" data-sub="${safeSubAttr}" class="score-input" ${thi2Coord} ${examDisabledAttr} value="${isNotEligible ? "" : escapeAttr(g.thi2 ?? "")}" placeholder="" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 2}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','thi2',0,this.value,'${safeSubJs}')" /></td>
+      <td style="background:#f0f9ff;"><input type="text" autocomplete="off" data-sub="${safeSubAttr}" class="score-input" ${thiCtCoord} ${examDisabledAttr} style="${examDisabled ? '' : 'border-color:#0284c7;background:#ffffff;'}" value="${isNotEligible ? "" : escapeAttr(g.thiCT ?? "")}" placeholder="CT" title="Điểm thi cải thiện (chỉ áp dụng khi đã đạt)" onpaste="handleDirectCellPaste(event, ${idx}, ${txCount + dkCount + 3}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','thiCT',0,this.value,'${safeSubJs}')" /></td>
       <td class="${res && res.isRetake ? 'underline-retake' : ''}" title="${res && res.isRetake ? 'Điểm có thi lại (gạch chân 2 nét)' : (res && res.isImprove ? 'Điểm đã áp dụng Thi cải thiện' : 'Điểm học phần')}"><strong>${res && res.final10 !== null ? res.final10.toFixed(1) : "-"}</strong></td>
       <td class="${res && res.letter ? 'grade-' + res.letter.charAt(0) : ''}">${res && res.letter ? res.letter : "-"}</td>
       <td><strong>${res && res.gpa4 !== null ? res.gpa4 : "-"}</strong></td>
@@ -5587,7 +5628,7 @@ dk')" title="Xóa cột ĐK${i+1}" style="border:none;background:#fee2e2;color:#
         return 'background:#fef3c7;color:#b45309;font-weight:700;';
       })()}">${res && res.thiLaiText ? res.thiLaiText : ""}</td>
       <td style="color:#dc2626;font-weight:700;${res && res.hocLaiText ? 'background:#fee2e2;' : ''}">${res && res.hocLaiText ? res.hocLaiText : ""}</td>
-      <td><input type="number" step="0.5" min="0" max="100" class="score-input" ${attCoord} style="${attInputStyle}" ${!canEditScore ? "disabled" : ""} value="${g.attendRate !== undefined && g.attendRate !== null ? g.attendRate : ""}" placeholder="%" title="Tỷ lệ tham dự học tập (0–100%). Dưới 80% tự động Không đủ ĐK thi" onpaste="handleDirectCellPaste(event, ${idx}, ${attendSlotIdx})" onchange="updateGrade('${escapeJs(st.id)}','attendRate',0,this.value)" /></td>
+      <td><input type="number" autocomplete="off" data-sub="${safeSubAttr}" step="0.5" min="0" max="100" class="score-input" ${attCoord} style="${attInputStyle}" ${!canEditScore ? "disabled" : ""} value="${escapeAttr(g.attendRate !== undefined && g.attendRate !== null ? g.attendRate : "")}" placeholder="%" title="Tỷ lệ tham dự học tập (0–100%). Dưới 80% tự động Không đủ ĐK thi" onpaste="handleDirectCellPaste(event, ${idx}, ${attendSlotIdx}, '${safeSubJs}')" onchange="updateGrade('${escapeJs(st.id)}','attendRate',0,this.value,'${safeSubJs}')" /></td>
       <td style="${dkCellStyle}" title="${escapeAttr(eligInfo.reason || 'Đủ điều kiện dự thi')}">${eligInfo.label}</td>
     </tr>`;
   });
@@ -5648,16 +5689,27 @@ function normalizeExamCellValue(rawVal) {
   return Math.max(0, Math.min(10, n));
 }
 
-function updateGrade(stId, field, index, rawVal) {
+function updateGrade(stId, field, index, rawVal, expectedSubCode = "") {
   const cls = getActiveClass();
-  const sub = getSelectedSubject();
-  if (!cls || !sub) return;
+  if (!cls) return;
+  const activeSub = getSelectedSubject();
+  const sub = expectedSubCode
+    ? ((cls.subjects || []).find(s => String(s.code) === String(expectedSubCode)) || activeSub)
+    : activeSub;
+  if (!sub) return;
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) { alert(perm.reason); renderScoreTable(); return; }
-  if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
-  if (!cls.grades[sub.code][stId]) cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
+  if (!cls.grades || typeof cls.grades !== "object") cls.grades = {};
+  if (!Object.prototype.hasOwnProperty.call(cls.grades, sub.code) || !cls.grades[sub.code] || typeof cls.grades[sub.code] !== "object") {
+    cls.grades[sub.code] = {};
+  }
+  if (!Object.prototype.hasOwnProperty.call(cls.grades[sub.code], stId) || !cls.grades[sub.code][stId]) {
+    cls.grades[sub.code][stId] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
+  }
 
   const gRef = cls.grades[sub.code][stId];
+  if (!Array.isArray(gRef.tx)) gRef.tx = [];
+  if (!Array.isArray(gRef.dk)) gRef.dk = [];
   let oldVal = "";
   let newVal = "";
   let fieldLabel = field;
@@ -5709,8 +5761,10 @@ function updateGrade(stId, field, index, rawVal) {
   const stObj = (cls.students || []).find(s => s.id === stId);
   const stName = stObj ? stObj.name : stId;
   const auditMsg = `[${cls.code} - ${sub.code}] SV ${stId} (${stName}): sửa ${fieldLabel} từ "${oldVal}" -> "${newVal}"`;
-  saveCurrentSubjectCloud(auditMsg);
-  renderScoreTable();
+  saveCurrentSubjectCloud(auditMsg, sub.code);
+  if (!activeSub || String(activeSub.code) === String(sub.code)) {
+    renderScoreTable();
+  }
   renderGpaTable();
 }
 
@@ -5802,19 +5856,24 @@ function applyScoreRowsToSubject(cls, sub, lines, matchMode, startSlotIdx) {
   return updatedStudents;
 }
 
-function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
+function handleDirectCellPaste(e, startRowIdx, startSlotIdx, expectedSubCode = "") {
   const clip = (e.clipboardData || window.clipboardData).getData("text");
   if (!clip || (!clip.includes("\n") && !clip.includes("\t"))) return;
   e.preventDefault();
   const cls = getActiveClass();
-  const sub = getSelectedSubject();
-  if (!cls || !sub) return;
+  if (!cls) return;
+  const activeSub = getSelectedSubject();
+  const sub = expectedSubCode
+    ? ((cls.subjects || []).find(s => String(s.code) === String(expectedSubCode)) || activeSub)
+    : activeSub;
+  if (!sub) return;
   const perm = getPermissionForClassSubject(cls.id, sub.code);
   if (!perm.allowed) return alert(perm.reason);
 
   const lines = clip.replace(/\r/g, "").split("\n").filter(l => l.trim() !== "");
   const slots = getScoreSlotDescriptors(sub);
-  if (!cls.grades[sub.code]) cls.grades[sub.code] = {};
+  if (!cls.grades || typeof cls.grades !== "object") cls.grades = {};
+  if (!Object.prototype.hasOwnProperty.call(cls.grades, sub.code) || !cls.grades[sub.code]) cls.grades[sub.code] = {};
   let count = 0;
 
   lines.forEach((line, rOffset) => {
@@ -5822,6 +5881,8 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
     if (!st) return;
     if (!cls.grades[sub.code][st.id]) cls.grades[sub.code][st.id] = { tx: [], dk: [], thi1: "", thi2: "", thiCT: "", attendRate: "", banned: false };
     const gObj = cls.grades[sub.code][st.id];
+    if (!Array.isArray(gObj.tx)) gObj.tx = [];
+    if (!Array.isArray(gObj.dk)) gObj.dk = [];
     const cells = line.split("\t");
     let changed = false;
     cells.forEach((cVal, cOffset) => {
@@ -5859,7 +5920,7 @@ function handleDirectCellPaste(e, startRowIdx, startSlotIdx) {
   });
 
   if (count > 0) {
-    saveCurrentSubjectCloud();
+    saveCurrentSubjectCloud("", sub.code);
     renderScoreTable();
     renderGpaTable();
   }
@@ -10950,46 +11011,51 @@ function getVietnameseNameSortKey(fullName) {
 }
 
 function isEligibleForExamRound(cls, subCode, st, roundType) {
+  if (!cls || !subCode || !st) return false;
+
+  // 1. Bắt buộc loại bỏ học sinh đang nghỉ học, bảo lưu, thôi học
   const status = getStudentStudyStatus(st);
   if (status !== "DANG_HOC") return false;
-
-  const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
-
-  // 1. Gọi đúng bộ kiểm tra điều kiện thi gốc của bảng Nhập điểm (TT04/2022 & TT79/2026)
-  if (typeof isStudentNotEligibleExam === "function" && isStudentNotEligibleExam(g)) return false;
-
-  if (typeof getExamEligibilityDetail === "function") {
-    const detail = getExamEligibilityDetail(g);
-    if (detail && detail.isNotEligible) return false;
-    // Bắt buộc phải có ĐTB ĐKT >= 5.0 (nếu chưa có điểm hoặc < 5.0 như Trần Minh Anh 0.0 -> loại)
-    const dtbkt = detail && detail.res ? parseFloat(detail.res.dtbkt) : NaN;
-    if (isNaN(dtbkt) || dtbkt < 5.0) return false;
-  } else if (typeof calcSubjectResult === "function") {
-    const res = calcSubjectResult(g);
-    if (!res || res.notEligible || res.dtbkt === null || Number(res.dtbkt) < 5.0) return false;
+  const rawStatusText = String(st.status || "").trim().toLowerCase();
+  if (rawStatusText && (rawStatusText.includes("nghỉ") || rawStatusText.includes("thôi") || rawStatusText.includes("bảo lưu"))) {
+    return false;
   }
 
-  // 2. Bắt buộc tỷ lệ tham dự >= 80% (nếu bỏ trống "" hoặc < 80% đều không đủ ĐK thi theo TT04 & TT79)
-  const attRaw = g.attendRate !== undefined && g.attendRate !== null ? String(g.attendRate).trim().replace(",", ".") : "";
-  if (attRaw === "" || isNaN(Number(attRaw)) || Number(attRaw) < 80) return false;
+  // 2. Lấy dữ liệu điểm theo đúng mã học phần subCode
+  const subGrades = (cls.grades && Object.prototype.hasOwnProperty.call(cls.grades, subCode)) ? cls.grades[subCode] : null;
+  const g = (subGrades && Object.prototype.hasOwnProperty.call(subGrades, st.id)) ? subGrades[st.id] : null;
+  if (!g) return false;
 
-  // 3. Phân loại Thi lần 2 (Thi lại theo TT04/2022 & TT79/2026: Vắng thi L1 hoặc ĐHP L1 < 4.0)
-  if (roundType === "thi2") {
-    const rawL1 = g.thi1 !== undefined && g.thi1 !== null ? String(g.thi1).trim().replace(",", ".") : "";
-    if (rawL1 === "") return false;
-    if (/^(v|vt|vcp|vkp|vắng)$/i.test(rawL1)) return true;
-    const num1 = parseFloat(rawL1);
-    if (isNaN(num1)) return false;
+  // 3. Dùng chung trực tiếp với bộ tính điểm gốc (getExamEligibilityDetail & calcSubjectResult)
+  const eligDetail = getExamEligibilityDetail(g);
+  if (!eligDetail || !eligDetail.eligible) return false;
 
-    const res = typeof calcSubjectResult === "function" ? calcSubjectResult(g) : null;
-    if (res && res.dhp1 !== null && res.dhp1 !== undefined) {
-      return Number(res.dhp1) < 4.0;
-    }
-    return num1 < 4.0;
+  const res = calcSubjectResult(g, cls);
+  if (!res || res.dtbkt === null || res.dtbkt < 5.0) return false;
+
+  const attRaw = (g.attendRate !== undefined && g.attendRate !== null) ? String(g.attendRate).replace(/%/g, "").trim() : "";
+  const attVal = (attRaw !== "" && !isNaN(attRaw)) ? Number(attRaw) : null;
+  if (attVal === null || attVal < 80) return false;
+
+  // 4. Với Thi lần 1 (thi1): Đủ điều kiện dự thi ở trên
+  if (roundType !== "thi2") return true;
+
+  // 5. Với Thi lần 2 (thi2): Chỉ lấy SV đã đủ ĐK dự thi Lần 1 nhưng vắng thi Lần 1 hoặc ĐHP Lần 1 chưa đạt (< 4.0 theo TT79 hoặc < 5.0 theo TT04)
+  const rawL1 = g.thi1 !== undefined && g.thi1 !== null ? String(g.thi1).trim() : "";
+  if (rawL1 === "" || rawL1 === "-") return false;
+
+  const ex1 = parseExamInput(rawL1);
+  if (ex1.type === "excused" || ex1.type === "unexcused") return true;
+  if (new RegExp("^(v|vt|vcp|vkp|cp|kp|vắng)$", "i").test(rawL1)) return true;
+
+  const regMinPass = (typeof window.getActiveClassRegulation === "function" && window.getActiveClassRegulation(cls) === "TT04_2022") ? 5.0 : 4.0;
+  if (ex1.type === "score") {
+    if (ex1.num === 0) return true;
+    if (res.dhp1 !== null && res.dhp1 < regMinPass) return true;
   }
-
-  return true;
+  return false;
 }
+
 function initExamRoomTab() {
   const classes = getErClassesSafe();
   const subSel = document.getElementById("erSubjectSelect");
@@ -11035,17 +11101,19 @@ function refreshExamRoomClassChecklist() {
   box.innerHTML = matchingClasses.map(c => {
     const validCount = (c.students || []).filter(st => isEligibleForExamRound(c, subCode, st, roundType)).length;
     const labelText = roundType === "thi2" ? "thi lại L2" : "đủ ĐK thi";
-    return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 8px; border-radius:5px; font-size:12px; cursor:pointer;">
-      <input type="checkbox" class="er-class-cb" value="${escapeHtml(c.id)}" ${validCount > 0 ? "checked" : ""} />
-      <strong>${escapeHtml(c.code)}</strong> <span style="color:#0f766e;">(${validCount}/${(c.students || []).length} ${labelText})</span>
+    return `<label class="er-class-card" style="display:inline-flex; align-items:center; justify-content:space-between; gap:8px; background:#f8fafc; border:1.5px solid #cbd5e1; padding:7px 12px; border-radius:6px; font-size:12px; cursor:pointer; user-select:none; transition:all 0.14s ease;" onchange="this.style.background=this.querySelector('input').checked?'#dbeafe':'#f8fafc';this.style.borderColor=this.querySelector('input').checked?'#0284c7':'#cbd5e1';">
+      <span style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" class="er-class-cb" value="${escapeHtml(c.id)}" /><strong>${escapeHtml(c.code)}</strong></span>
+      <span style="color:#0f766e;font-weight:600;">(${validCount}/${(c.students || []).length} ${labelText})</span>
     </label>`;
   }).join("");
 }
 
 function toggleAllErClasses(checked) {
-  document.querySelectorAll(".er-class-cb").forEach(cb => { cb.checked = checked; });
+  document.querySelectorAll(".er-class-cb").forEach(cb => {
+    cb.checked = checked;
+    cb.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 }
-
 function generateExamRooms() {
   const classes = getErClassesSafe();
   const subCode = document.getElementById("erSubjectSelect")?.value || "";
@@ -11738,7 +11806,16 @@ function buildExamRoom7ColTableOnly(room) {
     <td></td>
     <td>${escapeHtml(st.classCode)}</td>
   </tr>`).join("");
-  return `<table>
+  return `<table class="er-print-table">
+    <colgroup>
+      <col style="width:6%;" />
+      <col style="width:8%;" />
+      <col style="width:30%;" />
+      <col style="width:13%;" />
+      <col style="width:13%;" />
+      <col style="width:14%;" />
+      <col style="width:16%;" />
+    </colgroup>
     <thead><tr>
       <th>TT</th><th>SBD</th><th>Họ và tên HSSV</th><th>Ngày sinh</th><th>Số tờ giấy thi</th><th>Ký nộp</th><th>Ghi chú</th>
     </tr></thead>
@@ -11748,63 +11825,97 @@ function buildExamRoom7ColTableOnly(room) {
 
 function getExamRoomMetadata(room) {
   const actualClassesInRoom = Array.from(new Set((room.students || []).map(x => x.classCode).filter(Boolean))).join(", ");
-  const rawExamDate = document.getElementById("erExamDate")?.value.trim() || "";
+  const rawExamDate = (document.getElementById("erExamDate")?.value || "").trim();
   const formattedExamDate = (() => {
     if (!rawExamDate) return ".......................";
-    const parts = rawExamDate.includes("-") ? rawExamDate.split("-").reverse() : rawExamDate.replace(/\./g, "/").split("/");
-    return parts.length === 3 ? `${parts[0].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[2]}` : rawExamDate;
+    const normalized = rawExamDate.replace(/\./g, "/");
+    const parts = normalized.includes("-") ? normalized.split("-").reverse() : normalized.split("/");
+    if (parts.length === 3) {
+      const dd = parts[0].trim().padStart(2, "0");
+      const mm = parts[1].trim().padStart(2, "0");
+      const rawY = parts[2].trim();
+      const yyyy = rawY.length === 2 ? ("20" + rawY) : rawY;
+      return `${dd}/${mm}/${yyyy}`;
+    }
+    return rawExamDate;
   })();
   const fmtEl = document.getElementById("erExamFormat");
   const examFormat = (fmtEl?.tagName === "SELECT" ? fmtEl.selectedOptions?.[0]?.textContent : fmtEl?.value || "Tự luận").trim() || "Tự luận";
-  const cohortSet = Array.from(new Set((room.students || []).map(s => String(s.classCode || "").match(/K\d+[A-Z]*/i)?.[0]).filter(Boolean)));
+  const allClasses = getErClassesSafe();
+  const cohortRegex = new RegExp("K\\d+[A-Z]*", "i");
+  const cohortSet = Array.from(new Set((room.students || []).map(s => {
+    const clsObj = allClasses.find(c => c.id === s.classId || c.code === s.classCode);
+    if (clsObj && clsObj.cohort) return String(clsObj.cohort).trim();
+    const m = String(s.classCode || "").match(cohortRegex);
+    return m ? m[0] : "";
+  }).filter(Boolean)));
   const batchName = cohortSet.length > 0 ? cohortSet.join(", ") : ".......................";
   const roundSuffix = room.roundType === "thi2" ? " (THI LẦN 2)" : "";
   return { actualClassesInRoom, formattedExamDate, examFormat, batchName, roundSuffix };
 }
 
-function printExamRoomList() {
-  const room = getActiveExamRoomDataForExport();
-  if (!room) return alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần in trước!");
+function buildExamRoomListHtml(room) {
   const meta = getExamRoomMetadata(room);
   const tblHtml = buildExamRoom7ColTableOnly(room);
 
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8" />
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8" />
   <title>DanhSachDuThi_${escapeHtml(room.roomName)}</title>
   <style>
     @page { size: A4 portrait; margin: 20mm; }
-    body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #000; margin: 0; }
-    .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
-    .hdr-table td, .sign-table td { border: none; vertical-align: top; }
-    .data-tbl table { width: 100%; border-collapse: collapse; margin-top: 5pt; font-size: 10.5pt; }
-    .data-tbl th, .data-tbl td { border: 0.5pt solid #000; padding: 2pt 3pt; vertical-align: middle; text-align: center; }
-    .data-tbl th { font-weight: bold; background: #f2f2f2; }
-    .data-tbl td.text-left { text-align: left; }
+    * { box-sizing: border-box; }
+    body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #000; background: #fff; margin: 0; padding: 0; width: 100%; }
+    .hdr-table, .hdr-table tr, .hdr-table td,
+    .sign-table, .sign-table tr, .sign-table td { border: none !important; border-collapse: collapse !important; background: transparent !important; }
+    .hdr-table, .sign-table { width: 100%; }
+    .hdr-table td, .sign-table td { vertical-align: top; padding: 1pt 2pt; }
+    .er-meta-block, .er-stats-block { border: none !important; }
+    .data-tbl table.er-print-table { width: 100%; border-collapse: collapse; margin-top: 6pt; font-size: 10.5pt; table-layout: fixed; }
+    .data-tbl table.er-print-table th,
+    .data-tbl table.er-print-table td { border: 0.5pt solid #000; padding: 3pt 4pt; vertical-align: middle; text-align: center; word-wrap: break-word; }
+    .data-tbl table.er-print-table th { font-weight: bold; background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .data-tbl table.er-print-table td.text-left { text-align: left; }
+    .data-tbl table.er-print-table tr { page-break-inside: avoid; }
+    .data-tbl table.er-print-table thead { display: table-header-group; }
   </style></head><body>
     <table class="hdr-table">
       <tr>
-        <td style="width:45%; text-align:center;">UBND TỈNH HƯNG YÊN<br><strong>TRƯỜNG CAO ĐẲNG HƯNG YÊN</strong><div style="width:32%;border-bottom:1px solid #000;margin:3px auto;"></div></td>
-        <td style="width:55%; text-align:center;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><strong style="font-size:13pt;">Độc lập - Tự do - Hạnh phúc</strong><div style="width:45%;border-bottom:1px solid #000;margin:3px auto;"></div></td>
+        <td style="width:44%; text-align:center;">
+          <div style="font-size:12pt; font-weight:normal; text-transform:uppercase; white-space:nowrap;">UBND TỈNH HƯNG YÊN</div>
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
+          <div style="width:90px; border-bottom:1pt solid #000; margin:3px auto 0;"></div>
+        </td>
+        <td style="width:56%; text-align:center;">
+          <div style="font-size:12pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="margin-top:1pt;">
+            <span style="display:inline-block; font-size:13pt; font-weight:bold; border-bottom:1pt solid #000; padding-bottom:2px; white-space:nowrap;">Độc lập - Tự do - Hạnh phúc</span>
+          </div>
+        </td>
       </tr>
     </table>
-    <div style="text-align:center; font-weight:bold; font-size:13pt; margin:8pt 0 5pt 0;">DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${meta.roundSuffix}</div>
-    <div style="font-size:11.5pt; line-height:1.4; margin-bottom:4pt;">
+    <div style="text-align:center; font-weight:bold; font-size:13.5pt; text-transform:uppercase; margin:10pt 0 6pt 0; border:none;">DANH SÁCH HSSV DỰ THI KẾT THÚC MÔN HỌC, MÔ-ĐUN${meta.roundSuffix}</div>
+    <div class="er-meta-block" style="font-size:11.5pt; line-height:1.45; margin-bottom:4pt;">
       <div><strong>Lớp:</strong> ${escapeHtml(meta.actualClassesInRoom)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Khóa:</strong> ${escapeHtml(meta.batchName)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Phòng thi:</strong> ${escapeHtml(room.roomName)}</div>
       <div><strong>Tên MH, MĐ:</strong> ${escapeHtml(room.subName)}</div>
       <div><strong>Hình thức thi:</strong> ${escapeHtml(meta.examFormat)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Ngày thi:</strong> ${escapeHtml(meta.formattedExamDate)}</div>
     </div>
     <div class="data-tbl">${tblHtml}</div>
-    <div style="margin-top:6pt; font-size:11pt; line-height:1.4;">
-      <div>Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp; Vắng mặt: ......................</div>
-      <div>Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................</div>
+    <div class="er-stats-block" style="margin-top:7pt; font-size:11pt; line-height:1.45;">
+      <div>Tổng số HSSV dự thi theo danh sách: <strong>${room.students.length}</strong> &nbsp;&nbsp;&nbsp;&nbsp; Có mặt: ...................... &nbsp;&nbsp;&nbsp;&nbsp; Vắng mặt: ......................</div>
+      <div>Tổng số bài thi: ...................... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tổng số tờ giấy thi: ......................</div>
     </div>
-    <table class="sign-table" style="margin-top:10pt;">
+    <table class="sign-table" style="margin-top:12pt; page-break-inside:avoid;">
       <tr>
-        <td style="width:50%; text-align:center;"><strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em><br><br><br><strong>${escapeHtml(room.proctor1 || "")}</strong></td>
-        <td style="width:50%; text-align:center;"><strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em><br><br><br><strong>${escapeHtml(room.proctor2 || "")}</strong></td>
+        <td style="width:50%; text-align:center; font-size:11.5pt;"><strong>CÁN BỘ COI THI 1</strong><br><em>(Ký, ghi rõ họ tên)</em><br><br><br><br><strong>${escapeHtml(room.proctor1 || "")}</strong></td>
+        <td style="width:50%; text-align:center; font-size:11.5pt;"><strong>CÁN BỘ COI THI 2</strong><br><em>(Ký, ghi rõ họ tên)</em><br><br><br><br><strong>${escapeHtml(room.proctor2 || "")}</strong></td>
       </tr>
     </table>
   </body></html>`;
+}
 
+function printExamRoomList() {
+  const room = getActiveExamRoomDataForExport();
+  if (!room) return alert("Vui lòng bấm 'Tự động Xếp phòng' và chọn Phòng thi cần in trước!");
+  const html = buildExamRoomListHtml(room);
   const w = window.open("", "_blank", "width=950,height=780");
   if (!w) return alert("Vui lòng cho phép mở cửa sổ bật lên (Pop-up)!");
   w.document.open();
@@ -13506,9 +13617,9 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
     wrap.appendChild(customInp);
   }
 
-  function buildSplitExamLayout() {
+ function buildSplitExamLayout() {
     const rawLabels = Array.from(document.querySelectorAll("#erClassChecklist label")).filter(
-      l => (l.textContent || "").includes("đủ ĐK") && !l.closest(".er-split-wrapper")
+      l => l.querySelector("input.er-class-cb") && !l.closest(".er-split-wrapper")
     );
     if (rawLabels.length === 0) return;
     const container = document.getElementById("erClassChecklist");
@@ -13558,7 +13669,7 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
           if (m) totalSelectedSv += parseInt(m[1], 10);
         }
       });
-      topBar.innerHTML = `<span>📊 Đã chọn: <strong style="color:#0284c7;">${totalSelectedCls} lớp</strong> &nbsp;|&nbsp; Tổng thí sinh đủ ĐK thi: <strong style="color:#15803d;">${totalSelectedSv} HSSV</strong></span><span style="font-size:11px;font-weight:500;color:#475569;">Tách riêng Hệ Cao đẳng &amp; Hệ Trung cấp — Phân nhóm theo từng Ngành / Nghề</span>`;
+      topBar.innerHTML = `<span>📊 Đã chọn: <strong style="color:#0284c7;">${totalSelectedCls} lớp</strong> &nbsp;|&nbsp; Tổng thí sinh đủ ĐK thi: <strong style="color:#15803d;">${totalSelectedSv} HSSV</strong></span><span style="font-size:11px;font-weight:500;color:#475569;">Bấm trực tiếp vào thẻ lớp để chọn / bỏ chọn trước khi xếp phòng</span>`;
     }
 
     const sysGrid = document.createElement("div");
@@ -13571,7 +13682,7 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
       sysBox.className = `er-system-box ${sysData.cssClass}`;
       const sysHeader = document.createElement("div");
       sysHeader.className = "er-system-header";
-      sysHeader.innerHTML = `<span>${sysData.title} (${sysData.totalClasses} lớp)</span><span style="display:flex;gap:4px;"><button type="button" style="border:none;background:#fff;color:#0f172a;font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:4px;cursor:pointer;">Chọn cả hệ</button><button type="button" style="border:none;background:rgba(255,255,255,0.25);color:#fff;font-weight:600;font-size:10.5px;padding:2px 7px;border-radius:4px;cursor:pointer;">Bỏ hệ</button></span>`;
+      sysHeader.innerHTML = `<span>${sysData.title} (${sysData.totalClasses} lớp)</span>`;
       const sysBody = document.createElement("div");
       sysBody.className = "er-system-body";
 
@@ -13580,34 +13691,37 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
         majorCard.className = "er-major-group";
         const majorHead = document.createElement("div");
         majorHead.className = "er-major-title";
-        majorHead.innerHTML = `<span>🏷️ Nghề: ${escapeHtml(majorName)} (${items.length} lớp)</span><span style="display:flex;gap:3px;"><button type="button" class="btn btn-outline btn-sm" style="padding:0px 5px;font-size:10px;background:#fff;border-color:#7dd3fc;color:#0369a1;">Chọn nghề</button><button type="button" class="btn btn-outline btn-sm" style="padding:0px 5px;font-size:10px;background:#fff;color:#64748b;">Bỏ</button></span>`;
+        majorHead.innerHTML = `<span>🏷️ Nghề: ${escapeHtml(majorName)} (${items.length} lớp)</span>`;
         const clsList = document.createElement("div");
         clsList.className = "er-class-list";
 
         items.sort((a, b) => a.clsCode.localeCompare(b.clsCode, "vi")).forEach(it => {
           const { lbl, cb, clsCode, countTxt } = it;
-          lbl.className = "er-cls-item"; lbl.dataset.countTxt = countTxt; lbl.innerHTML = "";
+          lbl.className = "er-cls-item";
+          lbl.removeAttribute("style");
+          lbl.removeAttribute("onchange");
+          lbl.dataset.countTxt = countTxt;
+          lbl.innerHTML = "";
           const left = document.createElement("span");
-          left.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-weight:700;color:#0f172a;white-space:nowrap;";
-          if (cb) { cb.style.margin = "0"; cb.addEventListener("change", refreshCounter); left.appendChild(cb); }
+          left.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#0f172a;white-space:nowrap;";
+          if (cb) { cb.style.margin = "0"; cb.style.cursor = "pointer"; cb.addEventListener("change", refreshCounter); left.appendChild(cb); }
           left.appendChild(document.createTextNode(clsCode));
           const badge = document.createElement("span");
           badge.className = "er-cls-count";
           badge.textContent = countTxt.replace("đủ ĐK thi", "đủ ĐK");
-          lbl.appendChild(left); lbl.appendChild(badge);
+          lbl.appendChild(left);
+          lbl.appendChild(badge);
           clsList.appendChild(lbl);
         });
 
-        const [btnMajorAll, btnMajorNone] = majorHead.querySelectorAll("button");
-        btnMajorAll.onclick = () => { clsList.querySelectorAll('input[type="checkbox"]').forEach(c => { if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }); refreshCounter(); };
-        btnMajorNone.onclick = () => { clsList.querySelectorAll('input[type="checkbox"]').forEach(c => { if (c.checked) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); } }); refreshCounter(); };
-        majorCard.appendChild(majorHead); majorCard.appendChild(clsList); sysBody.appendChild(majorCard);
+        majorCard.appendChild(majorHead);
+        majorCard.appendChild(clsList);
+        sysBody.appendChild(majorCard);
       });
 
-      const [btnSysAll, btnSysNone] = sysHeader.querySelectorAll("button");
-      btnSysAll.onclick = () => { sysBody.querySelectorAll('input[type="checkbox"]').forEach(c => { if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }); refreshCounter(); };
-      btnSysNone.onclick = () => { sysBody.querySelectorAll('input[type="checkbox"]').forEach(c => { if (c.checked) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); } }); refreshCounter(); };
-      sysBox.appendChild(sysHeader); sysBox.appendChild(sysBody); sysGrid.appendChild(sysBox);
+      sysBox.appendChild(sysHeader);
+      sysBox.appendChild(sysBody);
+      sysGrid.appendChild(sysBox);
     });
 
     wrapper.appendChild(sysGrid);
@@ -13616,9 +13730,7 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
     container.style.overflowY = "auto";
     container.appendChild(wrapper);
     refreshCounter();
-  }
-
-  let ktTimer = null;
+  }  let ktTimer = null;
   function scheduleAll() {
     if (ktTimer) return;
     ktTimer = setTimeout(() => { ktTimer = null; cleanLoginScreen(); syncExamSubjectDropdown(); initExamFormatBox(); buildSplitExamLayout(); }, 120);
