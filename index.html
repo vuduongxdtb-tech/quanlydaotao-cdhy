@@ -11113,8 +11113,7 @@ function toggleAllErClasses(checked) {
     cb.checked = checked;
     cb.dispatchEvent(new Event("change", { bubbles: true }));
   });
-}
-function generateExamRooms() {
+}function generateExamRooms() {
   const classes = getErClassesSafe();
   const subCode = document.getElementById("erSubjectSelect")?.value || "";
   const roundType = document.getElementById("erScoreTarget")?.value || "thi1";
