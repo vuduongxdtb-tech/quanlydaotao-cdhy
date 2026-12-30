@@ -7593,9 +7593,9 @@ function printExamEligibilityOfficial() {
   const rep = buildExamEligibilityReportData(cls, sub);
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8">
-  <title>Danh sách xét điều kiện dự thi học phần ${escapeHtml(sub.code)} - ${escapeHtml(cls.code)}</title>
+  
   <style>
-    @page { size: A4 landscape; margin: 20mm; }
+    @page { size: A4 landscape; margin: 10mm 12mm; }
     * { box-sizing: border-box; }
     body { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; width: 100%; font-size: 11pt; line-height: 1.25; }
     .hdr-table, .sign-table { width: 100%; border-collapse: collapse; border: none; }
