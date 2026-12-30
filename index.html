@@ -11803,17 +11803,17 @@ function buildExamRoom7ColTableOnly(room) {
     <td>${escapeHtml(st.dob)}</td>
     <td></td>
     <td></td>
-    <td>${escapeHtml(st.classCode)}</td>
+    <td style="white-space: nowrap; font-size: 10.5pt;">${escapeHtml(st.classCode)}</td>
   </tr>`).join("");
   return `<table class="er-print-table">
     <colgroup>
-      <col style="width:6%;" />
-      <col style="width:8%;" />
-      <col style="width:30%;" />
+      <col style="width:5%;" />
+      <col style="width:7%;" />
+      <col style="width:29%;" />
       <col style="width:13%;" />
       <col style="width:13%;" />
-      <col style="width:14%;" />
-      <col style="width:16%;" />
+      <col style="width:13%;" />
+      <col style="width:20%;" />
     </colgroup>
     <thead><tr>
       <th>TT</th><th>SBD</th><th>Họ và tên HSSV</th><th>Ngày sinh</th><th>Số tờ giấy thi</th><th>Ký nộp</th><th>Ghi chú</th>
@@ -11821,6 +11821,7 @@ function buildExamRoom7ColTableOnly(room) {
     <tbody>${rowsHtml}</tbody>
   </table>`;
 }
+
 
 function getExamRoomMetadata(room) {
   const actualClassesInRoom = Array.from(new Set((room.students || []).map(x => x.classCode).filter(Boolean))).join(", ");
