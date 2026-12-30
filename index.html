@@ -10952,19 +10952,65 @@ function getVietnameseNameSortKey(fullName) {
 function isEligibleForExamRound(cls, subCode, st, roundType) {
   const status = getStudentStudyStatus(st);
   if (status !== "DANG_HOC") return false;
-  const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
-  if (isStudentNotEligibleExam(g)) return false;
 
+  const g = (cls.grades && cls.grades[subCode] && cls.grades[subCode][st.id]) || {};
+  if (typeof isStudentNotEligibleExam === "function" && isStudentNotEligibleExam(g)) return false;
+
+  // Kiểm tra điều kiện tỷ lệ tham dự (>= 80%, không được bỏ trống) & ĐTB ĐKT (>= 5.0) theo TT04/2022 & TT79/2026
+  const attendRaw = g.attend !== undefined && g.attend !== null ? String(g.attend).trim().replace(",", ".") : "";
+  const attendVal = parseFloat(attendRaw);
+  if (attendRaw === "" || isNaN(attendVal) || attendVal < 80) return false;
+
+  const calc = typeof calcSubjectScores === "function"
+    ? calcSubjectScores(g, cls, subCode)
+    : (typeof computeSubjectScore === "function" ? computeSubjectScore(g) : null);
+
+  if (calc) {
+    if (calc.notEligible || calc.isEligible === false) return false;
+    const avgDkt = parseFloat(calc.avgDkt ?? calc.dkt ?? calc.qt);
+    if (isNaN(avgDkt) || avgDkt < 5.0) return false;
+  } else {
+    // Tính trực tiếp ĐTB ĐKT từ các cột điểm thành phần nếu chưa có hàm tính chung
+    const subObj = (cls.subjects || []).find(s => s.code === subCode) || {};
+    const txCols = Number(subObj.txCols || 1);
+    const dkCols = Number(subObj.dkCols || 1);
+    let sum = 0, weight = 0;
+    for (let i = 1; i <= txCols; i++) {
+      const v = parseFloat(String(g["tx" + i] ?? "").replace(",", "."));
+      if (!isNaN(v)) { sum += v * 1; weight += 1; }
+    }
+    for (let i = 1; i <= dkCols; i++) {
+      const v = parseFloat(String(g["dk" + i] ?? "").replace(",", "."));
+      if (!isNaN(v)) { sum += v * 2; weight += 2; }
+    }
+    if (weight === 0 || (sum / weight) < 5.0) return false;
+  }
+
+  // Phân loại điều kiện Thi lần 2 (Thi lại theo TT04/2022 & TT79/2026: Vắng thi L1 hoặc ĐHP L1 < 4.0)
   if (roundType === "thi2") {
     const rawL1 = g.thi1 !== undefined && g.thi1 !== null ? String(g.thi1).trim().replace(",", ".") : "";
-    if (rawL1 === "") return true;
+    if (rawL1 === "") return false;
     if (/^(v|vt|vcp|vkp|vắng)$/i.test(rawL1)) return true;
     const num1 = parseFloat(rawL1);
-    return (!isNaN(num1) && num1 < 5.0);
+    if (isNaN(num1)) return false;
+
+    // Tính ĐHP lần 1 (40% ĐKT + 60% Thi L1, làm tròn 1 chữ số thập phân theo TT04 & TT79)
+    const dktVal = calc && !isNaN(parseFloat(calc.avgDkt ?? calc.dkt ?? calc.qt))
+      ? parseFloat(calc.avgDkt ?? calc.dkt ?? calc.qt)
+      : (() => {
+          const subObj = (cls.subjects || []).find(s => s.code === subCode) || {};
+          const txCols = Number(subObj.txCols || 1), dkCols = Number(subObj.dkCols || 1);
+          let s = 0, w = 0;
+          for (let i = 1; i <= txCols; i++) { const v = parseFloat(String(g["tx" + i] ?? "").replace(",", ".")); if (!isNaN(v)) { s += v; w += 1; } }
+          for (let i = 1; i <= dkCols; i++) { const v = parseFloat(String(g["dk" + i] ?? "").replace(",", ".")); if (!isNaN(v)) { s += v * 2; w += 2; } }
+          return w > 0 ? Math.round((s / w) * 10) / 10 : 0;
+        })();
+    const dhpL1 = Math.round((dktVal * 0.4 + num1 * 0.6) * 10) / 10;
+    return dhpL1 < 4.0;
   }
+
   return true;
 }
-
 function initExamRoomTab() {
   const classes = getErClassesSafe();
   const subSel = document.getElementById("erSubjectSelect");
