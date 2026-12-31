@@ -8305,13 +8305,13 @@ function openTranscript(stId) {
   const regLine = `<strong>Căn cứ quy chế áp dụng:</strong> ${regInfo.fullLabel} — <em>${regInfo.scaleDesc}</em>`;
   const sectionITitle = `I. KẾT QUẢ HỌC TẬP CÁC MÔN HỌC / MÔ-ĐUN (${totalProgramTc} TC - ${totalProgramHours.toLocaleString()} giờ | ${actualSems} học kỳ):`;
   const rankNote = stat.downgradeReasons && stat.downgradeReasons.length > 0 ? ` (Hạ 1 bậc do: ${stat.downgradeReasons.join(", ")})` : "";
-  const summaryHtmlLines = [
+   const summaryHtmlLines = [
     `<strong>II. TỔNG HỢP KẾT QUẢ HỌC TẬP, RÈN LUYỆN TOÀN KHÓA:</strong>`,
-    
-    `- Số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${totalProgramTc} TC</strong> | Tín chỉ nợ: <strong>${stat.tcFailed} TC</strong> | Môn điều kiện (${condSubjects.map(x => escapeHtml(x.code)).join(", ") || "GDTC, GDQP-AN"}): <strong>${stat.condPassed}/${stat.condTotal} đạt</strong> | Đạt: <strong>${passedSubCount}</strong> môn, Chưa đạt: <strong>${failedSubCount}</strong> môn, Chưa đủ điểm: <strong>${missingSubCount}</strong> môn`,
+    `- Số tín chỉ tích lũy: <strong>${stat.tcPassed} / ${totalProgramTc} TC</strong> | Tín chỉ nợ: <strong>${stat.tcFailed} TC</strong> | Môn điều kiện (${condSubjects.map(x => escapeHtml(x.code)).join(", ") || "Không"}): <strong>${stat.condPassed}/${condSubjects.length} đạt</strong> | Đạt: <strong>${stat.passedCount} môn</strong>, Chưa đạt: <strong>${stat.failedCount} môn</strong>, Chưa đủ điểm: <strong>${stat.pendingCount} môn</strong>`,
     `- Điểm trung bình chung toàn khóa: Thang 10: <strong>${stat.tcReg > 0 ? stat.gpa10.toFixed(2) : "0.00"}</strong> | Hệ 4 (GPA): <strong>${stat.tcReg > 0 ? stat.gpa4.toFixed(2) : "0.00"}</strong>`,
-    `- Xếp loại học tập toàn khóa (${regInfo.shortTitle}): <strong>${stat.tcReg > 0 ? stat.rank + rankNote : "Chưa xếp loại"}</strong> | Điểm rèn luyện toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore.toFixed(1) + " điểm (" + cData.overallRank + ")" : "Chưa xếp loại"}</strong>`,
-    `- Kết luận xét tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP — XẾP LOẠI: ' + gradClassification : 'CHƯA ĐỦ ĐIỀU KIỆN TỐT NGHIỆP'}</strong>`
+    `- Xếp loại học tập toàn khóa (${regInfo.shortTitle}): <strong>${stat.tcReg > 0 ? stat.rank + rankNote : "Chưa xếp loại"}</strong> | Điểm rèn luyện toàn khóa: <strong>${cData.overallScore !== null ? cData.overallScore + " (" + cData.overallRank + ")" : "Chưa xếp loại"}</strong>`,
+    `- Kết luận xét tốt nghiệp: <strong>${stat.eligibleGrad ? 'ĐỦ ĐIỀU KIỆN TỐT NGHIỆP - XẾP LOẠI: ' + gradClassification : 'CHƯA ĐỦ ĐIỀU KIỆN TỐT NGHIỆP'}</strong>`,
+    `<span id="transcriptDecisionLine" contenteditable="true" title="Bấm vào để gõ số và ngày Quyết định" style="outline:none; cursor:text;"><em>(Theo Quyết định số ......../QĐ-CĐHY ngày ..... tháng ..... năm ........ của Hiệu trưởng Trường Cao đẳng Hưng Yên)</em></span>`
   ];
 
   window._lastTranscriptExportCtx = {
@@ -8381,8 +8381,17 @@ function openTranscript(stId) {
         <td style="border:none !important; width:50%;"></td>
         <td style="border:none !important; width:50%; text-align:center; vertical-align:top; font-size:11pt;">
           <div style="font-style:italic; margin-bottom:3px;">${getFormattedTodayVN()}</div>
-          <strong>KT. HIỆU TRƯỞNG</strong><br><strong>PHÓ HIỆU TRƯỞNG</strong><br>
-          <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em><br><br><br><br>
+                 <div class="no-print" style="margin-bottom:4px;">
+          <select id="transcriptSignerPreset" onchange="applyTranscriptSignerPreset(this.value)" style="font-size:11px; padding:2px 6px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; cursor:pointer;">
+            <option value="PHT">Mẫu ký: KT. HIỆU TRƯỞNG / PHÓ HIỆU TRƯỞNG</option>
+            <option value="HT">Mẫu ký: HIỆU TRƯỞNG</option>
+          </select>
+        </div>
+        <div id="transcriptSignerBox" contenteditable="true" title="Bấm trực tiếp vào chữ để sửa chức danh hoặc gõ họ tên người ký" style="outline:none; cursor:text; line-height:1.35;">
+          <strong>KT. HIỆU TRƯỞNG</strong><br><strong>PHÓ HIỆU TRƯỞNG</strong>
+        </div>
+        <em style="font-size:10pt;">(Ký duyệt và đóng dấu)</em><br><br><br><br>
+
         </td>
       </tr>
     </table>
@@ -8391,6 +8400,16 @@ function openTranscript(stId) {
   document.getElementById("transcriptBody").innerHTML = html;
   document.getElementById("transcriptModal").classList.add("show");
 }
+function applyTranscriptSignerPreset(mode) {
+  const box = document.getElementById("transcriptSignerBox");
+  if (!box) return;
+  if (mode === "HT") {
+    box.innerHTML = "<strong>HIỆU TRƯỞNG</strong>";
+  } else {
+    box.innerHTML = "<strong>KT. HIỆU TRƯỞNG</strong><br><strong>PHÓ HIỆU TRƯỞNG</strong>";
+  }
+}
+
 
 function printTranscript() {
   const content = document.getElementById("printableTranscript").innerHTML;
