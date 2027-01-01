@@ -15061,8 +15061,9 @@ function exportAdmissionPlanWord() {
       <div style="margin-top:4pt; font-size:11pt; font-style:italic;">Danh sách ấn định có <strong>${c.students.length}</strong> học sinh, sinh viên.</div>
       <table style="width:100%; border:none; border-collapse:collapse; margin-top:10pt; font-size:11.5pt;">
         <tr>
-          <td style="border:none; width:45%; text-align:center; vertical-align:top;"><br><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
-          <td style="border:none; width:55%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>BAN GIÁM HIỆU</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
+          <td style="border:none; width:31%; text-align:center; vertical-align:top;"><br><strong>NGƯỜI LẬP DANH SÁCH</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
+          <td style="border:none; width:32%; text-align:center; vertical-align:top;"><br><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
+          <td style="border:none; width:37%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>BAN GIÁM HIỆU</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
         </tr>
       </table>
     </div>`;
@@ -15110,9 +15111,9 @@ function exportAdmissionPlanExcel() {
     c.students.forEach((s, idx) => rows.push([idx + 1, s.studentId, s.name, s.dob, s.gender, s.birthplace || s.address || "", s.phone || "", s.note || ""]));
     rows.push([`Danh sách ấn định có ${c.students.length} học sinh, sinh viên.`, "", "", "", "", "", "", ""]);
     rows.push(["", "", "", "", "", "", "", ""]);
-    rows.push(["", "", "", "Hưng Yên, ngày ... tháng ... năm 202...", "", "", "", ""]);
-    rows.push(["PHÒNG ĐÀO TẠO", "", "", "BAN GIÁM HIỆU", "", "", "", ""]);
-    rows.push(["(Ký và ghi rõ họ tên)", "", "", "(Ký duyệt và đóng dấu)", "", "", "", ""]);
+    rows.push(["", "", "", "", "", "Hưng Yên, ngày ... tháng ... năm 202...", "", ""]);
+    rows.push(["NGƯỜI LẬP DANH SÁCH", "", "", "PHÒNG ĐÀO TẠO", "", "BAN GIÁM HIỆU", "", ""]);
+    rows.push(["(Ký và ghi rõ họ tên)", "", "", "(Ký và ghi rõ họ tên)", "", "(Ký duyệt và đóng dấu)", "", ""]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 25 }, { wch: 13 }, { wch: 10 }, { wch: 38 }, { wch: 14 }, { wch: 16 }];
@@ -15130,11 +15131,13 @@ function exportAdmissionPlanExcel() {
       { s: { r: 4, c: 0 }, e: { r: 4, c: 7 } },
       { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
       { s: { r: lastDataRowIdx + 1, c: 0 }, e: { r: lastDataRowIdx + 1, c: 7 } },
-      { s: { r: dateRowIdx, c: 3 }, e: { r: dateRowIdx, c: 7 } },
+      { s: { r: dateRowIdx, c: 5 }, e: { r: dateRowIdx, c: 7 } },
       { s: { r: signRowIdx, c: 0 }, e: { r: signRowIdx, c: 2 } },
-      { s: { r: signRowIdx, c: 3 }, e: { r: signRowIdx, c: 7 } },
+      { s: { r: signRowIdx, c: 3 }, e: { r: signRowIdx, c: 4 } },
+      { s: { r: signRowIdx, c: 5 }, e: { r: signRowIdx, c: 7 } },
       { s: { r: signRowIdx + 1, c: 0 }, e: { r: signRowIdx + 1, c: 2 } },
-      { s: { r: signRowIdx + 1, c: 3 }, e: { r: signRowIdx + 1, c: 7 } }
+      { s: { r: signRowIdx + 1, c: 3 }, e: { r: signRowIdx + 1, c: 4 } },
+      { s: { r: signRowIdx + 1, c: 5 }, e: { r: signRowIdx + 1, c: 7 } }
     ];
 
     ws["!rows"] = [];
@@ -15149,7 +15152,7 @@ function exportAdmissionPlanExcel() {
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
         const isCenterRow = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
         const isBoldRow = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signRowIdx;
-        const isUnderlineRow = r === 1 && ((col >= 0 && col <= 2) || (col >= 4 && col <= 6));
+        const isUnderlineRow = r === 1 && (col === 1 || col === 2 || col === 5);
 
         ws[cellRef].s = {
           font: {
