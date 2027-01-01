@@ -1460,7 +1460,7 @@
     <div class="hdr-group hdr-group-admission" title="Tuyển sinh đầu vào & Khởi tạo khóa mới">
       <span class="hdr-group-label">Đào tạo</span>
       <button class="btn btn-warning" onclick="openCloneModal()">+ Khóa mới (K67, K68...)</button>
-      <button class="btn btn-light" style="background:#ecfdf5; color:#065f46; border-color:#a7f3d0; font-weight:700;" onclick="openAdmissionModal()">🎓 Tuyển sinh &amp; Xếp lớp</button>
+      
     </div>
 
     <!-- Cụm 3: Khóa sổ & Bảo mật -->
@@ -1512,7 +1512,8 @@
       <!-- Hàng 3 (Toàn chiều rộng): Khối thống kê HSSV toàn trường theo địa điểm (JS tự điền nội dung) -->
       <div id="cdhyInlineSchoolStatsBox" class="school-stats-box no-print"></div>
     </div>    <div class="tabs no-print">
-      <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
+      <button type="button" class="tab-btn" style="background:#ecfdf5; color:#047857; border-color:#059669; font-weight:700;" onclick="openAdmissionModal()">🎓 Tuyển sinh & Xếp lớp</button>
+<button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
       <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
       <button class="tab-btn" onclick="switchTab('tab-exam-room', this)" style="color:#0f766e;font-weight:700;">📋 Phòng KT-ĐBCL (Xếp phòng & Điểm thi)</button>
       <button class="tab-btn" onclick="switchTab('tab-gpa', this)">3. Bảng Điểm Tích lũy & Xét Tốt nghiệp</button>
