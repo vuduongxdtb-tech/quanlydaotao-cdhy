@@ -989,6 +989,48 @@
     .sidebar { width: 100%; position: static; max-height: 360px; }
     .header-actions { justify-content: flex-start; }
   }
+/* CÂN ĐỐI BỐ CỤC & LẤP KHOẢNG TRỐNG CLASS-BANNER + THANH CÔNG CỤ */
+.class-banner {
+  display: grid !important;
+  grid-template-columns: 1fr auto !important;
+  align-items: center !important;
+  gap: 10px 16px !important;
+  padding: 12px 16px !important;
+}
+.class-title {
+  grid-column: 1 / 2 !important;
+}
+.class-actions {
+  grid-column: 2 / 3 !important;
+  display: flex !important;
+  gap: 8px !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+}
+.class-banner > div:not(.class-title):not(.class-actions) {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+}
+#schoolStatsPanel, .school-stats-box {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 14px !important;
+}
+.filter-bar, .toolbar-row, .card-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  width: 100% !important;
+}
+.filter-bar select, .toolbar-row select {
+  min-width: 130px !important;
+}
+
 </style></head>
 <body>
 <!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
