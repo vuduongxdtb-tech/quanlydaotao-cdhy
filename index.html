@@ -1512,7 +1512,8 @@
       <!-- Hàng 3 (Toàn chiều rộng): Khối thống kê HSSV toàn trường theo địa điểm (JS tự điền nội dung) -->
       <div id="cdhyInlineSchoolStatsBox" class="school-stats-box no-print"></div>
     </div>    <div class="tabs no-print">
-      <button type="button" class="tab-btn" style="background:#ecfdf5; color:#047857; border-color:#059669; font-weight:700;" onclick="openAdmissionModal()">🎓 Tuyển sinh & Xếp lớp</button>
+      <button type="button" class="tab-btn admin-only" style="background:#ecfdf5; color:#047857; border-color:#059669; font-weight:700;" onclick="openAdmissionModal()">🎓 Tuyển sinh & Xếp lớp</button>
+
 <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
       <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
       <button class="tab-btn" onclick="switchTab('tab-exam-room', this)" style="color:#0f766e;font-weight:700;">📋 Phòng KT-ĐBCL (Xếp phòng & Điểm thi)</button>
@@ -15349,6 +15350,14 @@ async function rollbackCommittedAdmission() {
 }
 
 function openAdmissionModal() {
+  const curRole = (typeof currentUser !== "undefined" && currentUser && currentUser.role) ? currentUser.role : "";
+  if (appState && appState.strictRbac && curRole !== "ADMIN") {
+    return alert("⛔ Chức năng Tuyển sinh & Xếp lớp đầu vào chỉ dành cho Phòng Đào tạo (Quản trị viên)!");
+  }
+  if (appState && appState.isLocked) {
+    return alert("🔒 Hệ thống đang ở trạng thái KHÓA SỔ. Vui lòng mở khóa trước khi xếp lớp mới!");
+  }
+
   let page = document.getElementById("admissionFullPage");
   if (!page) {
     const pageHtml = `
