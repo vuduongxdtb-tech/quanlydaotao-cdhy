@@ -75,31 +75,34 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ==================== HEADER & CÁC CỤM CÔNG CỤ ==================== */
+ /* ==================== HEADER & CÁC CỤM CÔNG CỤ ==================== */
   header {
+    width: 100%;
+    max-width: 100%;
     background: linear-gradient(135deg, #0a355c 0%, #0f4c81 60%, #065f46 100%);
     color: #fff;
-    padding: 10px 16px;
+    padding: 8px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     box-shadow: 0 3px 10px rgba(10, 53, 92, 0.24);
     z-index: 30;
-    gap: 12px;
+    gap: 8px 12px;
     flex-wrap: wrap;
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-width: 260px;
-    flex: 1 1 320px;
+    gap: 10px;
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .logo-box {
-    width: 50px;
-    height: 50px;
+    width: 44px;
+    height: 44px;
     background: #fff;
     border-radius: 50%;
     display: flex;
@@ -126,35 +129,41 @@
     font-weight: 700;
   }
 
+  .brand-text {
+    min-width: 0;
+  }
   .brand-text h1 {
-    font-size: 16px;
+    font-size: 14.5px;
     font-weight: 800;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.3px;
     text-transform: uppercase;
     line-height: 1.2;
+    white-space: nowrap;
   }
   .brand-text p {
-    font-size: 11.5px;
+    font-size: 11px;
     color: #e0f2fe;
-    margin-top: 3px;
-    line-height: 1.3;
+    margin-top: 2px;
+    line-height: 1.25;
+    white-space: nowrap;
   }
 
   .header-actions {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
-    flex: 2 1 560px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .hdr-group {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     flex-wrap: wrap;
-    padding: 4px 7px;
+    padding: 3px 6px;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.10);
     border: 1px solid rgba(255, 255, 255, 0.18);
@@ -180,11 +189,11 @@
   }
 
   #syncStatus {
-    font-size: 11.5px !important;
+    font-size: 11px !important;
     font-weight: 600;
     background: rgba(255, 255, 255, 0.18) !important;
-    padding: 4px 9px !important;
-    border-radius: 16px !important;
+    padding: 3px 7px !important;
+    border-radius: 14px !important;
     white-space: nowrap;
   }
 
@@ -989,49 +998,192 @@
     .sidebar { width: 100%; position: static; max-height: 360px; }
     .header-actions { justify-content: flex-start; }
   }
-/* CÂN ĐỐI BỐ CỤC & LẤP KHOẢNG TRỐNG CLASS-BANNER + THANH CÔNG CỤ */
-.class-banner {
-  display: grid !important;
-  grid-template-columns: 1fr auto !important;
-  align-items: center !important;
-  gap: 10px 16px !important;
-  padding: 12px 16px !important;
-}
-.class-title {
-  grid-column: 1 / 2 !important;
-}
-.class-actions {
-  grid-column: 2 / 3 !important;
-  display: flex !important;
-  gap: 8px !important;
-  justify-content: flex-end !important;
-  flex-wrap: wrap !important;
-}
-.class-banner > div:not(.class-title):not(.class-actions) {
-  grid-column: 1 / -1 !important;
-  width: 100% !important;
-}
-#schoolStatsPanel, .school-stats-box {
-  width: 100% !important;
-  max-width: 100% !important;
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 8px 14px !important;
-}
-.filter-bar, .toolbar-row, .card-toolbar {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  gap: 8px 12px !important;
-  width: 100% !important;
-}
-.filter-bar select, .toolbar-row select {
-  min-width: 130px !important;
-}
+/* ==================== RESPONSIVE & CÂN ĐỐI BỐ CỤC HEADER, CLASS-BANNER, TOOLBAR ==================== */
+  @media (max-width: 1520px) {
+    .hdr-group-label { display: none; }
+    header .btn { padding: 4px 7px; font-size: 11.5px; }
+  }
+  @media (max-width: 1366px) {
+    .sidebar { width: 265px; }
+    .brand-text h1 { font-size: 13.8px; }
+    .brand-text p { font-size: 10.5px; }
+    header .btn { padding: 3.5px 6px; font-size: 11px; }
+  }
+  @media (max-width: 1024px) {
+    .workspace { flex-direction: column; }
+    .sidebar { width: 100%; position: static; max-height: 360px; }
+    .header-actions { justify-content: flex-start; }
+    .brand-text h1, .brand-text p { white-space: normal; }
+  }
 
-</style></head>
+  /* 1. Bố cục 3 hàng chuẩn cho .class-banner */
+  .class-banner {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 10px 16px !important;
+    padding: 12px 16px !important;
+    width: 100% !important;
+  }
+  .class-title {
+    grid-column: 1 / 2 !important;
+    min-width: 0;
+  }
+  .class-actions {
+    grid-column: 2 / 3 !important;
+    display: flex !important;
+    gap: 8px !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+  }
+  .reg-pill-row,
+  #activeClassRegPill {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    border-radius: 7px !important;
+  }
+  #activeClassRegPill:empty,
+  #cdhyInlineSchoolStatsBox:empty {
+    display: none !important;
+  }
+
+  /* 2. Dàn đều 100% chiều rộng cho khối thống kê HSSV toàn trường (Hàng 3) */
+  #cdhyInlineSchoolStatsBox,
+  .school-stats-box {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+  }
+  /* Hàng nút 4 cơ sở + Toàn trường dàn đều 100% */
+  #cdhyInlineSchoolStatsBox > div:nth-child(1) {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  #cdhyInlineSchoolStatsBox > div:nth-child(1) > button {
+    flex: 1 1 155px !important;
+    text-align: center !important;
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+  }
+  /* Thanh tổng hợp xanh dương xếp ngang gọn 1 hàng */
+  #cdhyInlineSchoolStatsBox > div:nth-child(2) {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px 16px !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+  }
+  /* Dòng Cao đẳng & Trung cấp xếp ngang hàng 2 cột bằng nhau */
+  #cdhyInlineSchoolStatsBox > div:nth-child(3) {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  #cdhyInlineSchoolStatsBox > div:nth-child(3) > div {
+    white-space: normal !important;
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+
+  /* 3. Cân đối thanh công cụ trong các Tab (đặc biệt Tab 2 & Tab 7) */
+  .card .toolbar {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px 12px !important;
+  }
+  #tab-scores .toolbar > .toolbar-group:last-child {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #tab-scores .toolbar > .toolbar-group:last-child > .btn {
+    flex: 1 1 auto;
+  }
+
+  /* Lưới lọc & cụm nút giãn đều cho Tab 7 (Tính Giờ giảng) */
+  #tab-teaching-hours .toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .hours-filter-bar {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+    gap: 8px 12px !important;
+    align-items: end !important;
+  }
+  .hours-filter-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .hours-filter-item label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .hours-filter-item select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .hours-action-bar {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    align-items: center !important;
+  }
+  .hours-action-bar > .btn,
+  .hours-action-bar > #cdhyMergeTheoryToolbar {
+    flex: 1 1 auto;
+  }
+  #cdhyMergeTheoryToolbar > .btn {
+    flex: 1 1 auto;
+  }
+
+  @media (max-width: 900px) {
+    .class-banner {
+      grid-template-columns: 1fr !important;
+    }
+    .class-actions {
+      grid-column: 1 / -1 !important;
+      justify-content: flex-start !important;
+    }
+    #cdhyInlineSchoolStatsBox > div:nth-child(3) {
+      grid-template-columns: 1fr !important;
+    }
+  }
+</style>
 <body>
 <!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
 <div id="loginScreen" aria-label="Cổng đăng nhập Hệ thống Quản lý Đào tạo">
@@ -1239,6 +1391,7 @@
   </aside>
   <main class="main-content">
     <div class="class-banner">
+      <!-- Hàng 1 (Trái): Tên lớp, Hệ, Quyền & Thông tin Ngành/Định mức/Sĩ số -->
       <div class="class-title">
         <h2>
           <span id="lblClassName">CĐ ĐCN-K66B</span>
@@ -1251,14 +1404,20 @@
           <span>Sĩ số: <strong id="lblStudentCount">0</strong> SV</span>
         </div>
       </div>
-      <div class="toolbar-group no-print">
+
+      <!-- Hàng 1 (Phải): Cụm 3 nút hành động -->
+      <div class="toolbar-group class-actions no-print">
         <button class="btn btn-outline btn-sm" onclick="openEditClassModal()" title="Sửa tên lớp, ngành nghề, khóa học">✏️ Sửa lớp</button>
         <button class="btn btn-danger btn-sm" onclick="deleteClass()" title="Xóa lớp này khỏi hệ thống">🗑️ Xóa lớp</button>
         <button class="btn btn-outline" onclick="printCurrentView()">🖨️ In Biểu mẫu / Bảng điểm</button>
       </div>
-    </div>
 
-    <div class="tabs no-print">
+      <!-- Hàng 2 (Toàn chiều rộng): Thanh Quy chế áp dụng (JS tự điền nội dung) -->
+      <div id="activeClassRegPill" class="reg-pill-row"></div>
+
+      <!-- Hàng 3 (Toàn chiều rộng): Khối thống kê HSSV toàn trường theo địa điểm (JS tự điền nội dung) -->
+      <div id="cdhyInlineSchoolStatsBox" class="school-stats-box no-print"></div>
+    </div>    <div class="tabs no-print">
       <button class="tab-btn active" onclick="switchTab('tab-students', this)">1. Danh sách Sinh viên (Không giới hạn)</button>
       <button class="tab-btn" onclick="switchTab('tab-scores', this)">2. Nhập & Tính Điểm Học phần</button>
       <button class="tab-btn" onclick="switchTab('tab-exam-room', this)" style="color:#0f766e;font-weight:700;">📋 Phòng KT-ĐBCL (Xếp phòng & Điểm thi)</button>
@@ -1801,39 +1960,47 @@ Xuất sắc: <strong>90-100</strong> | Tốt: <strong>80-89</strong> | Khá: <s
 
         <div class="card no-print">
           <div class="toolbar" style="margin-bottom:8px;">
-            <div class="toolbar-group">
-              <label><strong>Khóa:</strong></label>
-              <select id="selHoursCohort" onchange="renderTeachingHoursTable()"></select>
-              <label><strong>Học kỳ:</strong></label>
-              <select id="selHoursSemester" onchange="renderTeachingHoursTable()">
-                <option value="ALL">Cả năm học</option>
-                <option value="1">Học kỳ 1</option>
-                <option value="2">Học kỳ 2</option>
-                <option value="3">Học kỳ 3</option>
-                <option value="4">Học kỳ 4</option>
-                <option value="5">Học kỳ 5</option>
-                <option value="6">Học kỳ 6</option>
-              </select>
-              <label><strong>Nhà giáo:</strong></label>
-              <select id="selHoursTeacher" onchange="renderTeachingHoursTable()"></select>
-              <label><strong>Chức danh / Đối tượng (Đ.8 & Đ.11):</strong></label>
-              <select id="selHoursRoleType" onchange="renderTeachingHoursTable()">
-                <option value="GV_CD">GV Cao đẳng (Định mức 450h)</option>
-                <option value="GV_TC">GV Trung cấp (Định mức 510h)</option>
-                <option value="GV_SC">GV Sơ cấp / Khác (Định mức 580h)</option>
-                <option value="GV_GDTX">GV Văn hóa GDTX (Định mức 595h)</option>
-                <option value="HD_LD">Hợp đồng lao động (Định mức 600h)</option>
-                <option value="HT">Hiệu trưởng (Định mức 8%)</option>
-                <option value="PHT">Phó Hiệu trưởng (Định mức 10%)</option>
-                <option value="TP_GDT">Trưởng phòng / GĐ TT (Định mức 14%)</option>
-                <option value="PTP_PGDT">Phó Trưởng phòng / PGĐ TT (Định mức 18%)</option>
-                <option value="VC_PHONG">Nhà giáo tại Phòng, ban (Định mức 20%)</option>
-              </select>
+            <div class="toolbar-group hours-filter-bar">
+              <div class="hours-filter-item">
+                <label for="selHoursCohort"><strong>Khóa:</strong></label>
+                <select id="selHoursCohort" onchange="renderTeachingHoursTable()"></select>
+              </div>
+              <div class="hours-filter-item">
+                <label for="selHoursSemester"><strong>Học kỳ:</strong></label>
+                <select id="selHoursSemester" onchange="renderTeachingHoursTable()">
+                  <option value="ALL">Cả năm học</option>
+                  <option value="1">Học kỳ 1</option>
+                  <option value="2">Học kỳ 2</option>
+                  <option value="3">Học kỳ 3</option>
+                  <option value="4">Học kỳ 4</option>
+                  <option value="5">Học kỳ 5</option>
+                  <option value="6">Học kỳ 6</option>
+                </select>
+              </div>
+              <div class="hours-filter-item">
+                <label for="selHoursTeacher"><strong>Nhà giáo:</strong></label>
+                <select id="selHoursTeacher" onchange="renderTeachingHoursTable()"></select>
+              </div>
+              <div class="hours-filter-item">
+                <label for="selHoursRoleType"><strong>Chức danh / Đối tượng (Đ.8 &amp; Đ.11):</strong></label>
+                <select id="selHoursRoleType" onchange="renderTeachingHoursTable()">
+                  <option value="GV_CD">GV Cao đẳng (Định mức 450h)</option>
+                  <option value="GV_TC">GV Trung cấp (Định mức 510h)</option>
+                  <option value="GV_SC">GV Sơ cấp / Khác (Định mức 580h)</option>
+                  <option value="GV_GDTX">GV Văn hóa GDTX (Định mức 595h)</option>
+                  <option value="HD_LD">Hợp đồng lao động (Định mức 600h)</option>
+                  <option value="HT">Hiệu trưởng (Định mức 8%)</option>
+                  <option value="PHT">Phó Hiệu trưởng (Định mức 10%)</option>
+                  <option value="TP_GDT">Trưởng phòng / GĐ TT (Định mức 14%)</option>
+                  <option value="PTP_PGDT">Phó Trưởng phòng / PGĐ TT (Định mức 18%)</option>
+                  <option value="VC_PHONG">Nhà giáo tại Phòng, ban (Định mức 20%)</option>
+                </select>
+              </div>
             </div>
-            <div class="toolbar-group">
+            <div class="toolbar-group hours-action-bar">
               <button class="btn btn-primary btn-sm" onclick="syncHoursFromAssignments()" title="Nạp tự động môn/lớp giảng dạy từ Tab 6">🔄 Nạp từ Phân công</button>
               <button class="btn btn-warning btn-sm" onclick="addTeachingHourRow()">+ Thêm dòng giờ giảng</button>
-              <button class="btn btn-outline btn-sm" onclick="addConversionActivityRow()">+ Thêm giờ quy đổi (Đ.12 & Phụ lục)</button>
+              <button class="btn btn-outline btn-sm" onclick="addConversionActivityRow()">+ Thêm giờ quy đổi (Đ.12 &amp; Phụ lục)</button>
               <button class="btn btn-primary btn-sm" onclick="printTeachingHoursOfficial()">🖨️ In Bảng tính Giờ giảng (A4)</button>
               <button class="btn btn-outline btn-sm" onclick="exportTeachingHoursWord()">📝 Xuất Word (.docx)</button>
               <button class="btn btn-success btn-sm" onclick="exportTeachingHoursExcel()">📥 Xuất Excel (.xlsx)</button>
