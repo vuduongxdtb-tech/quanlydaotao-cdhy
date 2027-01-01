@@ -15019,9 +15019,12 @@ function exportAdmissionPlanWord() {
         <td style="border:1pt solid #000; padding:4pt 4pt; text-align:center;">${escapeHtml(s.note || "")}</td>
       </tr>`).join("");
 
-    const pageBreak = cIdx > 0 ? `<br clear="all" style="mso-special-character:line-break; page-break-before:always;" />` : "";
+    const pageBreak = cIdx > 0
+      ? `<p style="page-break-before:always; mso-break-type:section-break; margin:0; padding:0; height:0; line-height:0; font-size:1pt;">&nbsp;</p>`
+      : "";
+
     return `${pageBreak}
-    <div>
+    <div class="Section1">
       <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:10pt;">
         <tr>
           <td style="border:none; width:43%; text-align:center; vertical-align:top; line-height:1.3;">
@@ -15056,11 +15059,10 @@ function exportAdmissionPlanWord() {
         <tbody>${rowsHtml}</tbody>
       </table>
       <div style="margin-top:6pt; font-size:11.5pt; font-style:italic;">Danh sách ấn định có <strong>${c.students.length}</strong> học sinh, sinh viên.</div>
-      <table style="width:100%; border:none; border-collapse:collapse; margin-top:14pt; font-size:11.5pt;">
+      <table style="width:100%; border:none; border-collapse:collapse; margin-top:16pt; font-size:12pt;">
         <tr>
-          <td style="border:none; width:31%; text-align:center; vertical-align:top;"><br><strong>NGƯỜI LẬP DANH SÁCH</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
-          <td style="border:none; width:32%; text-align:center; vertical-align:top;"><br><strong>TRƯỞNG PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
-          <td style="border:none; width:37%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>HIỆU TRƯỞNG</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
+          <td style="border:none; width:45%; text-align:center; vertical-align:top;"><br><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
+          <td style="border:none; width:55%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>BAN GIÁM HIỆU</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
         </tr>
       </table>
     </div>`;
@@ -15072,7 +15074,7 @@ function exportAdmissionPlanWord() {
       @page Section1 { size: 595.3pt 841.9pt; margin: 36pt 28pt 36pt 42pt; }
       div.Section1 { page: Section1; font-family: "Times New Roman", Times, serif; }
     </style></head>
-    <body><div class="Section1">${sectionsHtml}</div></body></html>`;
+    <body>${sectionsHtml}</body></html>`;
 
   const blob = new Blob(["\ufeff", docHtml], { type: "application/msword" });
   const a = document.createElement("a");
@@ -15105,14 +15107,16 @@ function exportAdmissionPlanExcel() {
     c.students.forEach((s, idx) => rows.push([idx + 1, s.studentId, s.name, s.dob, s.gender, s.birthplace || s.address || "", s.phone || "", s.note || ""]));
     rows.push([`Danh sách ấn định có ${c.students.length} học sinh, sinh viên.`, "", "", "", "", "", "", ""]);
     rows.push(["", "", "", "", "", "", "", ""]);
-    rows.push(["NGƯỜI LẬP DANH SÁCH", "", "TRƯỞNG PHÒNG ĐÀO TẠO", "", "", "HIỆU TRƯỞNG", "", ""]);
-    rows.push(["(Ký và ghi rõ họ tên)", "", "(Ký và ghi rõ họ tên)", "", "", "(Ký duyệt và đóng dấu)", "", ""]);
+    rows.push(["", "", "", "Hưng Yên, ngày ... tháng ... năm 202...", "", "", "", ""]);
+    rows.push(["PHÒNG ĐÀO TẠO", "", "", "BAN GIÁM HIỆU", "", "", "", ""]);
+    rows.push(["(Ký và ghi rõ họ tên)", "", "", "(Ký duyệt và đóng dấu)", "", "", "", ""]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 25 }, { wch: 13 }, { wch: 10 }, { wch: 38 }, { wch: 14 }, { wch: 16 }];
     const headerRowIdx = 7;
     const lastDataRowIdx = headerRowIdx + c.students.length;
-    const signRowIdx = lastDataRowIdx + 3;
+    const dateRowIdx = lastDataRowIdx + 3;
+    const signRowIdx = lastDataRowIdx + 4;
 
     ws["!merges"] = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
@@ -15123,12 +15127,11 @@ function exportAdmissionPlanExcel() {
       { s: { r: 4, c: 0 }, e: { r: 4, c: 7 } },
       { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
       { s: { r: lastDataRowIdx + 1, c: 0 }, e: { r: lastDataRowIdx + 1, c: 7 } },
-      { s: { r: signRowIdx, c: 0 }, e: { r: signRowIdx, c: 1 } },
-      { s: { r: signRowIdx, c: 2 }, e: { r: signRowIdx, c: 4 } },
-      { s: { r: signRowIdx, c: 5 }, e: { r: signRowIdx, c: 7 } },
-      { s: { r: signRowIdx + 1, c: 0 }, e: { r: signRowIdx + 1, c: 1 } },
-      { s: { r: signRowIdx + 1, c: 2 }, e: { r: signRowIdx + 1, c: 4 } },
-      { s: { r: signRowIdx + 1, c: 5 }, e: { r: signRowIdx + 1, c: 7 } }
+      { s: { r: dateRowIdx, c: 3 }, e: { r: dateRowIdx, c: 7 } },
+      { s: { r: signRowIdx, c: 0 }, e: { r: signRowIdx, c: 2 } },
+      { s: { r: signRowIdx, c: 3 }, e: { r: signRowIdx, c: 7 } },
+      { s: { r: signRowIdx + 1, c: 0 }, e: { r: signRowIdx + 1, c: 2 } },
+      { s: { r: signRowIdx + 1, c: 3 }, e: { r: signRowIdx + 1, c: 7 } }
     ];
 
     ws["!rows"] = [];
@@ -15141,13 +15144,13 @@ function exportAdmissionPlanExcel() {
         const cellRef = XLSX.utils.encode_cell({ r, c: col });
         if (!ws[cellRef]) ws[cellRef] = { t: "s", v: "" };
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
-        const isCenterRow = r <= 5 || r >= signRowIdx || r === headerRowIdx;
+        const isCenterRow = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
         ws[cellRef].s = {
           font: {
             name: "Times New Roman",
             sz: r === 3 ? 13 : 11,
             bold: r === 1 || r === 3 || r === headerRowIdx || r === signRowIdx,
-            italic: r === 4 || r === lastDataRowIdx + 1 || r === signRowIdx + 1
+            italic: r === 4 || r === lastDataRowIdx + 1 || r === dateRowIdx || r === signRowIdx + 1
           },
           alignment: {
             vertical: "center",
