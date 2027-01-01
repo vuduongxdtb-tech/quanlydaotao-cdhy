@@ -14727,8 +14727,6 @@ getElementById('hoursAuditModalV2').remove()">✕</button>
   setTimeout(mountManualEqualSplitBtn, 300);
 })();
 // ============================================================================
-// PHÂN HỆ NHẬP TUYỂN SINH ĐẦU VÀO & TỰ ĐỘNG XẾP LỚP (CDHY-TMS)
-// ============================================================================
 const CDHY_MAJOR_RULES = [
   { key: "CNOT", code: "CNOT", name: "Công nghệ ô tô", aliases: ["cn ô tô", "công nghệ ô tô", "cnot", "oto"] },
   { key: "DCN",  code: "ĐCN",  name: "Điện công nghiệp", aliases: ["đcn", "điện cn", "điện công nghiệp", "dcn"] },
@@ -14758,70 +14756,79 @@ function normalizeDobVN(rawDob) {
   return s;
 }
 
+function closeAdmissionPage() {
+  const page = document.getElementById("admissionFullPage");
+  if (page) page.style.display = "none";
+  document.body.style.overflow = "";
+}
+
 function openAdmissionModal() {
-  if (!document.getElementById("admissionModal")) {
-    const modalHtml = `
-    <div id="admissionModal" class="modal-overlay" style="z-index:9999;">
-      <div class="modal-box" style="max-width:1050px; width:96%; max-height:92vh; overflow-y:auto;">
-        <div class="modal-header" style="background:#047857; color:#fff;">
-          <h3>🎓 Nhập Hồ sơ Tuyển sinh Đầu vào & Tự động Xếp lớp</h3>
-          <button class="modal-close" style="color:#fff;" onclick="document.getElementById('admissionModal').classList.remove('show')">✕</button>
+  let page = document.getElementById("admissionFullPage");
+  if (!page) {
+    const pageHtml = `
+    <div id="admissionFullPage" style="position:fixed; inset:0; z-index:99999; background:#f1f5f9; display:flex; flex-direction:column; font-family:inherit;">
+      <div style="background:linear-gradient(135deg, #065f46 0%, #047857 100%); color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:11px; text-transform:uppercase; opacity:0.9;">TRƯỜNG CAO ĐẲNG HƯNG YÊN • TUYỂN SINH & XẾP LỚP</div>
+          <h2 style="margin:2px 0 0; font-size:17px; font-weight:700;">🎓 NHẬP HỒ SƠ ĐẦU VÀO, CẤP MÃ HSSV & CHIA LỚP VÀO CÂY ĐÀO TẠO</h2>
         </div>
-        <div class="modal-body" style="padding:14px;">
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:12px; background:#f0fdf4; padding:10px; border-radius:8px; border:1px solid #bbf7d0;">
+        <button type="button" onclick="closeAdmissionPage()" style="background:#fff; color:#065f46; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">← Quay lại Cây Đào tạo</button>
+      </div>
+      <div style="flex:1; overflow-y:auto; padding:18px 24px;">
+        <div style="max-width:1280px; margin:0 auto; background:#fff; border-radius:10px; padding:18px; border:1px solid #cbd5e1;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:12px; margin-bottom:14px; background:#f0fdf4; padding:12px; border-radius:8px; border:1px solid #bbf7d0;">
             <div>
-              <label style="font-size:12px; font-weight:700;">Hệ đào tạo:</label>
-              <select id="admSystem" class="form-control" style="width:100%; padding:5px;">
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Hệ đào tạo:</label>
+              <select id="admSystem" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;">
                 <option value="Cao đẳng">Cao đẳng (3 năm - 6 kỳ)</option>
                 <option value="Trung cấp">Trung cấp (2 năm - 4 kỳ)</option>
               </select>
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700;">Mã Khóa (VD: K67):</label>
-              <input id="admCohort" type="text" value="K67" class="form-control" style="width:100%; padding:5px;" />
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Mã Khóa (VD: K67):</label>
+              <input id="admCohort" type="text" value="K67" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px; font-weight:700;" />
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700;">Năm bắt đầu đào tạo:</label>
-              <input id="admStartYear" type="number" value="2027" class="form-control" style="width:100%; padding:5px;" />
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Năm bắt đầu đào tạo:</label>
+              <input id="admStartYear" type="number" value="2027" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;" />
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700;">Sĩ số tối đa / lớp:</label>
-              <input id="admMaxPerClass" type="number" value="23" min="10" max="60" class="form-control" style="width:100%; padding:5px;" />
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Sĩ số tối đa / 1 lớp:</label>
+              <input id="admMaxPerClass" type="number" value="23" min="5" max="60" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;" />
             </div>
             <div>
-              <label style="font-size:12px; font-weight:700;">Khóa nguồn lấy Khung CT:</label>
-              <select id="admTemplateCohort" class="form-control" style="width:100%; padding:5px;"></select>
+              <label style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">Nguồn áp Khung chương trình:</label>
+              <select id="admTemplateCohort" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></select>
             </div>
           </div>
 
-          <div style="margin-bottom:10px;">
-            <label style="font-size:12.5px; font-weight:700; display:block; margin-bottom:4px;">
-              📋 Dán dữ liệu từ Excel Tuyển sinh (Tự nhận diện cả Danh sách Xét tuyển & Sổ Hồ sơ nhập học):
-            </label>
-            <textarea id="admPasteArea" rows="6" placeholder="Copy các dòng thí sinh trong Excel (gồm Họ tên, Ngày sinh, Giới tính, Địa chỉ, Nghề, CCCD, SĐT...) rồi nhấn Ctrl + V vào đây..." style="width:100%; font-family:monospace; font-size:12px; padding:8px; border:1px solid #94a3b8; border-radius:6px;"></textarea>
-          </div>
+          <textarea id="admPasteArea" rows="6" placeholder="Dán danh sách thí sinh từ Excel (Họ tên, Ngày sinh, Giới tính, Địa chỉ, Nghề, CCCD, SĐT...) vào đây..." style="width:100%; font-family:Consolas, monospace; font-size:12.5px; padding:10px; border:1.5px solid #94a3b8; border-radius:6px; box-sizing:border-box; margin-bottom:10px;"></textarea>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-            <button type="button" class="btn btn-primary" onclick="parseAndPlanAdmissionClasses()">⚡ Phân tích Hồ sơ & Chia lớp tự động</button>
-            <button type="button" class="btn btn-success" id="btnCommitAdmission" style="display:none;" onclick="commitAdmissionClasses()">✅ Chốt Xếp lớp & Lưu lên Hệ thống</button>
-            <button type="button" class="btn btn-outline" onclick="document.getElementById('admissionModal').classList.remove('show')">Đóng</button>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
+            <button type="button" onclick="parseAndPlanAdmissionClasses()" style="background:#0284c7; color:#fff; border:none; padding:9px 16px; border-radius:6px; font-weight:700; cursor:pointer;">⚡ Phân tích Hồ sơ & Chia lớp tự động</button>
+            <button type="button" id="btnExportAdmissionPreview" style="display:none; background:#fff; color:#0369a1; border:1.5px solid #0284c7; padding:9px 16px; border-radius:6px; font-weight:700; cursor:pointer;" onclick="exportAdmissionPlanExcel()">📗 Xuất Excel Chia lớp</button>
+            <button type="button" id="btnCommitAdmission" style="display:none; background:#059669; color:#fff; border:none; padding:9px 18px; border-radius:6px; font-weight:700; cursor:pointer;" onclick="commitAdmissionClasses()">✅ Chốt Xếp lớp & Đẩy vào Cây Đào tạo</button>
           </div>
-
           <div id="admPreviewBox"></div>
         </div>
       </div>
     </div>`;
-    document.body.insertAdjacentHTML("beforeend", modalHtml);
+    document.body.insertAdjacentHTML("beforeend", pageHtml);
+    page = document.getElementById("admissionFullPage");
   }
+
   const tplSel = document.getElementById("admTemplateCohort");
   const cohorts = [...new Set(Object.values(appState.classes || {}).map(c => c.cohort).filter(Boolean))];
-  tplSel.innerHTML = cohorts.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("") || `<option value="K66B">K66B</option>`;
-  document.getElementById("admissionModal").classList.add("show");
+  tplSel.innerHTML = `<option value="__MANUAL__">-- Để trống (Tự áp Khung CT thủ công sau) --</option>`
+    + cohorts.map(c => `<option value="${escapeHtml(c)}" selected>Tự động lấy Khung CT từ khóa ${escapeHtml(c)}</option>`).join("");
+  
+  page.style.display = "flex";
+  document.body.style.overflow = "hidden";
 }
 
 function parseAndPlanAdmissionClasses() {
   const raw = document.getElementById("admPasteArea").value.trim();
-  if (!raw) return alert("Vui lòng dán dữ liệu từ file Excel tuyển sinh vào ô trống trước!");
+  if (!raw) return alert("Vui lòng dán dữ liệu từ Excel tuyển sinh trước!");
   const system = document.getElementById("admSystem").value;
   const cohort = document.getElementById("admCohort").value.trim().toUpperCase() || "K67";
   const startYear = Number(document.getElementById("admStartYear").value) || 2027;
@@ -14834,11 +14841,9 @@ function parseAndPlanAdmissionClasses() {
   lines.forEach(line => {
     const cols = line.split("\t").map(c => c.replace(/^"|"$/g, "").trim());
     if (cols.length < 4) return;
-    // Bỏ qua dòng tiêu đề hoặc dòng tổng kết
     const joined = cols.join(" ").toLowerCase();
     if (joined.includes("họ và tên") || joined.includes("danh sách này") || joined.includes("người lập")) return;
 
-    // Tìm cột Họ và tên (cột chữ tiếng Việt dài >= 5 ký tự, không phải số)
     let nameIdx = -1;
     for (let i = 0; i < Math.min(5, cols.length); i++) {
       if (isNaN(cols[i]) && cols[i].length >= 5 && /[a-zA-ZÀ-ỹ]/.test(cols[i]) && !/^\d{4}-\d{2}-\d{2}$/.test(cols[i])) {
@@ -14850,14 +14855,11 @@ function parseAndPlanAdmissionClasses() {
 
     const fullName = cols[nameIdx].replace(/\s+/g, " ");
     const dob = normalizeDobVN(cols[nameIdx + 1] || "");
-    const genderRaw = (cols[nameIdx + 2] || "Nam").toLowerCase();
-    const gender = genderRaw.includes("nữ") ? "Nữ" : "Nam";
+    const gender = (cols[nameIdx + 2] || "Nam").toLowerCase().includes("nữ") ? "Nữ" : "Nam";
 
-    // Nhận diện Sổ hồ sơ 40 cột hay Bảng xét tuyển 18 cột
     let phone = "", birthplace = "", address = "", cccd = "", majorRaw = "", note = "";
     const maybePhone = (cols[nameIdx + 3] || "").replace(/['"\s]/g, "");
     if (/^0\d{8,10}/.test(maybePhone)) {
-      // Mẫu Sổ hồ sơ chi tiết (có SĐT, Họ tên bố mẹ, Nơi sinh GKS, Địa chỉ mới, CCCD, Nghề NV1)
       phone = cols[nameIdx + 3] || "";
       birthplace = cols[nameIdx + 5] || cols[nameIdx + 6] || "";
       address = cols[nameIdx + 7] || "";
@@ -14865,7 +14867,6 @@ function parseAndPlanAdmissionClasses() {
       majorRaw = cols[nameIdx + 11] || cols[nameIdx + 12] || "";
       note = cols[cols.length - 1] || "";
     } else {
-      // Mẫu Danh sách xét tuyển (Địa chỉ mới, Nghề NV1)
       address = cols[nameIdx + 3] || "";
       birthplace = address;
       majorRaw = cols[nameIdx + 4] || cols[nameIdx + 5] || "";
@@ -14880,11 +14881,8 @@ function parseAndPlanAdmissionClasses() {
   });
 
   admissionParsedRows = Array.from(dedupMap.values());
-  if (admissionParsedRows.length === 0) {
-    return alert("Không nhận diện được dòng thí sinh hợp lệ. Hãy kiểm tra lại vùng copy từ Excel!");
-  }
+  if (!admissionParsedRows.length) return alert("Không nhận diện được dòng thí sinh hợp lệ!");
 
-  // Nhóm theo từng nghề và chia lớp + cấp Mã SV chuẩn (VD: K67 CCNOT001, K67 TĐCN001)
   const byMajor = {};
   admissionParsedRows.forEach(st => {
     if (!byMajor[st.rule.key]) byMajor[st.rule.key] = { rule: st.rule, list: [] };
@@ -14893,6 +14891,8 @@ function parseAndPlanAdmissionClasses() {
 
   admissionPlannedClasses = [];
   const sysShort = system === "Cao đẳng" ? "CĐ" : "TC";
+  const allExisting = Object.values(appState.classes || {});
+  const defaultMode = document.getElementById("admTemplateCohort").value;
 
   Object.values(byMajor).forEach(group => {
     const total = group.list.length;
@@ -14900,10 +14900,8 @@ function parseAndPlanAdmissionClasses() {
     const baseSize = Math.floor(total / numClasses);
     const remainder = total % numClasses;
 
-    // Cấp Mã SV liên tục toàn nghề trước khi chia lớp
     group.list.forEach((st, idx) => {
-      const seq = String(idx + 1).padStart(3, "0");
-      st.studentId = `${cohort} ${sysPrefix}${group.rule.code}${seq}`;
+      st.studentId = `${cohort} ${sysPrefix}${group.rule.code}${String(idx + 1).padStart(3, "0")}`;
     });
 
     let cursor = 0;
@@ -14911,28 +14909,43 @@ function parseAndPlanAdmissionClasses() {
       const size = baseSize + (cIdx < remainder ? 1 : 0);
       const chunk = group.list.slice(cursor, cursor + size);
       cursor += size;
-      const classSuffix = numClasses > 1 ? String(cIdx + 1) : "";
-      const classCode = `${sysShort} ${group.rule.code}${classSuffix}-${cohort}`;
+      const classCode = `${sysShort} ${group.rule.code}${numClasses > 1 ? String(cIdx + 1) : ""}-${cohort}`;
+      const matchedTpl = defaultMode !== "__MANUAL__"
+        ? (allExisting.find(c => c.cohort === defaultMode && c.system === system && normalizeMajorRule(c.major).code === group.rule.code)
+           || allExisting.find(c => c.system === system && normalizeMajorRule(c.major).code === group.rule.code))
+        : null;
+
       admissionPlannedClasses.push({
-        classCode,
-        system,
-        cohort,
-        startYear,
+        classCode, system, cohort, startYear,
         major: group.rule.name,
         majorCode: group.rule.code,
+        selectedTplId: matchedTpl ? matchedTpl.id : "__MANUAL__",
         students: chunk
       });
     }
   });
 
-  // Hiển thị bảng xem trước kết quả chia lớp
-  const summaryHtml = admissionPlannedClasses.map(c => `
-    <div style="margin-bottom:10px; border:1px solid #cbd5e1; border-radius:6px; overflow:hidden;">
-      <div style="background:#e0f2fe; padding:6px 10px; font-weight:700; color:#0369a1; display:flex; justify-content:space-between;">
-        <span>Lớp: ${escapeHtml(c.classCode)} — Nghề: ${escapeHtml(c.major)} (${escapeHtml(c.system)})</span>
-        <span>Sĩ số: ${c.students.length} SV (${escapeHtml(c.students[0].studentId)} → ${escapeHtml(c.students[c.students.length - 1].studentId)})</span>
+  const tplOptionsHtml = (selectedId) => {
+    let opts = `<option value="__MANUAL__" ${selectedId === "__MANUAL__" ? "selected" : ""}>-- Tự áp Khung CT thủ công (0 môn) --</option>`;
+    allExisting.forEach(c => {
+      const subCnt = (c.subjects || []).length;
+      opts += `<option value="${escapeHtml(c.id)}" ${selectedId === c.id ? "selected" : ""}>Lấy từ lớp: ${escapeHtml(c.code)} (${subCnt} môn - ${escapeHtml(c.major)})</option>`;
+    });
+    return opts;
+  };
+
+  const summaryHtml = admissionPlannedClasses.map((c, idx) => `
+    <div style="margin-bottom:14px; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
+      <div style="background:#e0f2fe; padding:8px 12px; font-weight:700; color:#0369a1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span>📌 Lớp: ${escapeHtml(c.classCode)} — Nghề: ${escapeHtml(c.major)} (${c.students.length} SV)</span>
+        <div style="display:flex; align-items:center; gap:6px; font-size:12px;">
+          <span>Khung CT:</span>
+          <select onchange="admissionPlannedClasses[${idx}].selectedTplId = this.value" style="padding:4px 8px; border-radius:4px; border:1px solid #0284c7; font-weight:600;">
+            ${tplOptionsHtml(c.selectedTplId)}
+          </select>
+        </div>
       </div>
-      <div style="max-height:140px; overflow-y:auto; font-size:12px;">
+      <div style="max-height:200px; overflow-y:auto; font-size:12.5px;">
         <table style="width:100%; border-collapse:collapse;">
           <thead><tr style="background:#f8fafc;"><th>TT</th><th>Mã số HSSV</th><th>Họ và tên</th><th>Ngày sinh</th><th>Giới tính</th><th>Địa chỉ / Nơi sinh</th></tr></thead>
           <tbody>${c.students.map((s, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><strong>${escapeHtml(s.studentId)}</strong></td><td>${escapeHtml(s.name)}</td><td style="text-align:center;">${escapeHtml(s.dob)}</td><td style="text-align:center;">${escapeHtml(s.gender)}</td><td>${escapeHtml(s.birthplace || s.address)}</td></tr>`).join("")}</tbody>
@@ -14941,25 +14954,38 @@ function parseAndPlanAdmissionClasses() {
     </div>
   `).join("");
 
-  document.getElementById("admPreviewBox").innerHTML = `
-    <div style="padding:8px; background:#fef3c7; border-radius:6px; margin-bottom:10px; font-weight:600; color:#92400e;">
-      ✅ Đã lọc trùng và phân tích xong <strong>${admissionParsedRows.length} thí sinh</strong> thành <strong>${admissionPlannedClasses.length} lớp học</strong>!
-    </div>${summaryHtml}`;
+  document.getElementById("admPreviewBox").innerHTML = summaryHtml;
   document.getElementById("btnCommitAdmission").style.display = "inline-block";
+  document.getElementById("btnExportAdmissionPreview").style.display = "inline-block";
+}
+
+function exportAdmissionPlanExcel() {
+  if (!admissionPlannedClasses.length || typeof XLSX === "undefined") return;
+  const wb = XLSX.utils.book_new();
+  admissionPlannedClasses.forEach(c => {
+    const rows = [
+      ["TRƯỜNG CAO ĐẲNG HƯNG YÊN"],
+      [`DANH SÁCH XẾP LỚP ${c.classCode} - NGHỀ: ${c.major.toUpperCase()}`],
+      [],
+      ["STT", "Mã số HSSV", "Họ và tên", "Ngày sinh", "Giới tính", "Địa chỉ / Nơi sinh", "SĐT", "CCCD"]
+    ];
+    c.students.forEach((s, idx) => rows.push([idx + 1, s.studentId, s.name, s.dob, s.gender, s.birthplace || s.address || "", s.phone || "", s.cccd || ""]));
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 25 }, { wch: 13 }, { wch: 10 }, { wch: 38 }, { wch: 14 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(wb, ws, c.classCode.replace(/[\\\/\?\*\[\]]/g, "_").slice(0, 31));
+  });
+  XLSX.writeFile(wb, `Danh_Sach_Chia_Lop_${admissionPlannedClasses[0].cohort}.xlsx`);
 }
 
 async function commitAdmissionClasses() {
   if (!admissionPlannedClasses.length) return;
-  if (!confirm(`Xác nhận tạo ${admissionPlannedClasses.length} lớp mới (${admissionParsedRows.length} HSSV) và lưu lên hệ thống?`)) return;
+  if (!confirm(`Xác nhận tạo ${admissionPlannedClasses.length} lớp mới (${admissionParsedRows.length} HSSV) và cập nhật ngay vào Cây Đào tạo?`)) return;
 
-  const tplCohort = document.getElementById("admTemplateCohort").value;
-  const allExisting = Object.values(appState.classes || {});
-
-  admissionPlannedClasses.forEach(plan => {
-    const clsId = "CLS_" + plan.classCode.replace(/[^A-Z0-9]/gi, "_") + "_" + Date.now().toString().slice(-4);
-    // Tìm lớp mẫu cùng nghề ở khóa trước để nhân bản Khung chương trình
-    const tplClass = allExisting.find(c => c.cohort === tplCohort && c.system === plan.system && normalizeMajorRule(c.major).code === plan.majorCode)
-                  || allExisting.find(c => c.system === plan.system && normalizeMajorRule(c.major).code === plan.majorCode);
+  let firstNewClassId = "";
+  admissionPlannedClasses.forEach((plan, idx) => {
+    const clsId = "CLS_" + plan.classCode.replace(/[^A-Z0-9]/gi, "_") + "_" + (Date.now() + idx).toString().slice(-5);
+    if (!firstNewClassId) firstNewClassId = clsId;
+    const tplClass = (plan.selectedTplId && plan.selectedTplId !== "__MANUAL__") ? appState.classes[plan.selectedTplId] : null;
 
     appState.classes[clsId] = {
       id: clsId,
@@ -14973,28 +14999,30 @@ async function commitAdmissionClasses() {
       totalHours: tplClass ? tplClass.totalHours : (plan.system === "Cao đẳng" ? 2865 : 1750),
       subjects: tplClass ? JSON.parse(JSON.stringify(tplClass.subjects || [])) : [],
       students: plan.students.map(s => ({
-        id: s.studentId,
-        name: s.name,
-        dob: s.dob,
-        gender: s.gender,
-        birthplace: s.birthplace || s.address || "",
-        phone: s.phone || "",
-        cccd: s.cccd || "",
-        status: "Đang học",
-        note: s.note || ""
+        id: s.studentId, name: s.name, dob: s.dob, gender: s.gender,
+        birthplace: s.birthplace || s.address || "", phone: s.phone || "", cccd: s.cccd || "",
+        status: "Đang học", note: s.note || ""
       })),
       grades: {},
       conduct: {}
     };
   });
 
+  // Cập nhật ngay Cây Đào tạo & mở sẵn lớp mới tạo đầu tiên
   if (typeof renderOrgTree === "function") renderOrgTree();
-  if (typeof saveState === "function") {
-    await saveState(`Xếp lớp tuyển sinh đầu vào khóa ${admissionPlannedClasses[0].cohort} (${admissionPlannedClasses.length} lớp)`);
+  if (firstNewClassId && typeof selectClass === "function") {
+    selectClass(firstNewClassId);
+  } else if (firstNewClassId) {
+    currentClassId = firstNewClassId;
+    if (typeof renderAll === "function") renderAll();
   }
-  document.getElementById("admissionModal").classList.remove("show");
-  alert(`🎉 Đã khởi tạo thành công ${admissionPlannedClasses.length} lớp học và cấp Mã số HSSV chuẩn!`);
+  if (typeof saveState === "function") {
+    await saveState(`Xếp lớp đầu vào khóa ${admissionPlannedClasses[0].cohort} (${admissionPlannedClasses.length} lớp)`);
+  }
+  closeAdmissionPage();
+  alert(`🎉 Đã cập nhật ${admissionPlannedClasses.length} lớp mới vào Cây Đào tạo và đồng bộ Cloud!`);
 }
+
 
 </script>
 </body>
