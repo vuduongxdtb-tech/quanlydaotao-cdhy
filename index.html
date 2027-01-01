@@ -14874,24 +14874,82 @@ function openAdmissionModal() {
 function parseAndPlanAdmissionClasses() {
   const raw = document.getElementById("admPasteArea").value.trim();
   if (!raw) return alert("Vui lòng dán dữ liệu từ Excel tuyển sinh trước!");
+
   const system = document.getElementById("admSystem").value;
   const cohort = document.getElementById("admCohort").value.trim().toUpperCase() || "K67";
   const startYear = Number(document.getElementById("admStartYear").value) || 2027;
   const maxPerClass = Math.max(5, Number(document.getElementById("admMaxPerClass").value) || 23);
   const sysPrefix = system === "Cao đẳng" ? "C" : "T";
 
+  // Bộ khớp tên Nghề hợp lệ (kiểm tra các ngành dài/đặc trưng trước để tránh trùng lặp)
+  const ORDERED_MAJOR_MATCHERS = [
+    { key: "DTCN", code: "ĐTCN", name: "Điện tử công nghiệp", exact: ["đtcn", "dtcn", "điện tử cn", "điện tử công nghiệp"], contains: ["điện tử công nghiệp", "điện tử cn"] },
+    { key: "DCN",  code: "ĐCN",  name: "Điện công nghiệp", exact: ["đcn", "dcn", "điện cn", "điện công nghiệp"], contains: ["điện công nghiệp", "điện cn"] },
+    { key: "CNOT", code: "CNOT", name: "Công nghệ ô tô", exact: ["cnot", "cn ô tô", "công nghệ ô tô", "công nghệ oto", "ô tô", "oto"], contains: ["công nghệ ô tô", "công nghệ oto", "cn ô tô"] },
+    { key: "KTML", code: "KTML", name: "Kỹ thuật máy lạnh và điều hòa không khí", exact: ["ktml", "ktml&đhkk", "ktml-đhkk", "máy lạnh", "đhkk"], contains: ["máy lạnh", "điều hòa không khí", "đhkk"] },
+    { key: "MTT",  code: "MTT",  name: "May thời trang", exact: ["mtt", "may tt", "may thời trang", "may - thời trang", "công nghệ may"], contains: ["may thời trang", "may - thời trang", "may tt", "công nghệ may"] },
+    { key: "CNTT", code: "CNTT", name: "Tin học văn phòng / CNTT", exact: ["cntt", "thvp", "tin học", "tin học văn phòng", "công nghệ thông tin"], contains: ["công nghệ thông tin", "tin học văn phòng", "tin học"] },
+    { key: "KT",   code: "KT",   name: "Kế toán", exact: ["kế toán", "ke toan", "kt", "kế toán doanh nghiệp"], contains: ["kế toán"] }
+  ];
+
+  const matchValidMajor = (cellVal) => {
+    const s = String(cellVal || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!s || s.length > 85) return null;
+    if (/^\d+$/.test(s)) return null;
+    // Bỏ qua nếu là ô địa chỉ rõ ràng (tránh khớp nhầm chữ viết tắt)
+    if (/^(xã|phường|thị trấn|thôn|xóm|đội|khu|huyện|tỉnh|số nhà|tổ dân phố)\b/i.test(s)) return null;
+
+    for (const m of ORDERED_MAJOR_MATCHERS) {
+      if (m.exact.includes(s)) return { key: m.key, code: m.code, name: m.name };
+      if (m.contains.some(kw => s.includes(kw))) return { key: m.key, code: m.code, name: m.name };
+    }
+    // Hỗ trợ thêm nếu khớp CDHY_MAJOR_RULES nhưng không rơi vào các chuỗi ngẫu nhiên
+    if (typeof CDHY_MAJOR_RULES !== "undefined") {
+      for (const r of CDHY_MAJOR_RULES) {
+        if ((r.aliases || []).some(a => a.length >= 4 && s.includes(a))) {
+          return { key: r.key, code: r.code, name: r.name };
+        }
+      }
+    }
+    return null;
+  };
+
+  const isDateLike = (val) => {
+    const s = String(val || "").trim();
+    return /^\d{4}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(s) || /^\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}$/.test(s);
+  };
+
+  const isPhoneLike = (val) => {
+    const cleaned = String(val || "").replace(/['"\s.\-()]/g, "");
+    return /^0\d{8,10}$/.test(cleaned) || /^(\+?84)\d{8,10}$/.test(cleaned);
+  };
+
+  const isCccdLike = (val) => {
+    const cleaned = String(val || "").replace(/['"\s]/g, "");
+    return /^\d{12}$/.test(cleaned) || /^\d{9}$/.test(cleaned);
+  };
+
+  const isAddressLike = (val) => {
+    const s = String(val || "").toLowerCase().trim();
+    if (!s || isPhoneLike(s) || isCccdLike(s) || isDateLike(s)) return false;
+    return s.includes(",") || /(xã|phường|thị trấn|thôn|xóm|đội|khu|tổ|huyện|tỉnh|tp\.|thành phố|hưng yên|thái bình|hải dương|hà nam|nam định|hà nội|hải phòng|bắc ninh|quảng ninh)/i.test(s);
+  };
+
   const lines = raw.split(/\r?\n/).filter(l => l.trim());
   const dedupMap = new Map();
+  let skippedNoMajor = 0;
 
   lines.forEach(line => {
     const cols = line.split("\t").map(c => c.replace(/^"|"$/g, "").trim());
-    if (cols.length < 4) return;
+    if (cols.length < 3) return;
     const joined = cols.join(" ").toLowerCase();
     if (joined.includes("họ và tên") || joined.includes("danh sách này") || joined.includes("người lập")) return;
 
+    // 1. Tìm cột Họ và tên thí sinh
     let nameIdx = -1;
     for (let i = 0; i < Math.min(5, cols.length); i++) {
-      if (isNaN(cols[i]) && cols[i].length >= 5 && /[a-zA-ZÀ-ỹ]/.test(cols[i]) && !/^\d{4}-\d{2}-\d{2}$/.test(cols[i])) {
+      const c = cols[i];
+      if (c && isNaN(c) && c.length >= 4 && /[a-zA-ZÀ-ỹ]/.test(c) && !isDateLike(c) && !/^(nam|nữ)$/i.test(c)) {
         nameIdx = i;
         break;
       }
@@ -14899,26 +14957,93 @@ function parseAndPlanAdmissionClasses() {
     if (nameIdx === -1) return;
 
     const fullName = cols[nameIdx].replace(/\s+/g, " ");
-    const dob = normalizeDobVN(cols[nameIdx + 1] || "");
-    const gender = (cols[nameIdx + 2] || "Nam").toLowerCase().includes("nữ") ? "Nữ" : "Nam";
 
-    let phone = "", birthplace = "", address = "", cccd = "", majorRaw = "", note = "";
-    const maybePhone = (cols[nameIdx + 3] || "").replace(/['"\s]/g, "");
-    if (/^0\d{8,10}/.test(maybePhone)) {
-      phone = cols[nameIdx + 3] || "";
-      birthplace = cols[nameIdx + 5] || cols[nameIdx + 6] || "";
-      address = cols[nameIdx + 7] || "";
-      cccd = cols[nameIdx + 8] || "";
-      majorRaw = cols[nameIdx + 11] || cols[nameIdx + 12] || "";
-      note = cols[cols.length - 1] || "";
-    } else {
-      address = cols[nameIdx + 3] || "";
-      birthplace = address;
-      majorRaw = cols[nameIdx + 4] || cols[nameIdx + 5] || "";
+    // 2. Nhận diện Ngày sinh, Giới tính, SĐT, CCCD, Nghề, Địa chỉ/Nơi sinh, Ghi chú bằng nội dung ô
+    let dob = "";
+    let gender = "Nam";
+    let phone = "";
+    let cccd = "";
+    let rule = null;
+    let majorColIdx = -1;
+    let note = "";
+    const addressCandidates = [];
+
+    for (let j = nameIdx + 1; j < cols.length; j++) {
+      const cell = cols[j];
+      if (!cell) continue;
+      const lower = cell.toLowerCase();
+
+      // Kiểm tra tên Nghề hợp lệ
+      if (!rule) {
+        const matchedRule = matchValidMajor(cell);
+        if (matchedRule) {
+          rule = matchedRule;
+          majorColIdx = j;
+          continue;
+        }
+      }
+
+      // Ngày sinh
+      if (!dob && isDateLike(cell)) {
+        dob = normalizeDobVN(cell);
+        continue;
+      }
+
+      // Giới tính
+      if (/^(nam|nữ|nu)$/i.test(lower)) {
+        gender = lower.includes("nữ") || lower === "nu" ? "Nữ" : "Nam";
+        continue;
+      }
+
+      // Số điện thoại
+      if (!phone && isPhoneLike(cell)) {
+        phone = cell.replace(/^'/, "");
+        continue;
+      }
+
+      // Số CCCD / CMND
+      if (!cccd && isCccdLike(cell)) {
+        cccd = cell.replace(/^'/, "");
+        continue;
+      }
+
+      // Ghi chú trạng thái nhập học
+      if (/(không nhập học|ko nhập học|ko nh|đã nhập học|chờ xét|bảo lưu|hồ sơ|trúng tuyển|hủy)/i.test(lower)) {
+        note = cell;
+        continue;
+      }
+
+      // Ứng viên địa chỉ / nơi sinh
+      if (isAddressLike(cell)) {
+        addressCandidates.push(cell);
+      }
     }
 
-    if (!majorRaw || /không nhập học|ko nhập học|ko nh/i.test(note)) return;
-    const rule = normalizeMajorRule(majorRaw);
+    // Bắt buộc phải có Nghề hợp lệ mới nhận (tránh trượt sang tên bố/mẹ)
+    if (!rule) {
+      skippedNoMajor++;
+      return;
+    }
+
+    // Nếu cuối dòng là ghi chú không nhập học thì loại bỏ
+    const lastCol = cols[cols.length - 1] || "";
+    if (/không nhập học|ko nhập học|ko nh/i.test(note) || /không nhập học|ko nhập học|ko nh/i.test(lastCol)) {
+      return;
+    }
+    if (!note && majorColIdx !== -1 && cols.length - 1 > majorColIdx && !isPhoneLike(lastCol) && !isCccdLike(lastCol) && !isAddressLike(lastCol)) {
+      note = lastCol;
+    }
+
+    let birthplace = "";
+    let address = "";
+    if (addressCandidates.length >= 2) {
+      birthplace = addressCandidates[0];
+      address = addressCandidates[addressCandidates.length - 1];
+    } else if (addressCandidates.length === 1) {
+      birthplace = addressCandidates[0];
+      address = addressCandidates[0];
+    }
+
     const dedupKey = (cccd && cccd.length >= 9) ? cccd : `${fullName.toLowerCase()}|${dob}|${rule.key}`;
     if (!dedupMap.has(dedupKey)) {
       dedupMap.set(dedupKey, { name: fullName, dob, gender, birthplace, address, phone, cccd, rule, note });
@@ -14926,7 +15051,9 @@ function parseAndPlanAdmissionClasses() {
   });
 
   admissionParsedRows = Array.from(dedupMap.values());
-  if (!admissionParsedRows.length) return alert("Không nhận diện được dòng thí sinh hợp lệ!");
+  if (!admissionParsedRows.length) {
+    return alert("Không nhận diện được dòng thí sinh nào có tên Nghề hợp lệ (CN ô tô, ĐCN, ĐTCN, KTML, May TT, CNTT, Kế toán...)!");
+  }
 
   const byMajor = {};
   admissionParsedRows.forEach(st => {
@@ -14979,7 +15106,11 @@ function parseAndPlanAdmissionClasses() {
     return opts;
   };
 
-  const summaryHtml = admissionPlannedClasses.map((c, idx) => `
+  const skipBanner = skippedNoMajor > 0
+    ? `<div style="margin-bottom:10px; padding:7px 12px; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">⚠️ Đã tự động bỏ qua <strong>${skippedNoMajor}</strong> dòng không chứa tên Nghề hợp lệ (dòng trống/tiêu đề phụ/thiếu ngành nghề).</div>`
+    : "";
+
+  const summaryHtml = skipBanner + admissionPlannedClasses.map((c, idx) => `
     <div style="margin-bottom:14px; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
       <div style="background:#e0f2fe; padding:8px 12px; font-weight:700; color:#0369a1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <span>📌 Lớp: ${escapeHtml(c.classCode)} — Nghề: ${escapeHtml(c.major)} (${c.students.length} SV)</span>
@@ -14993,7 +15124,7 @@ function parseAndPlanAdmissionClasses() {
       <div style="max-height:200px; overflow-y:auto; font-size:12.5px;">
         <table style="width:100%; border-collapse:collapse;">
           <thead><tr style="background:#f8fafc;"><th>TT</th><th>Mã số HSSV</th><th>Họ và tên</th><th>Ngày sinh</th><th>Giới tính</th><th>Địa chỉ / Nơi sinh</th></tr></thead>
-          <tbody>${c.students.map((s, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><strong>${escapeHtml(s.studentId)}</strong></td><td>${escapeHtml(s.name)}</td><td style="text-align:center;">${escapeHtml(s.dob)}</td><td style="text-align:center;">${escapeHtml(s.gender)}</td><td>${escapeHtml(s.birthplace || s.address)}</td></tr>`).join("")}</tbody>
+          <tbody>${c.students.map((s, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><strong>${escapeHtml(s.studentId)}</strong></td><td>${escapeHtml(s.name)}</td><td style="text-align:center;">${escapeHtml(s.dob)}</td><td style="text-align:center;">${escapeHtml(s.gender)}</td><td>${escapeHtml(s.address || s.birthplace)}</td></tr>`).join("")}</tbody>
         </table>
       </div>
     </div>
@@ -15043,7 +15174,7 @@ async function exportAdmissionPlanWord() {
 
     const exactLineRule = (LineRuleType && LineRuleType.EXACT) || (LineRule && LineRule.EXACT) || "exact";
 
-    // Kích thước trang A4 dọc chuẩn NĐ 30/2020/NĐ-CP (lề 20mm = 1134 DXA)
+    // Kích thước A4 dọc chuẩn NĐ 30/2020/NĐ-CP (lề 20mm = 1134 DXA -> bề rộng khả dụng 9638 DXA)
     const PAGE_W_DXA = 11906;
     const PAGE_H_DXA = 16838;
     const MARGIN_DXA = 1134;
@@ -15062,8 +15193,8 @@ async function exportAdmissionPlanWord() {
     };
     const dataCellBorders = { top: singleBorder, bottom: singleBorder, left: singleBorder, right: singleBorder };
 
-    // Độ rộng 7 cột bảng danh sách (Tổng = 9638 DXA)
-    const colWidths = [500, 1550, 2250, 1120, 800, 2468, 950];
+    // Độ rộng 7 cột bảng danh sách (Tổng = 9638 DXA) - đảm bảo không vỡ dòng ở STT, Mã SV, Họ tên, Ngày sinh, Giới tính
+    const colWidths = [480, 1620, 2350, 1150, 760, 2378, 900];
 
     const buildNationalHeader = () => {
       const leftDxa = Math.round(usableDxa * 0.44);
@@ -15141,7 +15272,7 @@ async function exportAdmissionPlanWord() {
       borders: dataCellBorders,
       verticalAlign: VerticalAlign.CENTER,
       shading: opts.header ? { fill: "F2F2F2", type: ShadingType.CLEAR, color: "auto" } : undefined,
-      margins: { top: 45, bottom: 45, left: 55, right: 55 },
+      margins: { top: 45, bottom: 45, left: 45, right: 45 },
       children: [
         new Paragraph({
           alignment: opts.align || AlignmentType.CENTER,
@@ -15150,7 +15281,7 @@ async function exportAdmissionPlanWord() {
             new TextRun({
               text: String(text ?? ""),
               font: "Times New Roman",
-              size: opts.size || 21, // 10.5pt
+              size: opts.size || 20, // 10pt vừa gọn 1 dòng cho Họ tên, Mã SV, Ngày sinh
               bold: Boolean(opts.bold || opts.header),
               color: "000000"
             })
@@ -15161,8 +15292,8 @@ async function exportAdmissionPlanWord() {
 
     const buildSignature3Cols = () => {
       const w1 = 3100;
-      const w2 = 3000;
-      const w3 = usableDxa - w1 - w2; // 3538 DXA
+      const w2 = 2950;
+      const w3 = usableDxa - w1 - w2; // 3588 DXA
       return new Table({
         width: { size: usableDxa, type: WidthType.DXA },
         layout: TableLayoutType.FIXED,
@@ -15176,7 +15307,7 @@ async function exportAdmissionPlanWord() {
                 width: { size: w1, type: WidthType.DXA },
                 borders: noneCellBorders,
                 verticalAlign: VerticalAlign.TOP,
-                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                margins: { top: 40, bottom: 20, left: 25, right: 25 },
                 children: [
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: " ", font: "Times New Roman", size: 22 })] }),
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "NGƯỜI LẬP DANH SÁCH", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
@@ -15187,7 +15318,7 @@ async function exportAdmissionPlanWord() {
                 width: { size: w2, type: WidthType.DXA },
                 borders: noneCellBorders,
                 verticalAlign: VerticalAlign.TOP,
-                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                margins: { top: 40, bottom: 20, left: 25, right: 25 },
                 children: [
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: " ", font: "Times New Roman", size: 22 })] }),
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "PHÒNG ĐÀO TẠO", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
@@ -15198,7 +15329,7 @@ async function exportAdmissionPlanWord() {
                 width: { size: w3, type: WidthType.DXA },
                 borders: noneCellBorders,
                 verticalAlign: VerticalAlign.TOP,
-                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                margins: { top: 40, bottom: 20, left: 25, right: 25 },
                 children: [
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: "Hưng Yên, ngày ... tháng ... năm 202...", font: "Times New Roman", size: 22, italics: true, color: "000000" })] }),
                   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "BAN GIÁM HIỆU", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
@@ -15214,7 +15345,7 @@ async function exportAdmissionPlanWord() {
     const docChildren = [];
 
     admissionPlannedClasses.forEach((c, cIdx) => {
-      // Bắt buộc ngắt sang trang A4 mới cho mỗi lớp từ lớp thứ 2 trở đi
+      // Bắt buộc dùng pageBreakBefore: true từ lớp thứ 2 trở đi để mỗi lớp nằm trên một trang A4 riêng biệt
       if (cIdx > 0) {
         docChildren.push(new Paragraph({
           pageBreakBefore: true,
@@ -15272,7 +15403,7 @@ async function exportAdmissionPlanWord() {
           buildCell(s.name || "", colWidths[2], { align: AlignmentType.LEFT }),
           buildCell(s.dob || "", colWidths[3]),
           buildCell(s.gender || "", colWidths[4]),
-          buildCell(s.birthplace || s.address || "", colWidths[5], { align: AlignmentType.LEFT }),
+          buildCell(s.address || s.birthplace || "", colWidths[5], { align: AlignmentType.LEFT }),
           buildCell(s.note || "", colWidths[6])
         ]
       }));
@@ -15370,7 +15501,7 @@ function exportAdmissionPlanExcel() {
         s.name || "",
         s.dob || "",
         s.gender || "",
-        s.birthplace || s.address || "",
+        s.address || s.birthplace || "",
         s.phone || "",
         s.note || ""
       ]);
@@ -15403,7 +15534,7 @@ function exportAdmissionPlanExcel() {
     ];
 
     ws["!merges"] = [
-      // Quốc hiệu & Cơ quan ban hành (cân đối 2 bên)
+      // Quốc hiệu & Cơ quan ban hành
       { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
       { s: { r: 0, c: 3 }, e: { r: 0, c: 7 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 2 } },
@@ -15414,7 +15545,7 @@ function exportAdmissionPlanExcel() {
       { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
       // Dòng chốt sĩ số
       { s: { r: summaryRowIdx, c: 0 }, e: { r: summaryRowIdx, c: 7 } },
-      // Phần chữ ký 3 cột ngang hàng cân đối: Cột 1 (0..1: 26 wch), Cột 2 (2..4: 48 wch), Cột 3 (5..7: 66 wch)
+      // Chữ ký 3 cột ngang hàng cân đối: Cột 1 (0..1), Cột 2 (2..4), Cột 3 (5..7)
       { s: { r: dateRowIdx, c: 5 }, e: { r: dateRowIdx, c: 7 } },
       { s: { r: signTitleRowIdx, c: 0 }, e: { r: signTitleRowIdx, c: 1 } },
       { s: { r: signTitleRowIdx, c: 2 }, e: { r: signTitleRowIdx, c: 4 } },
@@ -15450,6 +15581,7 @@ function exportAdmissionPlanExcel() {
         else ws[cellRef].t = "s";
 
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
+        // Gạch chân chữ bằng thuộc tính font.underline để vừa khít đúng độ dài cụm chữ, không tràn sang cột trống
         const isNationalUnderline = r === 1;
         const isCenterBlock = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
         const isBold = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signTitleRowIdx || (isTableCell && col === 1);
@@ -15466,7 +15598,7 @@ function exportAdmissionPlanExcel() {
             sz: r === 3 ? 13 : (isTableCell ? 10.5 : 11.5),
             bold: isBold,
             italic: isItalic,
-            underline: isNationalUnderline, // Gạch chân vừa khít đúng độ dài cụm chữ
+            underline: isNationalUnderline,
             color: { rgb: "000000" }
           },
           alignment: {
