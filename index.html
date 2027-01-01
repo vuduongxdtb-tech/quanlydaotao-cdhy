@@ -15010,56 +15010,56 @@ function exportAdmissionPlanWord() {
   const sectionsHtml = admissionPlannedClasses.map((c, cIdx) => {
     const rowsHtml = c.students.map((s, i) => `
       <tr>
-        <td style="border:1pt solid #000; padding:4pt 3pt; text-align:center; white-space:nowrap;">${i + 1}</td>
-        <td style="border:1pt solid #000; padding:4pt 4pt; text-align:center; font-weight:bold; white-space:nowrap;">${escapeHtml(s.studentId)}</td>
-        <td style="border:1pt solid #000; padding:4pt 5pt; white-space:nowrap;">${escapeHtml(s.name)}</td>
-        <td style="border:1pt solid #000; padding:4pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.dob)}</td>
-        <td style="border:1pt solid #000; padding:4pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.gender)}</td>
-        <td style="border:1pt solid #000; padding:4pt 5pt;">${escapeHtml(s.birthplace || s.address || "")}</td>
-        <td style="border:1pt solid #000; padding:4pt 4pt; text-align:center;">${escapeHtml(s.note || "")}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 3pt; text-align:center; white-space:nowrap;">${i + 1}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; font-weight:bold; white-space:nowrap;">${escapeHtml(s.studentId)}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 5pt; white-space:nowrap;">${escapeHtml(s.name)}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.dob)}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.gender)}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 5pt;">${escapeHtml(s.birthplace || s.address || "")}</td>
+        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center;">${escapeHtml(s.note || "")}</td>
       </tr>`).join("");
 
     const pageBreak = cIdx > 0
-      ? `<p style="page-break-before:always; mso-break-type:section-break; margin:0; padding:0; height:0; line-height:0; font-size:1pt;">&nbsp;</p>`
+      ? `<br clear="all" style="page-break-before:always; mso-break-type:page-break;" />`
       : "";
 
     return `${pageBreak}
-    <div class="Section1">
-      <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:10pt;">
+    <div>
+      <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:6pt;">
         <tr>
-          <td style="border:none; width:43%; text-align:center; vertical-align:top; line-height:1.3;">
+          <td style="border:none; width:43%; text-align:center; vertical-align:top; line-height:1.25;">
             <div style="font-size:11.5pt; text-transform:uppercase; white-space:nowrap;">UBND TỈNH HƯNG YÊN</div>
             <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
-            <div style="width:95pt; border-bottom:1pt solid #000; margin:2pt auto 0;"></div>
+            <table align="center" style="width:95pt; border-collapse:collapse; margin:2pt auto 0;"><tr><td style="border:none; border-bottom:1pt solid #000; height:1pt; font-size:1pt; line-height:1pt;">&nbsp;</td></tr></table>
           </td>
-          <td style="border:none; width:57%; text-align:center; vertical-align:top; line-height:1.3;">
+          <td style="border:none; width:57%; text-align:center; vertical-align:top; line-height:1.25;">
             <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
             <div style="font-size:12.5pt; font-weight:bold; white-space:nowrap;">Độc lập - Tự do - Hạnh phúc</div>
-            <div style="width:145pt; border-bottom:1pt solid #000; margin:2pt auto 0;"></div>
+            <table align="center" style="width:145pt; border-collapse:collapse; margin:2pt auto 0;"><tr><td style="border:none; border-bottom:1pt solid #000; height:1pt; font-size:1pt; line-height:1pt;">&nbsp;</td></tr></table>
           </td>
         </tr>
       </table>
-      <div style="text-align:center; margin-bottom:8pt;">
-        <div style="font-size:13.5pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH LỚP ${escapeHtml(c.classCode)}</div>
-        <div style="font-size:11pt; font-style:italic;">(Kèm theo Quyết định số ........../QĐ-CĐHY ngày ..... tháng ..... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
-        <div style="font-size:12pt; margin-top:3pt;">Ngành/Nghề: <strong>${escapeHtml(c.major)}</strong> — Trình độ: <strong>${escapeHtml(c.system)}</strong> — Khóa: <strong>${escapeHtml(c.cohort)}</strong></div>
+      <div style="text-align:center; margin-bottom:6pt;">
+        <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH LỚP ${escapeHtml(c.classCode)}</div>
+        <div style="font-size:10.5pt; font-style:italic;">(Kèm theo Quyết định số ........../QĐ-CĐHY ngày ..... tháng ..... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
+        <div style="font-size:11.5pt; margin-top:2pt;">Ngành/Nghề: <strong>${escapeHtml(c.major)}</strong> — Trình độ: <strong>${escapeHtml(c.system)}</strong> — Khóa: <strong>${escapeHtml(c.cohort)}</strong></div>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:11pt;">
+      <table style="width:100%; border-collapse:collapse; font-size:10.5pt;">
         <thead>
           <tr style="background:#f2f2f2; font-weight:bold; text-align:center;">
-            <th style="border:1pt solid #000; padding:5pt 3pt; width:5%; white-space:nowrap;">STT</th>
-            <th style="border:1pt solid #000; padding:5pt 4pt; width:16%; white-space:nowrap;">Mã số HSSV</th>
-            <th style="border:1pt solid #000; padding:5pt 5pt; width:23%; white-space:nowrap;">Họ và tên</th>
-            <th style="border:1pt solid #000; padding:5pt 4pt; width:11%; white-space:nowrap;">Ngày sinh</th>
-            <th style="border:1pt solid #000; padding:5pt 4pt; width:8%; white-space:nowrap;">Giới tính</th>
-            <th style="border:1pt solid #000; padding:5pt 5pt; width:27%;">Hộ khẩu thường trú / Nơi sinh</th>
-            <th style="border:1pt solid #000; padding:5pt 4pt; width:10%; white-space:nowrap;">Ghi chú</th>
+            <th style="border:1pt solid #000; padding:3.5pt 3pt; width:5%; white-space:nowrap;">STT</th>
+            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:16%; white-space:nowrap;">Mã số HSSV</th>
+            <th style="border:1pt solid #000; padding:3.5pt 5pt; width:23%; white-space:nowrap;">Họ và tên</th>
+            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:11%; white-space:nowrap;">Ngày sinh</th>
+            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:8%; white-space:nowrap;">Giới tính</th>
+            <th style="border:1pt solid #000; padding:3.5pt 5pt; width:27%;">Hộ khẩu thường trú / Nơi sinh</th>
+            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:10%; white-space:nowrap;">Ghi chú</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>
-      <div style="margin-top:6pt; font-size:11.5pt; font-style:italic;">Danh sách ấn định có <strong>${c.students.length}</strong> học sinh, sinh viên.</div>
-      <table style="width:100%; border:none; border-collapse:collapse; margin-top:16pt; font-size:12pt;">
+      <div style="margin-top:4pt; font-size:11pt; font-style:italic;">Danh sách ấn định có <strong>${c.students.length}</strong> học sinh, sinh viên.</div>
+      <table style="width:100%; border:none; border-collapse:collapse; margin-top:10pt; font-size:11.5pt;">
         <tr>
           <td style="border:none; width:45%; text-align:center; vertical-align:top;"><br><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
           <td style="border:none; width:55%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>BAN GIÁM HIỆU</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
@@ -15071,10 +15071,10 @@ function exportAdmissionPlanWord() {
   const docHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://w3.org'>
     <head><meta charset='utf-8'><style>
-      @page Section1 { size: 595.3pt 841.9pt; margin: 36pt 28pt 36pt 42pt; }
+      @page Section1 { size: 595.3pt 841.9pt; margin: 28pt 26pt 28pt 38pt; }
       div.Section1 { page: Section1; font-family: "Times New Roman", Times, serif; }
     </style></head>
-    <body>${sectionsHtml}</body></html>`;
+    <body><div class="Section1">${sectionsHtml}</div></body></html>`;
 
   const blob = new Blob(["\ufeff", docHtml], { type: "application/msword" });
   const a = document.createElement("a");
@@ -15091,6 +15091,9 @@ function exportAdmissionPlanExcel() {
     bottom: { style: "thin", color: { rgb: "000000" } },
     left: { style: "thin", color: { rgb: "000000" } },
     right: { style: "thin", color: { rgb: "000000" } }
+  };
+  const bottomLineBorder = {
+    bottom: { style: "thin", color: { rgb: "000000" } }
   };
 
   admissionPlannedClasses.forEach(c => {
@@ -15145,11 +15148,14 @@ function exportAdmissionPlanExcel() {
         if (!ws[cellRef]) ws[cellRef] = { t: "s", v: "" };
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
         const isCenterRow = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
+        const isBoldRow = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signRowIdx;
+        const isUnderlineRow = r === 1 && ((col >= 0 && col <= 2) || (col >= 4 && col <= 6));
+
         ws[cellRef].s = {
           font: {
             name: "Times New Roman",
             sz: r === 3 ? 13 : 11,
-            bold: r === 1 || r === 3 || r === headerRowIdx || r === signRowIdx,
+            bold: isBoldRow,
             italic: r === 4 || r === lastDataRowIdx + 1 || r === dateRowIdx || r === signRowIdx + 1
           },
           alignment: {
@@ -15157,7 +15163,7 @@ function exportAdmissionPlanExcel() {
             horizontal: (isCenterRow || col === 0 || col === 1 || col === 3 || col === 4) ? "center" : "left",
             wrapText: isTableCell
           },
-          border: isTableCell ? thinBorder : undefined,
+          border: isTableCell ? thinBorder : (isUnderlineRow ? bottomLineBorder : undefined),
           fill: r === headerRowIdx ? { fgColor: { rgb: "F2F2F2" } } : undefined
         };
       }
@@ -15166,6 +15172,7 @@ function exportAdmissionPlanExcel() {
   });
   XLSX.writeFile(wb, `Danh_Sach_Chia_Lop_${admissionPlannedClasses[0].cohort}.xlsx`);
 }
+
 
 
 async function commitAdmissionClasses() {
