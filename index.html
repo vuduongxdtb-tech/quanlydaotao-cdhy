@@ -15350,10 +15350,13 @@ async function rollbackCommittedAdmission() {
 }
 
 function openAdmissionModal() {
-  const curRole = (typeof currentUser !== "undefined" && currentUser && currentUser.role) ? currentUser.role : "";
-  if (appState && appState.strictRbac && curRole !== "ADMIN") {
+  const authObj = (typeof currentAuth !== "undefined" && currentAuth) || (typeof currentSession !== "undefined" && currentSession) || (typeof currentUser !== "undefined" && currentUser) || {};
+  const roleStr = String(authObj.role || (typeof currentRole !== "undefined" ? currentRole : "") || (document.getElementById("lblAccessModeBadge")?.textContent || "")).toUpperCase();
+  const isAdmin = roleStr.includes("ADMIN") || roleStr.includes("QUẢN TRỊ") || roleStr.includes("PHÒNG ĐT");
+  if (appState && appState.strictRbac && !isAdmin) {
     return alert("⛔ Chức năng Tuyển sinh & Xếp lớp đầu vào chỉ dành cho Phòng Đào tạo (Quản trị viên)!");
   }
+
   if (appState && appState.isLocked) {
     return alert("🔒 Hệ thống đang ở trạng thái KHÓA SỔ. Vui lòng mở khóa trước khi xếp lớp mới!");
   }
@@ -16363,6 +16366,13 @@ function exportAdmissionPlanExcel() {
 
 
 async function commitAdmissionClasses() {
+  const authObj = (typeof currentAuth !== "undefined" && currentAuth) || (typeof currentSession !== "undefined" && currentSession) || (typeof currentUser !== "undefined" && currentUser) || {};
+  const roleStr = String(authObj.role || (typeof currentRole !== "undefined" ? currentRole : "") || (document.getElementById("lblAccessModeBadge")?.textContent || "")).toUpperCase();
+  const isAdmin = roleStr.includes("ADMIN") || roleStr.includes("QUẢN TRỊ") || roleStr.includes("PHÒNG ĐT");
+  if (appState && appState.strictRbac && !isAdmin) {
+    return alert("⛔ Bạn không có quyền Quản trị viên (Phòng Đào tạo) để chốt xếp lớp!");
+  }
+
   if (!admissionPlannedClasses.length) return;
   if (!confirm(`Xác nhận tạo ${admissionPlannedClasses.length} lớp mới (${admissionParsedRows.length} HSSV) và cập nhật ngay vào Cây Đào tạo?`)) return;
 
