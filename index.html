@@ -15005,175 +15005,488 @@ function parseAndPlanAdmissionClasses() {
   document.getElementById("btnExportAdmissionExcel").style.display = "inline-block";
 }
 
-function exportAdmissionPlanWord() {
-  if (!admissionPlannedClasses.length) return;
-  const sectionsHtml = admissionPlannedClasses.map((c, cIdx) => {
-    const rowsHtml = c.students.map((s, i) => `
-      <tr>
-        <td style="border:1pt solid #000; padding:2.5pt 3pt; text-align:center; white-space:nowrap;">${i + 1}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; font-weight:bold; white-space:nowrap;">${escapeHtml(s.studentId)}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 5pt; white-space:nowrap;">${escapeHtml(s.name)}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.dob)}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center; white-space:nowrap;">${escapeHtml(s.gender)}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 5pt;">${escapeHtml(s.birthplace || s.address || "")}</td>
-        <td style="border:1pt solid #000; padding:2.5pt 4pt; text-align:center;">${escapeHtml(s.note || "")}</td>
-      </tr>`).join("");
+async function exportAdmissionPlanWord() {
+  if (!admissionPlannedClasses.length) {
+    return alert("Chưa có dữ liệu chia lớp để xuất!");
+  }
 
-    const pageBreak = cIdx > 0
-      ? `<br clear="all" style="page-break-before:always; mso-break-type:page-break;" />`
-      : "";
+  try {
+    if (!window.docx || !window.docx.Document || !window.docx.Packer) {
+      const urls = [
+        "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.cjs",
+        "https://unpkg.com/docx@8.5.0/build/index.umd.cjs"
+      ];
+      for (const url of urls) {
+        try {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = url;
+            s.async = true;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("Load failed: " + url));
+            document.head.appendChild(s);
+          });
+          if (window.docx && window.docx.Document && window.docx.Packer) break;
+        } catch (e) {}
+      }
+    }
 
-    return `${pageBreak}
-    <div>
-      <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:6pt;">
-        <tr>
-          <td style="border:none; width:43%; text-align:center; vertical-align:top; line-height:1.25;">
-            <div style="font-size:11.5pt; text-transform:uppercase; white-space:nowrap;">UBND TỈNH HƯNG YÊN</div>
-            <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">TRƯỜNG CAO ĐẲNG HƯNG YÊN</div>
-            <table align="center" style="width:95pt; border-collapse:collapse; margin:2pt auto 0;"><tr><td style="border:none; border-bottom:1pt solid #000; height:1pt; font-size:1pt; line-height:1pt;">&nbsp;</td></tr></table>
-          </td>
-          <td style="border:none; width:57%; text-align:center; vertical-align:top; line-height:1.25;">
-            <div style="font-size:11.5pt; font-weight:bold; text-transform:uppercase; white-space:nowrap;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-            <div style="font-size:12.5pt; font-weight:bold; white-space:nowrap;">Độc lập - Tự do - Hạnh phúc</div>
-            <table align="center" style="width:145pt; border-collapse:collapse; margin:2pt auto 0;"><tr><td style="border:none; border-bottom:1pt solid #000; height:1pt; font-size:1pt; line-height:1pt;">&nbsp;</td></tr></table>
-          </td>
-        </tr>
-      </table>
-      <div style="text-align:center; margin-bottom:6pt;">
-        <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">DANH SÁCH LỚP ${escapeHtml(c.classCode)}</div>
-        <div style="font-size:10.5pt; font-style:italic;">(Kèm theo Quyết định số ........../QĐ-CĐHY ngày ..... tháng ..... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)</div>
-        <div style="font-size:11.5pt; margin-top:2pt;">Ngành/Nghề: <strong>${escapeHtml(c.major)}</strong> — Trình độ: <strong>${escapeHtml(c.system)}</strong> — Khóa: <strong>${escapeHtml(c.cohort)}</strong></div>
-      </div>
-      <table style="width:100%; border-collapse:collapse; font-size:10.5pt;">
-        <thead>
-          <tr style="background:#f2f2f2; font-weight:bold; text-align:center;">
-            <th style="border:1pt solid #000; padding:3.5pt 3pt; width:5%; white-space:nowrap;">STT</th>
-            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:16%; white-space:nowrap;">Mã số HSSV</th>
-            <th style="border:1pt solid #000; padding:3.5pt 5pt; width:23%; white-space:nowrap;">Họ và tên</th>
-            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:11%; white-space:nowrap;">Ngày sinh</th>
-            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:8%; white-space:nowrap;">Giới tính</th>
-            <th style="border:1pt solid #000; padding:3.5pt 5pt; width:27%;">Hộ khẩu thường trú / Nơi sinh</th>
-            <th style="border:1pt solid #000; padding:3.5pt 4pt; width:10%; white-space:nowrap;">Ghi chú</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-      <div style="margin-top:4pt; font-size:11pt; font-style:italic;">Danh sách ấn định có <strong>${c.students.length}</strong> học sinh, sinh viên.</div>
-      <table style="width:100%; border:none; border-collapse:collapse; margin-top:10pt; font-size:11.5pt;">
-        <tr>
-          <td style="border:none; width:31%; text-align:center; vertical-align:top;"><br><strong>NGƯỜI LẬP DANH SÁCH</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
-          <td style="border:none; width:32%; text-align:center; vertical-align:top;"><br><strong>PHÒNG ĐÀO TẠO</strong><br><em>(Ký và ghi rõ họ tên)</em></td>
-          <td style="border:none; width:37%; text-align:center; vertical-align:top;"><em style="white-space:nowrap;">Hưng Yên, ngày ... tháng ... năm 202...</em><br><strong>BAN GIÁM HIỆU</strong><br><em>(Ký duyệt và đóng dấu)</em></td>
-        </tr>
-      </table>
-    </div>`;
-  }).join("");
+    if (!window.docx || !window.docx.Document || !window.docx.Packer) {
+      return alert("⚠️ Thư viện docx.js chưa sẵn sàng (kiểm tra kết nối Internet hoặc tải lại trang)!");
+    }
 
-  const docHtml = `
-    <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://w3.org'>
-    <head><meta charset='utf-8'><style>
-      @page Section1 { size: 595.3pt 841.9pt; margin: 28pt 26pt 28pt 38pt; }
-      div.Section1 { page: Section1; font-family: "Times New Roman", Times, serif; }
-    </style></head>
-    <body><div class="Section1">${sectionsHtml}</div></body></html>`;
+    const {
+      Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+      WidthType, AlignmentType, BorderStyle, VerticalAlign, TableLayoutType,
+      ShadingType, PageOrientation, LineRuleType, LineRule
+    } = window.docx;
 
-  const blob = new Blob(["\ufeff", docHtml], { type: "application/msword" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `Quyet_Dinh_Chia_Lop_${admissionPlannedClasses[0].cohort}.doc`;
-  a.click();
+    const exactLineRule = (LineRuleType && LineRuleType.EXACT) || (LineRule && LineRule.EXACT) || "exact";
+
+    // Kích thước trang A4 dọc chuẩn NĐ 30/2020/NĐ-CP (lề 20mm = 1134 DXA)
+    const PAGE_W_DXA = 11906;
+    const PAGE_H_DXA = 16838;
+    const MARGIN_DXA = 1134;
+    const usableDxa = PAGE_W_DXA - MARGIN_DXA * 2; // 9638 DXA
+
+    const noBorder = { style: BorderStyle.NONE, size: 0, color: "auto" };
+    const noneTableBorders = {
+      top: noBorder, bottom: noBorder, left: noBorder, right: noBorder,
+      insideHorizontal: noBorder, insideVertical: noBorder
+    };
+    const noneCellBorders = { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder };
+    const singleBorder = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+    const dataTableBorders = {
+      top: singleBorder, bottom: singleBorder, left: singleBorder, right: singleBorder,
+      insideHorizontal: singleBorder, insideVertical: singleBorder
+    };
+    const dataCellBorders = { top: singleBorder, bottom: singleBorder, left: singleBorder, right: singleBorder };
+
+    // Độ rộng 7 cột bảng danh sách (Tổng = 9638 DXA)
+    const colWidths = [500, 1550, 2250, 1120, 800, 2468, 950];
+
+    const buildNationalHeader = () => {
+      const leftDxa = Math.round(usableDxa * 0.44);
+      const rightDxa = usableDxa - leftDxa;
+      const leftLineIndent = Math.max(0, Math.round((leftDxa - 1650) / 2));
+      const rightLineIndent = Math.max(0, Math.round((rightDxa - 3100) / 2));
+
+      return new Table({
+        width: { size: usableDxa, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        columnWidths: [leftDxa, rightDxa],
+        borders: noneTableBorders,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: leftDxa, type: WidthType.DXA },
+                borders: noneCellBorders,
+                verticalAlign: VerticalAlign.TOP,
+                margins: { top: 0, bottom: 0, left: 0, right: 40 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 20 },
+                    children: [new TextRun({ text: "UBND TỈNH HƯNG YÊN", font: "Times New Roman", size: 24, bold: false, color: "000000" })]
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 20 },
+                    children: [new TextRun({ text: "TRƯỜNG CAO ĐẲNG HƯNG YÊN", font: "Times New Roman", size: 24, bold: true, color: "000000" })]
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 40, line: 40, lineRule: exactLineRule },
+                    indent: { left: leftLineIndent, right: leftLineIndent },
+                    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 1 } },
+                    children: [new TextRun({ text: "", size: 2 })]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: rightDxa, type: WidthType.DXA },
+                borders: noneCellBorders,
+                verticalAlign: VerticalAlign.TOP,
+                margins: { top: 0, bottom: 0, left: 40, right: 0 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 20 },
+                    children: [new TextRun({ text: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", font: "Times New Roman", size: 24, bold: true, color: "000000" })]
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 20 },
+                    children: [new TextRun({ text: "Độc lập - Tự do - Hạnh phúc", font: "Times New Roman", size: 26, bold: true, color: "000000" })]
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 40, line: 40, lineRule: exactLineRule },
+                    indent: { left: rightLineIndent, right: rightLineIndent },
+                    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 1 } },
+                    children: [new TextRun({ text: "", size: 2 })]
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      });
+    };
+
+    const buildCell = (text, widthDxa, opts = {}) => new TableCell({
+      width: { size: widthDxa, type: WidthType.DXA },
+      borders: dataCellBorders,
+      verticalAlign: VerticalAlign.CENTER,
+      shading: opts.header ? { fill: "F2F2F2", type: ShadingType.CLEAR, color: "auto" } : undefined,
+      margins: { top: 45, bottom: 45, left: 55, right: 55 },
+      children: [
+        new Paragraph({
+          alignment: opts.align || AlignmentType.CENTER,
+          spacing: { before: 0, after: 0 },
+          children: [
+            new TextRun({
+              text: String(text ?? ""),
+              font: "Times New Roman",
+              size: opts.size || 21, // 10.5pt
+              bold: Boolean(opts.bold || opts.header),
+              color: "000000"
+            })
+          ]
+        })
+      ]
+    });
+
+    const buildSignature3Cols = () => {
+      const w1 = 3100;
+      const w2 = 3000;
+      const w3 = usableDxa - w1 - w2; // 3538 DXA
+      return new Table({
+        width: { size: usableDxa, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        columnWidths: [w1, w2, w3],
+        borders: noneTableBorders,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: w1, type: WidthType.DXA },
+                borders: noneCellBorders,
+                verticalAlign: VerticalAlign.TOP,
+                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                children: [
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: " ", font: "Times New Roman", size: 22 })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "NGƯỜI LẬP DANH SÁCH", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 600 }, children: [new TextRun({ text: "(Ký và ghi rõ họ tên)", font: "Times New Roman", size: 22, italics: true, color: "000000" })] })
+                ]
+              }),
+              new TableCell({
+                width: { size: w2, type: WidthType.DXA },
+                borders: noneCellBorders,
+                verticalAlign: VerticalAlign.TOP,
+                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                children: [
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: " ", font: "Times New Roman", size: 22 })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "PHÒNG ĐÀO TẠO", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 600 }, children: [new TextRun({ text: "(Ký và ghi rõ họ tên)", font: "Times New Roman", size: 22, italics: true, color: "000000" })] })
+                ]
+              }),
+              new TableCell({
+                width: { size: w3, type: WidthType.DXA },
+                borders: noneCellBorders,
+                verticalAlign: VerticalAlign.TOP,
+                margins: { top: 40, bottom: 20, left: 30, right: 30 },
+                children: [
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 30 }, children: [new TextRun({ text: "Hưng Yên, ngày ... tháng ... năm 202...", font: "Times New Roman", size: 22, italics: true, color: "000000" })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 20 }, children: [new TextRun({ text: "BAN GIÁM HIỆU", font: "Times New Roman", size: 23, bold: true, color: "000000" })] }),
+                  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 600 }, children: [new TextRun({ text: "(Ký duyệt và đóng dấu)", font: "Times New Roman", size: 22, italics: true, color: "000000" })] })
+                ]
+              })
+            ]
+          })
+        ]
+      });
+    };
+
+    const docChildren = [];
+
+    admissionPlannedClasses.forEach((c, cIdx) => {
+      // Bắt buộc ngắt sang trang A4 mới cho mỗi lớp từ lớp thứ 2 trở đi
+      if (cIdx > 0) {
+        docChildren.push(new Paragraph({
+          pageBreakBefore: true,
+          spacing: { before: 0, after: 0, line: 20, lineRule: exactLineRule },
+          children: [new TextRun({ text: "", size: 2 })]
+        }));
+      }
+
+      docChildren.push(buildNationalHeader());
+
+      docChildren.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 140, after: 40 },
+        children: [new TextRun({ text: `DANH SÁCH LỚP ${String(c.classCode || "").toUpperCase()}`, font: "Times New Roman", size: 26, bold: true, color: "000000" })]
+      }));
+
+      docChildren.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 0, after: 30 },
+        children: [new TextRun({ text: "(Kèm theo Quyết định số ........../QĐ-CĐHY ngày ..... tháng ..... năm 202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)", font: "Times New Roman", size: 21, italics: true, color: "000000" })]
+      }));
+
+      docChildren.push(new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 0, after: 100 },
+        children: [
+          new TextRun({ text: "Ngành/Nghề: ", font: "Times New Roman", size: 23, color: "000000" }),
+          new TextRun({ text: String(c.major || ""), font: "Times New Roman", size: 23, bold: true, color: "000000" }),
+          new TextRun({ text: " — Trình độ: ", font: "Times New Roman", size: 23, color: "000000" }),
+          new TextRun({ text: String(c.system || ""), font: "Times New Roman", size: 23, bold: true, color: "000000" }),
+          new TextRun({ text: " — Khóa: ", font: "Times New Roman", size: 23, color: "000000" }),
+          new TextRun({ text: String(c.cohort || ""), font: "Times New Roman", size: 23, bold: true, color: "000000" })
+        ]
+      }));
+
+      const headerRow = new TableRow({
+        cantSplit: true,
+        tableHeader: true,
+        children: [
+          buildCell("STT", colWidths[0], { header: true }),
+          buildCell("Mã số HSSV", colWidths[1], { header: true }),
+          buildCell("Họ và tên", colWidths[2], { header: true }),
+          buildCell("Ngày sinh", colWidths[3], { header: true }),
+          buildCell("Giới tính", colWidths[4], { header: true }),
+          buildCell("Hộ khẩu thường trú / Nơi sinh", colWidths[5], { header: true }),
+          buildCell("Ghi chú", colWidths[6], { header: true })
+        ]
+      });
+
+      const dataRows = (c.students || []).map((s, idx) => new TableRow({
+        cantSplit: true,
+        children: [
+          buildCell(idx + 1, colWidths[0]),
+          buildCell(s.studentId || "", colWidths[1], { bold: true }),
+          buildCell(s.name || "", colWidths[2], { align: AlignmentType.LEFT }),
+          buildCell(s.dob || "", colWidths[3]),
+          buildCell(s.gender || "", colWidths[4]),
+          buildCell(s.birthplace || s.address || "", colWidths[5], { align: AlignmentType.LEFT }),
+          buildCell(s.note || "", colWidths[6])
+        ]
+      }));
+
+      docChildren.push(new Table({
+        width: { size: usableDxa, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        columnWidths: colWidths,
+        borders: dataTableBorders,
+        rows: [headerRow, ...dataRows]
+      }));
+
+      docChildren.push(new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 80, after: 100 },
+        children: [
+          new TextRun({ text: "Danh sách ấn định có ", font: "Times New Roman", size: 22, italics: true, color: "000000" }),
+          new TextRun({ text: String((c.students || []).length), font: "Times New Roman", size: 22, bold: true, italics: true, color: "000000" }),
+          new TextRun({ text: " học sinh, sinh viên.", font: "Times New Roman", size: 22, italics: true, color: "000000" })
+        ]
+      }));
+
+      docChildren.push(buildSignature3Cols());
+    });
+
+    const doc = new Document({
+      styles: {
+        default: {
+          document: {
+            run: { font: "Times New Roman", size: 24, color: "000000" }
+          }
+        }
+      },
+      sections: [{
+        properties: {
+          page: {
+            size: {
+              width: PAGE_W_DXA,
+              height: PAGE_H_DXA,
+              orientation: PageOrientation.PORTRAIT
+            },
+            margin: {
+              top: MARGIN_DXA,
+              bottom: MARGIN_DXA,
+              left: MARGIN_DXA,
+              right: MARGIN_DXA
+            }
+          }
+        },
+        children: docChildren
+      }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const filename = `Quyet_Dinh_Chia_Lop_${admissionPlannedClasses[0].cohort || "TuyenSinh"}.docx`;
+    if (window.CDHY_DOC_EXPORTER && typeof window.CDHY_DOC_EXPORTER.downloadBlob === "function") {
+      window.CDHY_DOC_EXPORTER.downloadBlob(blob, window.CDHY_DOC_EXPORTER.sanitizeFilename(filename, ".docx"));
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 8000);
+    }
+  } catch (err) {
+    console.error("exportAdmissionPlanWord error:", err);
+    alert("❌ Lỗi khi xuất file Word (.docx): " + (err && err.message ? err.message : err));
+  }
 }
 
 function exportAdmissionPlanExcel() {
   if (!admissionPlannedClasses.length || typeof XLSX === "undefined") return;
   const wb = XLSX.utils.book_new();
-  const thinBorder = {
-    top: { style: "thin", color: { rgb: "000000" } },
-    bottom: { style: "thin", color: { rgb: "000000" } },
-    left: { style: "thin", color: { rgb: "000000" } },
-    right: { style: "thin", color: { rgb: "000000" } }
-  };
-  const bottomLineBorder = {
-    bottom: { style: "thin", color: { rgb: "000000" } }
-  };
+  const thinBlack = { style: "thin", color: { rgb: "000000" } };
+  const thinBorder = { top: thinBlack, bottom: thinBlack, left: thinBlack, right: thinBlack };
 
   admissionPlannedClasses.forEach(c => {
     const rows = [
       ["UBND TỈNH HƯNG YÊN", "", "", "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "", "", "", ""],
       ["TRƯỜNG CAO ĐẲNG HƯNG YÊN", "", "", "Độc lập - Tự do - Hạnh phúc", "", "", "", ""],
       ["", "", "", "", "", "", "", ""],
-      [`DANH SÁCH LỚP ${c.classCode}`, "", "", "", "", "", "", ""],
+      [`DANH SÁCH LỚP ${String(c.classCode || "").toUpperCase()}`, "", "", "", "", "", "", ""],
       [`(Kèm theo Quyết định số ......../QĐ-CĐHY ngày .../.../202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)`, "", "", "", "", "", "", ""],
       [`Ngành/Nghề: ${c.major} - Trình độ: ${c.system} - Khóa: ${c.cohort}`, "", "", "", "", "", "", ""],
       ["", "", "", "", "", "", "", ""],
       ["STT", "Mã số HSSV", "Họ và tên", "Ngày sinh", "Giới tính", "Hộ khẩu thường trú / Nơi sinh", "Số điện thoại", "Ghi chú"]
     ];
-    c.students.forEach((s, idx) => rows.push([idx + 1, s.studentId, s.name, s.dob, s.gender, s.birthplace || s.address || "", s.phone || "", s.note || ""]));
+
+    c.students.forEach((s, idx) => {
+      rows.push([
+        idx + 1,
+        s.studentId || "",
+        s.name || "",
+        s.dob || "",
+        s.gender || "",
+        s.birthplace || s.address || "",
+        s.phone || "",
+        s.note || ""
+      ]);
+    });
+
+    const headerRowIdx = 7;
+    const lastDataRowIdx = headerRowIdx + c.students.length;
+    const summaryRowIdx = lastDataRowIdx + 1;
+    const spacerRowIdx = lastDataRowIdx + 2;
+    const dateRowIdx = lastDataRowIdx + 3;
+    const signTitleRowIdx = lastDataRowIdx + 4;
+    const signNoteRowIdx = lastDataRowIdx + 5;
+
     rows.push([`Danh sách ấn định có ${c.students.length} học sinh, sinh viên.`, "", "", "", "", "", "", ""]);
     rows.push(["", "", "", "", "", "", "", ""]);
     rows.push(["", "", "", "", "", "Hưng Yên, ngày ... tháng ... năm 202...", "", ""]);
-    rows.push(["NGƯỜI LẬP DANH SÁCH", "", "", "PHÒNG ĐÀO TẠO", "", "BAN GIÁM HIỆU", "", ""]);
-    rows.push(["(Ký và ghi rõ họ tên)", "", "", "(Ký và ghi rõ họ tên)", "", "(Ký duyệt và đóng dấu)", "", ""]);
+    rows.push(["NGƯỜI LẬP DANH SÁCH", "", "PHÒNG ĐÀO TẠO", "", "", "BAN GIÁM HIỆU", "", ""]);
+    rows.push(["(Ký và ghi rõ họ tên)", "", "(Ký và ghi rõ họ tên)", "", "", "(Ký duyệt và đóng dấu)", "", ""]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 25 }, { wch: 13 }, { wch: 10 }, { wch: 38 }, { wch: 14 }, { wch: 16 }];
-    const headerRowIdx = 7;
-    const lastDataRowIdx = headerRowIdx + c.students.length;
-    const dateRowIdx = lastDataRowIdx + 3;
-    const signRowIdx = lastDataRowIdx + 4;
+    ws["!cols"] = [
+      { wch: 6 },  // 0: STT
+      { wch: 20 }, // 1: Mã số HSSV
+      { wch: 25 }, // 2: Họ và tên
+      { wch: 13 }, // 3: Ngày sinh
+      { wch: 10 }, // 4: Giới tính
+      { wch: 36 }, // 5: Hộ khẩu / Nơi sinh
+      { wch: 14 }, // 6: Số điện thoại
+      { wch: 16 }  // 7: Ghi chú
+    ];
 
     ws["!merges"] = [
+      // Quốc hiệu & Cơ quan ban hành (cân đối 2 bên)
       { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
       { s: { r: 0, c: 3 }, e: { r: 0, c: 7 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 2 } },
       { s: { r: 1, c: 3 }, e: { r: 1, c: 7 } },
+      // Tiêu đề văn bản
       { s: { r: 3, c: 0 }, e: { r: 3, c: 7 } },
       { s: { r: 4, c: 0 }, e: { r: 4, c: 7 } },
       { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
-      { s: { r: lastDataRowIdx + 1, c: 0 }, e: { r: lastDataRowIdx + 1, c: 7 } },
+      // Dòng chốt sĩ số
+      { s: { r: summaryRowIdx, c: 0 }, e: { r: summaryRowIdx, c: 7 } },
+      // Phần chữ ký 3 cột ngang hàng cân đối: Cột 1 (0..1: 26 wch), Cột 2 (2..4: 48 wch), Cột 3 (5..7: 66 wch)
       { s: { r: dateRowIdx, c: 5 }, e: { r: dateRowIdx, c: 7 } },
-      { s: { r: signRowIdx, c: 0 }, e: { r: signRowIdx, c: 2 } },
-      { s: { r: signRowIdx, c: 3 }, e: { r: signRowIdx, c: 4 } },
-      { s: { r: signRowIdx, c: 5 }, e: { r: signRowIdx, c: 7 } },
-      { s: { r: signRowIdx + 1, c: 0 }, e: { r: signRowIdx + 1, c: 2 } },
-      { s: { r: signRowIdx + 1, c: 3 }, e: { r: signRowIdx + 1, c: 4 } },
-      { s: { r: signRowIdx + 1, c: 5 }, e: { r: signRowIdx + 1, c: 7 } }
+      { s: { r: signTitleRowIdx, c: 0 }, e: { r: signTitleRowIdx, c: 1 } },
+      { s: { r: signTitleRowIdx, c: 2 }, e: { r: signTitleRowIdx, c: 4 } },
+      { s: { r: signTitleRowIdx, c: 5 }, e: { r: signTitleRowIdx, c: 7 } },
+      { s: { r: signNoteRowIdx, c: 0 }, e: { r: signNoteRowIdx, c: 1 } },
+      { s: { r: signNoteRowIdx, c: 2 }, e: { r: signNoteRowIdx, c: 4 } },
+      { s: { r: signNoteRowIdx, c: 5 }, e: { r: signNoteRowIdx, c: 7 } }
     ];
 
     ws["!rows"] = [];
+    ws["!rows"][0] = { hpt: 20 };
+    ws["!rows"][1] = { hpt: 21 };
+    ws["!rows"][2] = { hpt: 10 };
     ws["!rows"][3] = { hpt: 24 };
-    ws["!rows"][4] = { hpt: 20 };
+    ws["!rows"][4] = { hpt: 19 };
+    ws["!rows"][5] = { hpt: 20 };
+    ws["!rows"][6] = { hpt: 8 };
     ws["!rows"][headerRowIdx] = { hpt: 24 };
+    for (let r = headerRowIdx + 1; r <= lastDataRowIdx; r++) {
+      ws["!rows"][r] = { hpt: 21 };
+    }
+    ws["!rows"][summaryRowIdx] = { hpt: 20 };
+    ws["!rows"][spacerRowIdx] = { hpt: 10 };
+    ws["!rows"][dateRowIdx] = { hpt: 19 };
+    ws["!rows"][signTitleRowIdx] = { hpt: 20 };
+    ws["!rows"][signNoteRowIdx] = { hpt: 18 };
 
     for (let r = 0; r < rows.length; r++) {
       for (let col = 0; col < 8; col++) {
         const cellRef = XLSX.utils.encode_cell({ r, c: col });
         if (!ws[cellRef]) ws[cellRef] = { t: "s", v: "" };
+        if (typeof ws[cellRef].v === "number") ws[cellRef].t = "n";
+        else ws[cellRef].t = "s";
+
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
-        const isCenterRow = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
-        const isBoldRow = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signRowIdx;
-        const isUnderlineRow = r === 1 && (col === 1 || col === 2 || col === 5);
+        const isNationalUnderline = r === 1;
+        const isCenterBlock = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
+        const isBold = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signTitleRowIdx || (isTableCell && col === 1);
+        const isItalic = r === 4 || r === summaryRowIdx || r === dateRowIdx || r === signNoteRowIdx;
+
+        let hAlign = "left";
+        if (isCenterBlock || (isTableCell && [0, 1, 3, 4, 6, 7].includes(col))) {
+          hAlign = "center";
+        }
 
         ws[cellRef].s = {
           font: {
             name: "Times New Roman",
-            sz: r === 3 ? 13 : 11,
-            bold: isBoldRow,
-            italic: r === 4 || r === lastDataRowIdx + 1 || r === dateRowIdx || r === signRowIdx + 1
+            sz: r === 3 ? 13 : (isTableCell ? 10.5 : 11.5),
+            bold: isBold,
+            italic: isItalic,
+            underline: isNationalUnderline, // Gạch chân vừa khít đúng độ dài cụm chữ
+            color: { rgb: "000000" }
           },
           alignment: {
             vertical: "center",
-            horizontal: (isCenterRow || col === 0 || col === 1 || col === 3 || col === 4) ? "center" : "left",
-            wrapText: isTableCell
+            horizontal: hAlign,
+            wrapText: isTableCell || r === 4 || r === 5
           },
-          border: isTableCell ? thinBorder : (isUnderlineRow ? bottomLineBorder : undefined),
+          border: isTableCell ? thinBorder : undefined,
           fill: r === headerRowIdx ? { fgColor: { rgb: "F2F2F2" } } : undefined
         };
       }
     }
-    XLSX.utils.book_append_sheet(wb, ws, c.classCode.replace(/[\\\/\?\*\[\]]/g, "_").slice(0, 31));
+
+    ws["!margins"] = { left: 0.7874, right: 0.7874, top: 0.7874, bottom: 0.7874, header: 0.3, footer: 0.3 };
+    ws["!pageSetup"] = { paperSize: 9, orientation: "portrait", fitToWidth: 1, fitToHeight: 0, scale: 100 };
+
+    XLSX.utils.book_append_sheet(wb, ws, String(c.classCode || "DanhSachLop").replace(/[\\\/\?\*\[\]]/g, "_").slice(0, 31));
   });
-  XLSX.writeFile(wb, `Danh_Sach_Chia_Lop_${admissionPlannedClasses[0].cohort}.xlsx`);
+
+  XLSX.writeFile(wb, `Danh_Sach_Chia_Lop_${admissionPlannedClasses[0].cohort || "TuyenSinh"}.xlsx`);
 }
 
 
