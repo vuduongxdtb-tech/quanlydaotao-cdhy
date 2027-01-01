@@ -15102,11 +15102,11 @@ function parseAndPlanAdmissionClasses() {
         continue;
       }
 
-      if (isAddressLike(cell)) {
-        addressCandidates.push(cell);
-        lastCccdOrAddrIdx = Math.max(lastCccdOrAddrIdx, j);
-        continue;
-      }
+     if (isAddressLike(cell) && !/^\d{1,2}([.,]\d{1,2})?$/.test(cell.replace(/\s+/g, ""))) {
+   addressCandidates.push(cell);
+   lastCccdOrAddrIdx = Math.max(lastCccdOrAddrIdx, j);
+   continue;
+ }
 
       // Lưu ứng viên tiềm năng cho Nghề mới (loại bỏ họ tên người)
       if (cell.length >= 2 && cell.length <= 80 && /[a-zA-ZÀ-ỹ]/.test(cell) && !/^\d+$/.test(cell) && !isLikelyPersonName(cell)) {
