@@ -14881,7 +14881,42 @@ function parseAndPlanAdmissionClasses() {
   const maxPerClass = Math.max(5, Number(document.getElementById("admMaxPerClass").value) || 23);
   const sysPrefix = system === "Cao đẳng" ? "C" : "T";
 
-  // Bộ khớp tên Nghề hợp lệ (kiểm tra các ngành dài/đặc trưng trước để tránh trùng lặp)
+  // Helper tạo mã viết tắt từ chữ cái đầu cho nghề mới (VD: "Cơ điện tử" -> "CĐT", "Logistics" -> "LOG")
+  const buildMajorAbbreviation = (majorName) => {
+    const clean = String(majorName || "")
+      .replace(/\(.*?\)/g, " ")
+      .replace(/[-–_/.,:;]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean) return "KHAC";
+
+    const stripToneKeepD = (ch) => {
+      if (ch === "Đ" || ch === "đ") return "Đ";
+      return ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+    };
+
+    const rawWords = clean.split(" ").filter(Boolean);
+    const stopWords = new Set(["và", "&", "của", "trong", "cho", "về", "tại"]);
+    const words = rawWords.length > 2 ? rawWords.filter(w => !stopWords.has(w.toLowerCase())) : rawWords;
+
+    if (words.length === 1) {
+      const asciiWord = words[0].replace(/đ/gi, "D").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      return (asciiWord.slice(0, 3) || "KHAC");
+    }
+
+    const abbr = words.map(w => stripToneKeepD(w.charAt(0))).join("");
+    return abbr.slice(0, 6) || "KHAC";
+  };
+
+  const toAsciiKey = (abbr) => {
+    return String(abbr || "")
+      .replace(/Đ/g, "D").replace(/đ/g, "d")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9]/g, "")
+      .toUpperCase() || "KHAC";
+  };
+
+  // 1. Khởi tạo từ điển chuẩn gồm 7 nghề mặc định + tự động gom toàn bộ major hiện có trong appState.classes
   const ORDERED_MAJOR_MATCHERS = [
     { key: "DTCN", code: "ĐTCN", name: "Điện tử công nghiệp", exact: ["đtcn", "dtcn", "điện tử cn", "điện tử công nghiệp"], contains: ["điện tử công nghiệp", "điện tử cn"] },
     { key: "DCN",  code: "ĐCN",  name: "Điện công nghiệp", exact: ["đcn", "dcn", "điện cn", "điện công nghiệp"], contains: ["điện công nghiệp", "điện cn"] },
@@ -14892,24 +14927,57 @@ function parseAndPlanAdmissionClasses() {
     { key: "KT",   code: "KT",   name: "Kế toán", exact: ["kế toán", "ke toan", "kt", "kế toán doanh nghiệp"], contains: ["kế toán"] }
   ];
 
-  const matchValidMajor = (cellVal) => {
+  // Bổ sung các nghề khác từ CDHY_MAJOR_RULES nếu người dùng có chỉnh sửa bổ sung
+  if (typeof CDHY_MAJOR_RULES !== "undefined") {
+    CDHY_MAJOR_RULES.forEach(r => {
+      if (!ORDERED_MAJOR_MATCHERS.some(m => m.key === r.key || m.name.toLowerCase() === String(r.name || "").toLowerCase())) {
+        ORDERED_MAJOR_MATCHERS.push({
+          key: r.key,
+          code: r.code,
+          name: r.name,
+          exact: (r.aliases || []).map(a => a.toLowerCase()),
+          contains: (r.aliases || []).filter(a => a.length >= 4).map(a => a.toLowerCase())
+        });
+      }
+    });
+  }
+
+  // Tự động gom thêm tất cả các `major` đang có trong appState.classes làm từ điển nhận diện
+  const dynamicAddedNames = new Set(ORDERED_MAJOR_MATCHERS.map(m => m.name.toLowerCase()));
+  Object.values((typeof appState !== "undefined" && appState.classes) || {}).forEach(cls => {
+    const rawMaj = String((cls && cls.major) || "").replace(/\s*\(Lớp\s*\d+\)\s*/gi, "").trim();
+    if (!rawMaj) return;
+    const lowMaj = rawMaj.toLowerCase();
+    if (dynamicAddedNames.has(lowMaj)) return;
+
+    // Kiểm tra xem đã khớp với bộ từ điển mặc định chưa
+    const alreadyInDefault = ORDERED_MAJOR_MATCHERS.some(m => m.exact.includes(lowMaj) || m.contains.some(kw => lowMaj.includes(kw)));
+    if (alreadyInDefault) return;
+
+    dynamicAddedNames.add(lowMaj);
+    // Thử lấy mã lớp từ cls.code (VD: "CĐ LOG-K67" -> "LOG"), nếu không khớp thì tạo viết tắt từ tên nghề
+    let abbrCode = "";
+    const codeMatch = String(cls.code || "").match(/^(?:CĐ|TC)\s+([A-ZĐ0-9]+?)\d*\s*-/i);
+    if (codeMatch && codeMatch[1]) abbrCode = codeMatch[1].toUpperCase();
+    else abbrCode = buildMajorAbbreviation(rawMaj);
+
+    ORDERED_MAJOR_MATCHERS.push({
+      key: toAsciiKey(abbrCode),
+      code: abbrCode,
+      name: rawMaj,
+      exact: [lowMaj, abbrCode.toLowerCase()],
+      contains: rawMaj.length >= 4 ? [lowMaj] : []
+    });
+  });
+
+  const matchKnownMajor = (cellVal) => {
     const s = String(cellVal || "").toLowerCase().replace(/\s+/g, " ").trim();
-    if (!s || s.length > 85) return null;
-    if (/^\d+$/.test(s)) return null;
-    // Bỏ qua nếu là ô địa chỉ rõ ràng (tránh khớp nhầm chữ viết tắt)
+    if (!s || s.length > 85 || /^\d+$/.test(s)) return null;
     if (/^(xã|phường|thị trấn|thôn|xóm|đội|khu|huyện|tỉnh|số nhà|tổ dân phố)\b/i.test(s)) return null;
 
     for (const m of ORDERED_MAJOR_MATCHERS) {
-      if (m.exact.includes(s)) return { key: m.key, code: m.code, name: m.name };
-      if (m.contains.some(kw => s.includes(kw))) return { key: m.key, code: m.code, name: m.name };
-    }
-    // Hỗ trợ thêm nếu khớp CDHY_MAJOR_RULES nhưng không rơi vào các chuỗi ngẫu nhiên
-    if (typeof CDHY_MAJOR_RULES !== "undefined") {
-      for (const r of CDHY_MAJOR_RULES) {
-        if ((r.aliases || []).some(a => a.length >= 4 && s.includes(a))) {
-          return { key: r.key, code: r.code, name: r.name };
-        }
-      }
+      if (m.exact.includes(s)) return { key: m.key, code: m.code, name: m.name, isNew: false };
+      if (m.contains.some(kw => s.includes(kw))) return { key: m.key, code: m.code, name: m.name, isNew: false };
     }
     return null;
   };
@@ -14935,9 +15003,35 @@ function parseAndPlanAdmissionClasses() {
     return s.includes(",") || /(xã|phường|thị trấn|thôn|xóm|đội|khu|tổ|huyện|tỉnh|tp\.|thành phố|hưng yên|thái bình|hải dương|hà nam|nam định|hà nội|hải phòng|bắc ninh|quảng ninh)/i.test(s);
   };
 
+  const isNoteLike = (val) => {
+    return /(không nhập học|ko nhập học|ko nh|đã nhập học|chờ xét|bảo lưu|hồ sơ|trúng tuyển|hủy|miễn giảm|ghi chú)/i.test(String(val || ""));
+  };
+
+  // Bộ lọc loại bỏ Họ tên người Việt (tên bố/mẹ) để không bao giờ nhận nhầm thành tên Nghề mới
+  const VN_SURNAMES = new Set([
+    "nguyễn", "trần", "lê", "phạm", "hoàng", "huỳnh", "phan", "vũ", "võ", "đặng",
+    "bùi", "đỗ", "hồ", "ngô", "dương", "lý", "đào", "đoàn", "vương", "trịnh",
+    "đinh", "trương", "mai", "chu", "tạ", "hà", "cao", "lương", "lưu", "tăng",
+    "phùng", "quách", "lại", "kiều", "thái", "tống", "nghiêm", "châu", "tô",
+    "triệu", "vi", "nông", "thạch", "lâm", "mạc", "từ", "văn", "doãn"
+  ]);
+  const VOCATIONAL_HINTS = /(công nghệ|kỹ thuật|điện|cơ khí|cơ điện|hàn|may|thời trang|kế toán|tin học|quản trị|du lịch|khách sạn|nấu ăn|chế biến|thú y|nông|lâm|ngư|y sĩ|dược|điều dưỡng|mầm non|logistics|thương mại|marketing|ô tô|tự động|chăm sóc|sắc đẹp|thẩm mỹ|tiếng|ngôn ngữ|thiết kế|đồ họa|xây dựng|kinh doanh|tài chính|ngân hàng|nghề)/i;
+
+  const isLikelyPersonName = (val) => {
+    const s = String(val || "").replace(/\s+/g, " ").trim();
+    if (!s || VOCATIONAL_HINTS.test(s) || /\d/.test(s)) return false;
+    const words = s.split(" ").filter(Boolean);
+    if (words.length < 2 || words.length > 5) return false;
+    const firstWord = words[0].toLowerCase();
+    const hasMiddleGender = words.slice(1, -1).some(w => ["thị", "văn", "hữu", "đức", "ngọc", "minh", "xuân", "quốc", "thanh", "thành", "gia", "bảo"].includes(w.toLowerCase()));
+    return VN_SURNAMES.has(firstWord) || hasMiddleGender;
+  };
+
+  // 2. PHA 1: Phân tích từng dòng dữ liệu, khớp từ điển sẵn có & thu thập ứng viên nghề mới
   const lines = raw.split(/\r?\n/).filter(l => l.trim());
-  const dedupMap = new Map();
-  let skippedNoMajor = 0;
+  const draftRecords = [];
+  const unknownFreq = new Map();
+  const knownMajorCols = new Map();
 
   lines.forEach(line => {
     const cols = line.split("\t").map(c => c.replace(/^"|"$/g, "").trim());
@@ -14945,7 +15039,6 @@ function parseAndPlanAdmissionClasses() {
     const joined = cols.join(" ").toLowerCase();
     if (joined.includes("họ và tên") || joined.includes("danh sách này") || joined.includes("người lập")) return;
 
-    // 1. Tìm cột Họ và tên thí sinh
     let nameIdx = -1;
     for (let i = 0; i < Math.min(5, cols.length); i++) {
       const c = cols[i];
@@ -14957,8 +15050,6 @@ function parseAndPlanAdmissionClasses() {
     if (nameIdx === -1) return;
 
     const fullName = cols[nameIdx].replace(/\s+/g, " ");
-
-    // 2. Nhận diện Ngày sinh, Giới tính, SĐT, CCCD, Nghề, Địa chỉ/Nơi sinh, Ghi chú bằng nội dung ô
     let dob = "";
     let gender = "Nam";
     let phone = "";
@@ -14966,95 +15057,165 @@ function parseAndPlanAdmissionClasses() {
     let rule = null;
     let majorColIdx = -1;
     let note = "";
+    let lastCccdOrAddrIdx = -1;
     const addressCandidates = [];
+    const unknownCandidates = [];
 
     for (let j = nameIdx + 1; j < cols.length; j++) {
       const cell = cols[j];
       if (!cell) continue;
       const lower = cell.toLowerCase();
 
-      // Kiểm tra tên Nghề hợp lệ
       if (!rule) {
-        const matchedRule = matchValidMajor(cell);
+        const matchedRule = matchKnownMajor(cell);
         if (matchedRule) {
           rule = matchedRule;
           majorColIdx = j;
+          knownMajorCols.set(j, (knownMajorCols.get(j) || 0) + 1);
           continue;
         }
       }
 
-      // Ngày sinh
       if (!dob && isDateLike(cell)) {
         dob = normalizeDobVN(cell);
         continue;
       }
 
-      // Giới tính
       if (/^(nam|nữ|nu)$/i.test(lower)) {
         gender = lower.includes("nữ") || lower === "nu" ? "Nữ" : "Nam";
         continue;
       }
 
-      // Số điện thoại
       if (!phone && isPhoneLike(cell)) {
         phone = cell.replace(/^'/, "");
         continue;
       }
 
-      // Số CCCD / CMND
       if (!cccd && isCccdLike(cell)) {
         cccd = cell.replace(/^'/, "");
+        lastCccdOrAddrIdx = Math.max(lastCccdOrAddrIdx, j);
         continue;
       }
 
-      // Ghi chú trạng thái nhập học
-      if (/(không nhập học|ko nhập học|ko nh|đã nhập học|chờ xét|bảo lưu|hồ sơ|trúng tuyển|hủy)/i.test(lower)) {
+      if (isNoteLike(cell)) {
         note = cell;
         continue;
       }
 
-      // Ứng viên địa chỉ / nơi sinh
       if (isAddressLike(cell)) {
         addressCandidates.push(cell);
+        lastCccdOrAddrIdx = Math.max(lastCccdOrAddrIdx, j);
+        continue;
+      }
+
+      // Lưu ứng viên tiềm năng cho Nghề mới (loại bỏ họ tên người)
+      if (cell.length >= 2 && cell.length <= 80 && /[a-zA-ZÀ-ỹ]/.test(cell) && !/^\d+$/.test(cell) && !isLikelyPersonName(cell)) {
+        unknownCandidates.push({ colIdx: j, val: cell, norm: cell.replace(/\s+/g, " ").trim().toLowerCase() });
       }
     }
 
-    // Bắt buộc phải có Nghề hợp lệ mới nhận (tránh trượt sang tên bố/mẹ)
-    if (!rule) {
-      skippedNoMajor++;
-      return;
-    }
-
-    // Nếu cuối dòng là ghi chú không nhập học thì loại bỏ
     const lastCol = cols[cols.length - 1] || "";
     if (/không nhập học|ko nhập học|ko nh/i.test(note) || /không nhập học|ko nhập học|ko nh/i.test(lastCol)) {
       return;
     }
-    if (!note && majorColIdx !== -1 && cols.length - 1 > majorColIdx && !isPhoneLike(lastCol) && !isCccdLike(lastCol) && !isAddressLike(lastCol)) {
-      note = lastCol;
+
+    if (!rule) {
+      unknownCandidates.forEach(uc => {
+        unknownFreq.set(uc.norm, (unknownFreq.get(uc.norm) || 0) + 1);
+      });
+    }
+
+    draftRecords.push({
+      cols, fullName, dob, gender, phone, cccd, rule, majorColIdx,
+      note, lastCol, lastCccdOrAddrIdx, addressCandidates, unknownCandidates
+    });
+  });
+
+  // Tìm vị trí cột Nghề phổ biến nhất (nếu có từ các dòng đã nhận diện)
+  let dominantMajorColIdx = -1;
+  let maxMajorColFreq = 0;
+  knownMajorCols.forEach((cnt, colIdx) => {
+    if (cnt > maxMajorColFreq) {
+      maxMajorColFreq = cnt;
+      dominantMajorColIdx = colIdx;
+    }
+  });
+
+  // 3. PHA 2: Chốt Nghề (bao gồm tự nhận diện Nghề mới) & khử trùng thí sinh
+  const dedupMap = new Map();
+  let skippedNoMajor = 0;
+
+  draftRecords.forEach(rec => {
+    let finalRule = rec.rule;
+    let finalMajorColIdx = rec.majorColIdx;
+
+    if (!finalRule && rec.unknownCandidates.length > 0) {
+      // Ưu tiên ứng viên: (1) Đúng cột nghề hoặc xuất hiện >= 2 SV, (2) Đứng sau CCCD/Địa chỉ, (3) Có từ khóa nghề nghiệp
+      const validNew = rec.unknownCandidates.find(uc => {
+        const freq = unknownFreq.get(uc.norm) || 0;
+        const isAtMajorCol = (dominantMajorColIdx !== -1 && uc.colIdx === dominantMajorColIdx);
+        const isAfterCccdOrAddr = (rec.lastCccdOrAddrIdx !== -1 && uc.colIdx > rec.lastCccdOrAddrIdx);
+        return freq >= 2 || isAtMajorCol || isAfterCccdOrAddr || VOCATIONAL_HINTS.test(uc.val);
+      });
+
+      if (validNew) {
+        const cleanMajorName = validNew.val.replace(/\s+/g, " ").trim();
+        const abbrCode = buildMajorAbbreviation(cleanMajorName);
+        finalRule = {
+          key: toAsciiKey(abbrCode),
+          code: abbrCode,
+          name: cleanMajorName,
+          isNew: true
+        };
+        finalMajorColIdx = validNew.colIdx;
+      }
+    }
+
+    if (!finalRule) {
+      skippedNoMajor++;
+      return;
+    }
+
+    let note = rec.note;
+    if (!note && finalMajorColIdx !== -1 && rec.cols.length - 1 > finalMajorColIdx && !isPhoneLike(rec.lastCol) && !isCccdLike(rec.lastCol) && !isAddressLike(rec.lastCol)) {
+      note = rec.lastCol;
     }
 
     let birthplace = "";
     let address = "";
-    if (addressCandidates.length >= 2) {
-      birthplace = addressCandidates[0];
-      address = addressCandidates[addressCandidates.length - 1];
-    } else if (addressCandidates.length === 1) {
-      birthplace = addressCandidates[0];
-      address = addressCandidates[0];
+    if (rec.addressCandidates.length >= 2) {
+      birthplace = rec.addressCandidates[0];
+      address = rec.addressCandidates[rec.addressCandidates.length - 1];
+    } else if (rec.addressCandidates.length === 1) {
+      birthplace = rec.addressCandidates[0];
+      address = rec.addressCandidates[0];
     }
 
-    const dedupKey = (cccd && cccd.length >= 9) ? cccd : `${fullName.toLowerCase()}|${dob}|${rule.key}`;
+    const dedupKey = (rec.cccd && rec.cccd.length >= 9)
+      ? rec.cccd
+      : `${rec.fullName.toLowerCase()}|${rec.dob}|${finalRule.key}`;
+
     if (!dedupMap.has(dedupKey)) {
-      dedupMap.set(dedupKey, { name: fullName, dob, gender, birthplace, address, phone, cccd, rule, note });
+      dedupMap.set(dedupKey, {
+        name: rec.fullName,
+        dob: rec.dob,
+        gender: rec.gender,
+        birthplace,
+        address,
+        phone: rec.phone,
+        cccd: rec.cccd,
+        rule: finalRule,
+        note
+      });
     }
   });
 
   admissionParsedRows = Array.from(dedupMap.values());
   if (!admissionParsedRows.length) {
-    return alert("Không nhận diện được dòng thí sinh nào có tên Nghề hợp lệ (CN ô tô, ĐCN, ĐTCN, KTML, May TT, CNTT, Kế toán...)!");
+    return alert("Không nhận diện được dòng thí sinh nào có tên Nghề hợp lệ!");
   }
 
+  // 4. Gom nhóm theo Nghề & chia lớp theo sĩ số tối đa
   const byMajor = {};
   admissionParsedRows.forEach(st => {
     if (!byMajor[st.rule.key]) byMajor[st.rule.key] = { rule: st.rule, list: [] };
@@ -15063,7 +15224,7 @@ function parseAndPlanAdmissionClasses() {
 
   admissionPlannedClasses = [];
   const sysShort = system === "Cao đẳng" ? "CĐ" : "TC";
-  const allExisting = Object.values(appState.classes || {});
+  const allExisting = Object.values((typeof appState !== "undefined" && appState.classes) || {});
   const defaultMode = document.getElementById("admTemplateCohort").value;
 
   Object.values(byMajor).forEach(group => {
@@ -15082,15 +15243,20 @@ function parseAndPlanAdmissionClasses() {
       const chunk = group.list.slice(cursor, cursor + size);
       cursor += size;
       const classCode = `${sysShort} ${group.rule.code}${numClasses > 1 ? String(cIdx + 1) : ""}-${cohort}`;
+
       const matchedTpl = defaultMode !== "__MANUAL__"
-        ? (allExisting.find(c => c.cohort === defaultMode && c.system === system && normalizeMajorRule(c.major).code === group.rule.code)
-           || allExisting.find(c => c.system === system && normalizeMajorRule(c.major).code === group.rule.code))
+        ? (allExisting.find(c => c.cohort === defaultMode && c.system === system && (String(c.major || "").trim().toLowerCase() === group.rule.name.toLowerCase() || normalizeMajorRule(c.major).code === group.rule.code))
+           || allExisting.find(c => c.system === system && (String(c.major || "").trim().toLowerCase() === group.rule.name.toLowerCase() || normalizeMajorRule(c.major).code === group.rule.code)))
         : null;
 
       admissionPlannedClasses.push({
-        classCode, system, cohort, startYear,
+        classCode,
+        system,
+        cohort,
+        startYear,
         major: group.rule.name,
         majorCode: group.rule.code,
+        isNewMajor: Boolean(group.rule.isNew),
         selectedTplId: matchedTpl ? matchedTpl.id : "__MANUAL__",
         students: chunk
       });
@@ -15107,13 +15273,28 @@ function parseAndPlanAdmissionClasses() {
   };
 
   const skipBanner = skippedNoMajor > 0
-    ? `<div style="margin-bottom:10px; padding:7px 12px; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">⚠️ Đã tự động bỏ qua <strong>${skippedNoMajor}</strong> dòng không chứa tên Nghề hợp lệ (dòng trống/tiêu đề phụ/thiếu ngành nghề).</div>`
+    ? `<div style="margin-bottom:10px; padding:7px 12px; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; font-size:12px; color:#92400e;">⚠️ Đã tự động bỏ qua <strong>${skippedNoMajor}</strong> dòng không chứa tên Nghề hợp lệ (tránh nhận nhầm dòng trống hoặc họ tên bố/mẹ).</div>`
     : "";
 
   const summaryHtml = skipBanner + admissionPlannedClasses.map((c, idx) => `
     <div style="margin-bottom:14px; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
       <div style="background:#e0f2fe; padding:8px 12px; font-weight:700; color:#0369a1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <span>📌 Lớp: ${escapeHtml(c.classCode)} — Nghề: ${escapeHtml(c.major)} (${c.students.length} SV)</span>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span>📌 Lớp:</span>
+          <input type="text" value="${escapeHtml(c.classCode)}"
+            oninput="admissionPlannedClasses[${idx}].classCode = this.value"
+            onchange="admissionPlannedClasses[${idx}].classCode = this.value.trim(); this.value = admissionPlannedClasses[${idx}].classCode;"
+            style="width:145px; padding:3px 7px; border:1px solid #0284c7; border-radius:4px; font-weight:700; color:#0369a1; background:#fff;"
+            title="Sửa trực tiếp Mã lớp trước khi Chốt xếp lớp" />
+          <span>— Nghề:</span>
+          <input type="text" value="${escapeHtml(c.major)}"
+            oninput="admissionPlannedClasses[${idx}].major = this.value"
+            onchange="admissionPlannedClasses[${idx}].major = this.value.trim(); this.value = admissionPlannedClasses[${idx}].major;"
+            style="width:230px; padding:3px 7px; border:1px solid #0284c7; border-radius:4px; font-weight:700; color:#0f172a; background:#fff;"
+            title="Sửa trực tiếp Tên nghề trước khi Chốt xếp lớp" />
+          <span style="background:#bae6fd; color:#0c4a6e; padding:2px 8px; border-radius:10px; font-size:11.5px;">${c.students.length} SV</span>
+          ${c.isNewMajor ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #f59e0b; padding:2px 8px; border-radius:10px; font-size:11px;">✨ Nghề mới (${escapeHtml(c.majorCode)})</span>` : ""}
+        </div>
         <div style="display:flex; align-items:center; gap:6px; font-size:12px;">
           <span>Khung CT:</span>
           <select onchange="admissionPlannedClasses[${idx}].selectedTplId = this.value" style="padding:4px 8px; border-radius:4px; border:1px solid #0284c7; font-weight:600;">
@@ -15174,7 +15355,7 @@ async function exportAdmissionPlanWord() {
 
     const exactLineRule = (LineRuleType && LineRuleType.EXACT) || (LineRule && LineRule.EXACT) || "exact";
 
-    // Kích thước A4 dọc chuẩn NĐ 30/2020/NĐ-CP (lề 20mm = 1134 DXA -> bề rộng khả dụng 9638 DXA)
+    // Trang A4 dọc chuẩn NĐ 30/2020/NĐ-CP (lề 20mm = 1134 DXA -> bề rộng khả dụng = 9638 DXA)
     const PAGE_W_DXA = 11906;
     const PAGE_H_DXA = 16838;
     const MARGIN_DXA = 1134;
@@ -15193,7 +15374,7 @@ async function exportAdmissionPlanWord() {
     };
     const dataCellBorders = { top: singleBorder, bottom: singleBorder, left: singleBorder, right: singleBorder };
 
-    // Độ rộng 7 cột bảng danh sách (Tổng = 9638 DXA) - đảm bảo không vỡ dòng ở STT, Mã SV, Họ tên, Ngày sinh, Giới tính
+    // Độ rộng 7 cột bảng danh sách (Tổng = 9638 DXA) - chống vỡ dòng ở STT, Mã SV, Họ tên, Ngày sinh, Giới tính
     const colWidths = [480, 1620, 2350, 1150, 760, 2378, 900];
 
     const buildNationalHeader = () => {
@@ -15281,7 +15462,7 @@ async function exportAdmissionPlanWord() {
             new TextRun({
               text: String(text ?? ""),
               font: "Times New Roman",
-              size: opts.size || 20, // 10pt vừa gọn 1 dòng cho Họ tên, Mã SV, Ngày sinh
+              size: opts.size || 20, // 10pt
               bold: Boolean(opts.bold || opts.header),
               color: "000000"
             })
@@ -15345,7 +15526,10 @@ async function exportAdmissionPlanWord() {
     const docChildren = [];
 
     admissionPlannedClasses.forEach((c, cIdx) => {
-      // Bắt buộc dùng pageBreakBefore: true từ lớp thứ 2 trở đi để mỗi lớp nằm trên một trang A4 riêng biệt
+      const clsCodeClean = String(c.classCode || "").trim();
+      const majorClean = String(c.major || "").trim();
+
+      // Bắt buộc đặt pageBreakBefore: true từ lớp thứ 2 trở đi để tách sang trang A4 riêng biệt
       if (cIdx > 0) {
         docChildren.push(new Paragraph({
           pageBreakBefore: true,
@@ -15359,7 +15543,7 @@ async function exportAdmissionPlanWord() {
       docChildren.push(new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { before: 140, after: 40 },
-        children: [new TextRun({ text: `DANH SÁCH LỚP ${String(c.classCode || "").toUpperCase()}`, font: "Times New Roman", size: 26, bold: true, color: "000000" })]
+        children: [new TextRun({ text: `DANH SÁCH LỚP ${clsCodeClean.toUpperCase()}`, font: "Times New Roman", size: 26, bold: true, color: "000000" })]
       }));
 
       docChildren.push(new Paragraph({
@@ -15373,7 +15557,7 @@ async function exportAdmissionPlanWord() {
         spacing: { before: 0, after: 100 },
         children: [
           new TextRun({ text: "Ngành/Nghề: ", font: "Times New Roman", size: 23, color: "000000" }),
-          new TextRun({ text: String(c.major || ""), font: "Times New Roman", size: 23, bold: true, color: "000000" }),
+          new TextRun({ text: majorClean, font: "Times New Roman", size: 23, bold: true, color: "000000" }),
           new TextRun({ text: " — Trình độ: ", font: "Times New Roman", size: 23, color: "000000" }),
           new TextRun({ text: String(c.system || ""), font: "Times New Roman", size: 23, bold: true, color: "000000" }),
           new TextRun({ text: " — Khóa: ", font: "Times New Roman", size: 23, color: "000000" }),
@@ -15483,13 +15667,16 @@ function exportAdmissionPlanExcel() {
   const thinBorder = { top: thinBlack, bottom: thinBlack, left: thinBlack, right: thinBlack };
 
   admissionPlannedClasses.forEach(c => {
+    const clsCodeClean = String(c.classCode || "").trim();
+    const majorClean = String(c.major || "").trim();
+
     const rows = [
       ["UBND TỈNH HƯNG YÊN", "", "", "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "", "", "", ""],
       ["TRƯỜNG CAO ĐẲNG HƯNG YÊN", "", "", "Độc lập - Tự do - Hạnh phúc", "", "", "", ""],
       ["", "", "", "", "", "", "", ""],
-      [`DANH SÁCH LỚP ${String(c.classCode || "").toUpperCase()}`, "", "", "", "", "", "", ""],
+      [`DANH SÁCH LỚP ${clsCodeClean.toUpperCase()}`, "", "", "", "", "", "", ""],
       [`(Kèm theo Quyết định số ......../QĐ-CĐHY ngày .../.../202... của Hiệu trưởng Trường Cao đẳng Hưng Yên)`, "", "", "", "", "", "", ""],
-      [`Ngành/Nghề: ${c.major} - Trình độ: ${c.system} - Khóa: ${c.cohort}`, "", "", "", "", "", "", ""],
+      [`Ngành/Nghề: ${majorClean} - Trình độ: ${c.system} - Khóa: ${c.cohort}`, "", "", "", "", "", "", ""],
       ["", "", "", "", "", "", "", ""],
       ["STT", "Mã số HSSV", "Họ và tên", "Ngày sinh", "Giới tính", "Hộ khẩu thường trú / Nơi sinh", "Số điện thoại", "Ghi chú"]
     ];
@@ -15534,16 +15721,13 @@ function exportAdmissionPlanExcel() {
     ];
 
     ws["!merges"] = [
-      // Quốc hiệu & Cơ quan ban hành
       { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
       { s: { r: 0, c: 3 }, e: { r: 0, c: 7 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 2 } },
       { s: { r: 1, c: 3 }, e: { r: 1, c: 7 } },
-      // Tiêu đề văn bản
       { s: { r: 3, c: 0 }, e: { r: 3, c: 7 } },
       { s: { r: 4, c: 0 }, e: { r: 4, c: 7 } },
       { s: { r: 5, c: 0 }, e: { r: 5, c: 7 } },
-      // Dòng chốt sĩ số
       { s: { r: summaryRowIdx, c: 0 }, e: { r: summaryRowIdx, c: 7 } },
       // Chữ ký 3 cột ngang hàng cân đối: Cột 1 (0..1), Cột 2 (2..4), Cột 3 (5..7)
       { s: { r: dateRowIdx, c: 5 }, e: { r: dateRowIdx, c: 7 } },
@@ -15581,7 +15765,7 @@ function exportAdmissionPlanExcel() {
         else ws[cellRef].t = "s";
 
         const isTableCell = r >= headerRowIdx && r <= lastDataRowIdx;
-        // Gạch chân chữ bằng thuộc tính font.underline để vừa khít đúng độ dài cụm chữ, không tràn sang cột trống
+        // Gạch chân chữ bằng thuộc tính font.underline để vừa khít đúng độ dài cụm chữ, không kéo dài sang cột trống
         const isNationalUnderline = r === 1;
         const isCenterBlock = r <= 5 || r >= dateRowIdx || r === headerRowIdx;
         const isBold = (r === 0 && col >= 3) || r === 1 || r === 3 || r === headerRowIdx || r === signTitleRowIdx || (isTableCell && col === 1);
@@ -15615,12 +15799,11 @@ function exportAdmissionPlanExcel() {
     ws["!margins"] = { left: 0.7874, right: 0.7874, top: 0.7874, bottom: 0.7874, header: 0.3, footer: 0.3 };
     ws["!pageSetup"] = { paperSize: 9, orientation: "portrait", fitToWidth: 1, fitToHeight: 0, scale: 100 };
 
-    XLSX.utils.book_append_sheet(wb, ws, String(c.classCode || "DanhSachLop").replace(/[\\\/\?\*\[\]]/g, "_").slice(0, 31));
+    XLSX.utils.book_append_sheet(wb, ws, (clsCodeClean || "DanhSachLop").replace(/[\\\/\?\*\[\]]/g, "_").slice(0, 31));
   });
 
   XLSX.writeFile(wb, `Danh_Sach_Chia_Lop_${admissionPlannedClasses[0].cohort || "TuyenSinh"}.xlsx`);
 }
-
 
 
 async function commitAdmissionClasses() {
