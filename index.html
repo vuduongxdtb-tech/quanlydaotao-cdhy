@@ -1183,6 +1183,100 @@
       grid-template-columns: 1fr !important;
     }
   }
+/* ==================== CÂN ĐỐI THANH CÔNG CỤ TAB 2 (#tab-scores) ==================== */
+  .scores-top-card {
+    padding: 10px 12px !important;
+    margin-bottom: 8px !important;
+  }
+  #tab-scores .scores-toolbar {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* Hàng 1: Học kỳ + Học phần giãn đều flex:1 + Đẩy kỳ sau + Kiểm thử */
+  .scores-row-1 {
+    width: 100%;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px 8px !important;
+  }
+  .scores-sem-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .scores-sub-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+  .scores-sub-wrap label {
+    white-space: nowrap;
+  }
+  .scores-sub-wrap #selSubject {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 180px !important;
+  }
+  .scores-row-1 > #btnRun16TestCases {
+    margin-left: auto !important;
+  }
+
+  /* Hàng 2: Hướng nhảy Enter + Cụm thao tác cột TX/ĐK & Dán điểm */
+  .scores-row-2 {
+    width: 100%;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px 8px !important;
+  }
+  .scores-enter-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 3px 7px;
+    flex: 0 0 auto;
+  }
+  .scores-col-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 auto;
+  }
+  .scores-col-actions > .btn {
+    flex: 1 1 auto;
+  }
+
+  /* Hàng 3: Dàn đều các nút In & Xuất biểu mẫu */
+  .scores-row-3 {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+  }
+  .scores-row-3 > .btn {
+    flex: 1 1 145px !important;
+    padding: 4px 7px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* Mở rộng thêm khoảng hiển thị cho bảng nhập điểm bên dưới */
+  #tab-scores .table-wrap {
+    max-height: 70vh;
+  }
 </style>
 <body>
 <!-- MÀN HÌNH ĐĂNG NHẬP BẮT BUỘC (LOGIN GATE) -->
@@ -1653,42 +1747,58 @@
 
       <!-- TAB 2: NHẬP ĐIỂM HỌC PHẦN -->
       <div id="tab-scores" class="panel">
-        <div class="card no-print">
-          <div class="toolbar">
-            <div class="toolbar-group">
-              <label><strong>Học kỳ:</strong></label>
-              <select id="selSemester" onchange="onSemesterChange()"></select>
-              <label><strong>Học phần / Mô-đun:</strong></label>
-              <select id="selSubject" onchange="renderScoreTable()" style="min-width:260px;"></select>
-              <button class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;" onclick="moveSelectedSubjectToNextSemester()" title="Chuyển học phần/mô-đun đang chọn sang Học kỳ kế tiếp (khi kỳ này chưa tổ chức học)">⏭️ Đẩy sang kỳ sau</button>
+       <!-- TAB 2: NHẬP ĐIỂM HỌC PHẦN -->
+      <div id="tab-scores" class="panel">
+        <div class="card no-print scores-top-card">
+          <div class="toolbar scores-toolbar">
+            <!-- Hàng 1: Học kỳ + Học phần (giãn flex:1) + Đẩy kỳ sau + Kiểm thử 16 ca -->
+            <div class="toolbar-group scores-row-1">
+              <div class="scores-sem-wrap">
+                <label for="selSemester"><strong>Học kỳ:</strong></label>
+                <select id="selSemester" onchange="onSemesterChange()"></select>
+              </div>
+              <div class="scores-sub-wrap">
+                <label for="selSubject"><strong>Học phần / Mô-đun:</strong></label>
+                <select id="selSubject" onchange="renderScoreTable()"></select>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" style="border-color:#0284c7;color:#0369a1;" onclick="moveSelectedSubjectToNextSemester()" title="Chuyển học phần/mô-đun đang chọn sang Học kỳ kế tiếp (khi kỳ này chưa tổ chức học)">⏭️ Đẩy sang kỳ sau</button>
+              <button type="button" id="btnRun16TestCases" class="btn btn-outline btn-sm no-print admin-only" style="border-color:#7c3aed; color:#7c3aed; background:#f5f3ff; font-weight:700;" onclick="run16GradingTestCasesModal()">🧪 Chạy 16 Ca Kiểm thử Công thức Điểm (Lớp ảo)</button>
             </div>
-            <div class="toolbar-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 7px;">
-              <label style="font-size:12px;"><strong>Hướng nhảy Enter:</strong></label>
-              <div id="enterDirGroup" style="display:inline-flex; gap:4px;">
-                <button type="button" id="btnEnterVertical" class="btn btn-primary btn-sm" onclick="setScoreEnterDirection('vertical')" title="Nhấn Enter tự động nhảy xuống ô cùng cột của sinh viên bên dưới">⬇ Nhập dọc (theo cột)</button>
-                <button type="button" id="btnEnterHorizontal" class="btn btn-outline btn-sm" onclick="setScoreEnterDirection('horizontal')" title="Nhấn Enter tự động nhảy sang ô điểm bên phải của cùng sinh viên">➡ Nhập ngang (theo hàng)</button>
+
+            <!-- Hàng 2: Hướng nhảy Enter + Thao tác cột TX/ĐK & Dán điểm -->
+            <div class="toolbar-group scores-row-2">
+              <div class="scores-enter-box">
+                <label style="font-size:12px; white-space:nowrap;"><strong>Hướng nhảy Enter:</strong></label>
+                <div id="enterDirGroup" style="display:inline-flex; gap:4px;">
+                  <button type="button" id="btnEnterVertical" class="btn btn-primary btn-sm" onclick="setScoreEnterDirection('vertical')" title="Nhấn Enter tự động nhảy xuống ô cùng cột của sinh viên bên dưới">⬇ Nhập dọc (theo cột)</button>
+                  <button type="button" id="btnEnterHorizontal" class="btn btn-outline btn-sm" onclick="setScoreEnterDirection('horizontal')" title="Nhấn Enter tự động nhảy sang ô điểm bên phải của cùng sinh viên">➡ Nhập ngang (theo hàng)</button>
+                </div>
+              </div>
+              <div class="scores-col-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Thêm cột TX</button>
+                <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;" onclick="removeCol('tx')" title="Xóa cột TX cuối cùng (giữ tối thiểu 1 cột)">🗑️ Xóa cột TX</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Thêm cột ĐK</button>
+                <button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;" onclick="removeCol('dk')" title="Xóa cột ĐK cuối cùng (giữ tối thiểu 1 cột)">🗑️ Xóa cột ĐK</button>
+                <button type="button" class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
               </div>
             </div>
-            <div class="toolbar-group">
-              <button class="btn btn-outline btn-sm" onclick="addCol('tx')">+ Thêm cột TX</button>
-              <button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;" onclick="removeCol('tx')" title="Xóa cột TX cuối cùng (giữ tối thiểu 1 cột)">🗑️ Xóa cột TX</button>
-              <button class="btn btn-outline btn-sm" onclick="addCol('dk')">+ Thêm cột ĐK</button>
-              <button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;" onclick="removeCol('dk')" title="Xóa cột ĐK cuối cùng (giữ tối thiểu 1 cột)">🗑️ Xóa cột ĐK</button>
-              <button class="btn btn-warning btn-sm" onclick="openBulkScoreModal()" title="Dán nhanh các cột điểm từ Excel hoặc Word">📋 Dán điểm từ Excel/Word</button>
-              <button class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
-              <button class="btn btn-warning btn-sm" onclick="printSubjectScoreBoardSecondExam()" title="In Bảng điểm Thi kết thúc học phần/mô-đun (Lần 2) chỉ lọc sinh viên thuộc diện thi lại">🖨 In Bảng điểm Thi L2 (A4)</button>
-              <button class="btn btn-outline btn-sm" style="border-color:#0f766e;color:#0f766e;" onclick="printExamResultSheet()">🖨 In Điểm thi</button>
-              <button class="btn btn-outline btn-sm" style="border-color:#15803d;color:#15803d;" onclick="exportExamResultExcel()">📥 Xuất Excel Điểm thi</button>
-              <button class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi">🖨️ In Bảng ĐK Dự thi (A4)</button>
-              <button class="btn btn-outline btn-sm" onclick="exportExamEligibilityWord()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Word (.docx)">📝 Xuất Word ĐK Thi (.docx)</button>
-              <button class="btn btn-success btn-sm" onclick="exportExamEligibilityExcel()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Excel (.xlsx)">📥 Xuất Excel ĐK Thi (.xlsx)</button>
-              <button class="btn btn-warning btn-sm" style="background:#d97706;color:#fff;" onclick="openSecondExamSummaryModal()" title="Tổng hợp danh sách học sinh/sinh viên thi lại (Lần 2) của các lớp kèm môn thi lại và nguyên nhân">📋 DS Thi lại (Lần 2)</button>
-              <button class="btn btn-danger btn-sm" onclick="openRetakeSummaryModal()" title="Tổng hợp danh sách học sinh học lại của các lớp kèm đầy đủ môn học lại và nguyên nhân">📋 DS Học lại các lớp</button>
-              <button class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.docx)</button>
-              <button class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xlsx)</button>
+
+            <!-- Hàng 3: Dàn đều các nút In & Xuất biểu mẫu -->
+            <div class="toolbar-group scores-row-3">
+              <button type="button" class="btn btn-primary btn-sm" onclick="printSubjectOfficial()">🖨️ In Bảng điểm Môn (A4)</button>
+              <button type="button" class="btn btn-warning btn-sm" onclick="printSubjectScoreBoardSecondExam()" title="In Bảng điểm Thi kết thúc học phần/mô-đun (Lần 2) chỉ lọc sinh viên thuộc diện thi lại">🖨 In Bảng điểm Thi L2 (A4)</button>
+              <button type="button" class="btn btn-outline btn-sm" style="border-color:#0f766e;color:#0f766e;" onclick="printExamResultSheet()">🖨 In Điểm thi</button>
+              <button type="button" class="btn btn-outline btn-sm" style="border-color:#15803d;color:#15803d;" onclick="exportExamResultExcel()">📥 Xuất Excel Điểm thi</button>
+              <button type="button" class="btn btn-warning btn-sm" onclick="printExamEligibilityOfficial()" title="In Bảng xét điều kiện dự thi học phần làm căn cứ thi">🖨️ In Bảng ĐK Dự thi (A4)</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="exportExamEligibilityWord()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Word (.docx)">📝 Xuất Word ĐK Thi (.docx)</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="exportExamEligibilityExcel()" title="Xuất Danh sách xét điều kiện dự thi ra tệp Excel (.xlsx)">📥 Xuất Excel ĐK Thi (.xlsx)</button>
+              <button type="button" class="btn btn-warning btn-sm" style="background:#d97706;color:#fff;" onclick="openSecondExamSummaryModal()" title="Tổng hợp danh sách học sinh/sinh viên thi lại (Lần 2) của các lớp kèm môn thi lại và nguyên nhân">📋 DS Thi lại (Lần 2)</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="openRetakeSummaryModal()" title="Tổng hợp danh sách học sinh học lại của các lớp kèm đầy đủ môn học lại và nguyên nhân">📋 DS Học lại các lớp</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="exportSubjectWord()">📝 Xuất Word (.docx)</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="exportSubjectExcel()">📥 Xuất Excel (.xlsx)</button>
             </div>
           </div>
-          <div id="subjectMetaBar" style="font-size:12px; color:#334155; background:#f1f5f9; padding:6px 10px; border-radius:5px;"></div>
+          <div id="subjectMetaBar" style="font-size:11.5px; color:#334155; background:#f1f5f9; padding:5px 9px; border-radius:5px; margin-top:6px;"></div>
         </div>
 
         <div class="table-wrap">
